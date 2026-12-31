@@ -5,7 +5,7 @@
 - **Baseline:** `main` at `8ed963a`, inspected 2026-12-31
 - **Asked for by:** Laurence
 - **Builds on:** [hosted-map.md](../guides/hosted-map.md), research corpus in `~/git/research/nyc-rentals` (synced 2026-12-31), `recipes/nychdc-rerentals/` (2026-12-31)
-- **Todos:** `R1`, `R2`, `R2b`, `R2c`, `R2d`, `R3`, `R4`, `R5`, `R6`, `R7a`, `R7b`, `R8`, `R9`, `R9a`, `R9b`, `R9c`, `R9d`, `R9g`, `R9i`, `R10`, `R11`, `R12a`, `S2`, `S3`; `make todos PLAN=nyc-rentals-app` prints their state
+- **Todos:** `R1`, `R2`, `R2b`, `R2c`, `R2d`, `R3`, `R4`, `R5`, `R6`, `R7a`, `R7b`, `R8`, `R9`, `R9a`, `R9b`, `R9c`, `R9d`, `R9g`, `R9i`, `R10`, `R11`, `R12a`, `R12b`, `S2`, `S3`; `make todos PLAN=nyc-rentals-app` prints their state
 
 ## 1. Goal
 
@@ -62,7 +62,7 @@ Hard-to-reverse decisions receive an ADR (architecture decision record) in `docs
   - **Accessibility, amenities & height:** Elevator, walk-up, or unknown (decoded from PLUTO `bldgClass`), building floor count (`numFloors`), operator accessibility links, and amenity tags.
   - **Rent history, seasonality & vouchers:** 16-year neighborhood asking-rent sparklines (`2010–2026`), a borough-level **"usually lower" season** hint, 2024 ACS rent paid shown on its own, and an **Under voucher limit** filter on ZIP SAFMRs. The typical cheapest month saves about 5%, and it moved by more than a month between 2015–2019 and 2021–2025 in roughly two in five neighborhoods, so no screen names a best month. ACS mixes all sizes and long-term tenants, so no screen subtracts it from an asking rent. The SAFMR includes utilities and the housing agency sets the final amount, so the filter never claims a home qualifies.
   - **Qualification comparison:** Side-by-side income multiples, guarantor rules, pet policies, and fees from `direct-landlords.jsonl` in the 4-home Compare view. Missing rules read "Not stated".
-- **D12. Cloudflare Cron ingestion pipelines and Access-protected `/admin` dashboard.** Run incremental public-API refreshes on Cloudflare Workers via `scheduled()` Cron Triggers, logging every run and cursor in D1 (`migrations/0006_ingestion_runs.sql`). These pipelines cover rental sources (NYCHDC re-rentals, Housing Connect, HousingAnywhere NYC, five direct no-fee operators) and civic data (Citi Bike, HPD, ACRIS). D9's GitHub Actions workflow remains for listing snapshots. Protect `/admin` and `/api/admin/*` with Cloudflare Access (Google authentication) and Worker-side RS256 JWT verification (`0004-cloudflare-cron-and-access-admin.md`).
+- **D12. Cloudflare Cron ingestion pipelines and Access-protected `/admin` dashboard.** Run incremental public-API refreshes on Cloudflare Workers via `scheduled()` Cron Triggers, logging every run and cursor in D1 (`migrations/0006_ingestion_runs.sql`). These pipelines cover rental sources (NYCHDC re-rentals, Housing Connect, HousingAnywhere NYC, five direct no-fee operators, three public Telegram channels, HPD's firm lists) and civic data (Citi Bike, HPD, ACRIS). D9's GitHub Actions workflow remains for listing snapshots. Protect `/admin` and `/api/admin/*` with Cloudflare Access (Google authentication) and Worker-side RS256 JWT verification (`0004-cloudflare-cron-and-access-admin.md`).
 
 ## 5. Order of work
 
@@ -90,6 +90,7 @@ Hard-to-reverse decisions receive an ADR (architecture decision record) in `docs
 | `R10` | Explain terms with one sign and definition each, suggest amounts in number fields, and keep the filters and map in place on the page of affordable homes | `R9` | M |
 | `R11` | Compare managers in a table to sort and filter by borough, with a preview and a map | `R10` | M |
 | `R12a` | Add five direct-operator Cloudflare Cron ingestion pipelines (`avalonbay-communities`, `rockrose`, `related-rentals`, `stonehenge-nyc`, `udr`) | `R9a` | M |
+| `R12b` | Add Telegram channel pipelines (re-rental alerts and two broker channels) and a monthly refresh of the HPD firm lists | `R12a` | M |
 | `S2` | Give buildings and managers pages with their content in the first HTML, descriptions, structured data and sitemaps, so search engines find them | `R7a`, `R11` | L |
 | `S3` | Limit how fast one visitor can read the data, and keep the API out of search results | `S2` | M |
 

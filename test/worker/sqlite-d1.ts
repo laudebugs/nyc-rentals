@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
+import { afterEach, beforeEach } from "vitest";
 
 /** An empty in-memory database with every migration applied. */
 export function createMigratedDb(): DatabaseSync {
@@ -40,4 +41,26 @@ export function createSqliteD1Adapter(db: DatabaseSync): D1Database {
       return results;
     },
   } as unknown as D1Database;
+}
+
+/** Gives each test of the calling `describe` a fresh migrated database, closed after the test. */
+export function useMigratedDb(): { readonly db: DatabaseSync; readonly d1: D1Database } {
+  const current: { db?: DatabaseSync; d1?: D1Database } = {};
+  beforeEach(() => {
+    current.db = createMigratedDb();
+    current.d1 = createSqliteD1Adapter(current.db);
+  });
+  afterEach(() => {
+    current.db?.close();
+  });
+  return {
+    get db() {
+      if (!current.db) throw new Error("useMigratedDb: the database exists only inside a test");
+      return current.db;
+    },
+    get d1() {
+      if (!current.d1) throw new Error("useMigratedDb: the database exists only inside a test");
+      return current.d1;
+    },
+  };
 }

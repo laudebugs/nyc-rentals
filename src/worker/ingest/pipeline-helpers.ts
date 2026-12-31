@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
  */
 export type StandaloneFetch = (this: void, input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 
-interface PipelineExecutionContext {
+export interface PipelineExecutionContext {
   db: D1Database;
   fetchImpl: StandaloneFetch;
   cursor: Record<string, unknown> | null;
