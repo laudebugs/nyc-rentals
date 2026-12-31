@@ -743,6 +743,12 @@
   outline: 2px solid var(--ink);
   outline-offset: -2px;
 }
+@media (pointer: coarse) {
+  .ui .manager-split :is(th, td) button {
+    width: 100%;
+    min-height: 44px;
+  }
+}
 .manager-split tr[data-chosen="true"] {
   background: var(--hover);
 }
