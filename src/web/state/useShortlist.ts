@@ -4,6 +4,7 @@ import {
   type BuildingToSave,
   readShortlist,
   type SavedBuilding,
+  type SavedChange,
   type Shortlist,
   withBuilding,
   withChange,
@@ -45,7 +46,11 @@ function setState(next: ShortlistState) {
   for (const listener of listeners) listener();
 }
 
-function keep(buildings: Shortlist, lastRemoval: ShortlistState["lastRemoval"] = null) {
+/**
+ * Stores the list and tells every reader. Any change but a removal ends the chance to undo the last one, because the
+ * building may be back or its place taken.
+ */
+function storeAndNotify(buildings: Shortlist, lastRemoval: ShortlistState["lastRemoval"] = null) {
   let isKept = true;
   try {
     window.localStorage.setItem(STORAGE_KEY, writeShortlist(buildings));
@@ -76,17 +81,17 @@ function subscribe(listener: () => void) {
 export const useShortlist = (): ShortlistState => useSyncExternalStore(subscribe, currentState, () => NOTHING_SAVED);
 
 export const saveBuilding = (building: BuildingToSave) =>
-  keep(withBuilding(currentState().buildings, building, todayInNewYork()));
+  storeAndNotify(withBuilding(currentState().buildings, building, todayInNewYork()));
 
-export const changeSaved = (bbl: string, change: Partial<Omit<SavedBuilding, "bbl">>) =>
-  keep(withChange(currentState().buildings, bbl, change));
+export const changeSaved = (bbl: string, change: SavedChange) =>
+  storeAndNotify(withChange(currentState().buildings, bbl, change));
 
 export function removeSaved(bbl: string) {
   const { buildings } = currentState();
   const index = buildings.findIndex((saved) => saved.bbl === bbl);
   const removed = buildings[index];
   if (removed)
-    keep(
+    storeAndNotify(
       buildings.filter((saved) => saved !== removed),
       { removed, index },
     );
@@ -96,7 +101,7 @@ export function undoRemoval() {
   const { buildings, lastRemoval } = currentState();
   if (!lastRemoval) return;
   const { removed, index } = lastRemoval;
-  keep([...buildings.slice(0, index), removed, ...buildings.slice(index)]);
+  storeAndNotify([...buildings.slice(0, index), removed, ...buildings.slice(index)]);
 }
 
 export const forgetRemoval = () => setState({ ...currentState(), lastRemoval: null });

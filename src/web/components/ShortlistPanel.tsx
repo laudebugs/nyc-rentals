@@ -128,16 +128,16 @@ interface ShortlistPanelProps {
 
 /** The saved buildings by the month to move in, with what is known about that month. */
 export function ShortlistPanel({ buildings, details }: ShortlistPanelProps) {
-  const [isFull, setIsFull] = useState(false);
-  const compare = ({ bbl }: SavedBuilding, isCompared: boolean) => {
+  const [wasRefused, setWasRefused] = useState(false);
+  const setCompared = ({ bbl }: SavedBuilding, isCompared: boolean) => {
     const isRefused = isCompared && !canCompareMore(buildings);
-    setIsFull(isRefused);
+    setWasRefused(isRefused);
     if (!isRefused) changeSaved(bbl, { isCompared });
   };
   return (
     <>
       <div role="alert" className="compare-full">
-        {isFull && <p>You can compare {MOST_COMPARED} buildings. Untick one first.</p>}
+        {wasRefused && <p>You can compare {MOST_COMPARED} buildings. Untick one first.</p>}
       </div>
       {groupByMonth(buildings).map((group) => (
         <section key={group.month} className="saved-month">
@@ -152,7 +152,7 @@ export function ShortlistPanel({ buildings, details }: ShortlistPanelProps) {
           ))}
           <ul className="building-rows">
             {group.buildings.map((saved) => (
-              <SavedRow key={saved.bbl} saved={saved} detail={details.get(saved.bbl)} onCompare={compare} />
+              <SavedRow key={saved.bbl} saved={saved} detail={details.get(saved.bbl)} onCompare={setCompared} />
             ))}
           </ul>
         </section>

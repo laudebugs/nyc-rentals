@@ -9,7 +9,7 @@ function dayAhead({ availableDate, moveOutDate, availableImmediate }: BuildingLi
   return !availableImmediate && day && day > today ? day : null;
 }
 
-/** "3 homes listed. 1 opens by March 2027", as far as the listings say. */
+/** "3 homes listed. 1 opens by the end of March 2027, 1 opens after that", as far as the listings say. */
 export function describeOpenings(homes: readonly BuildingListingItem[], moveIn: Day | null, today: Day): string {
   if (homes.length === 0) return "Nothing listed now";
   const listed = `${countOf(homes.length, "home", "homes")} listed`;
@@ -42,8 +42,8 @@ type RentHints = Pick<BuildingDetailResponse, "lowSeason" | "rentHistory"> & { b
 export function describeTiming({ borough, lowSeason, rentHistory }: RentHints, moveIn: Day | null): string | null {
   const trend = describeTrend(rentHistory);
   if (!lowSeason) return trend && `${borough}: ${trend}`;
-  const monthNumber = moveIn && Number(moveIn.slice(5, 7));
-  const isLow = monthNumber && lowSeason.months.includes(monthNumber);
+  const monthNumber = moveIn === null ? null : Number(moveIn.slice(5, 7));
+  const isLow = monthNumber !== null && lowSeason.months.includes(monthNumber);
   const inSeason = isLow ? ` ${formatMonthNumber(monthNumber)} is one of those months.` : "";
   return `${describeSeason(lowSeason)}${inSeason}${trend ? ` ${trend}` : ""}`;
 }

@@ -4,6 +4,7 @@ export const OUTREACH_STEPS = ["Interested", "Contacted", "Replied", "Toured"] a
 type OutreachStep = (typeof OUTREACH_STEPS)[number];
 
 export const MOST_COMPARED = 4;
+/** Nothing reads it yet. It lets a later version tell which shape it finds. */
 const VERSION = 1;
 
 /** What a building needs to be saved. The rest of it is read again each time, so it never goes stale. */
@@ -20,8 +21,10 @@ export interface SavedBuilding extends BuildingToSave {
   note: string;
   isCompared: boolean;
   /** The listing that stands for the building in Compare. Null takes the one with the lowest rent. */
-  comparedHome: string | null;
+  comparedListingKey: string | null;
 }
+
+export type SavedChange = Partial<Omit<SavedBuilding, "bbl">>;
 
 export type Shortlist = readonly SavedBuilding[];
 
@@ -35,7 +38,7 @@ function readMonth(value: unknown): Day | null {
 
 function readBuilding(value: unknown): SavedBuilding | null {
   if (!isRecord(value)) return null;
-  const { bbl, address, borough, moveIn, outreach, note, isCompared, comparedHome } = value;
+  const { bbl, address, borough, moveIn, outreach, note, isCompared, comparedListingKey } = value;
   if (!isText(bbl) || !/^\d{10}$/.test(bbl) || !isText(address) || !isText(borough)) return null;
   return {
     bbl,
@@ -45,7 +48,7 @@ function readBuilding(value: unknown): SavedBuilding | null {
     outreach: OUTREACH_STEPS.find((step) => step === outreach) ?? "Interested",
     note: isText(note) ? note : "",
     isCompared: isCompared === true,
-    comparedHome: isText(comparedHome) ? comparedHome : null,
+    comparedListingKey: isText(comparedListingKey) ? comparedListingKey : null,
   };
 }
 
@@ -72,18 +75,18 @@ export function readShortlist(text: string | null): Shortlist {
 
 export const writeShortlist = (buildings: Shortlist): string => JSON.stringify({ version: VERSION, buildings });
 
-/** A new building gets the month that was picked last, because most people plan one move. */
+/** A new building gets the month of the last building in the list that has one, because most people plan one move. */
 export function withBuilding(list: Shortlist, { bbl, address, borough }: BuildingToSave, today: Day): Shortlist {
   if (list.some((saved) => saved.bbl === bbl)) return withChange(list, bbl, { address, borough });
   const lastMonth = list.flatMap(({ moveIn }) => moveIn ?? []).at(-1);
   const moveIn = lastMonth && lastMonth > today ? lastMonth : null;
   return [
     ...list,
-    { bbl, address, borough, moveIn, outreach: "Interested", note: "", isCompared: false, comparedHome: null },
+    { bbl, address, borough, moveIn, outreach: "Interested", note: "", isCompared: false, comparedListingKey: null },
   ];
 }
 
-export const withChange = (list: Shortlist, bbl: string, change: Partial<Omit<SavedBuilding, "bbl">>): Shortlist =>
+export const withChange = (list: Shortlist, bbl: string, change: SavedChange): Shortlist =>
   list.map((saved) => (saved.bbl === bbl ? { ...saved, ...change } : saved));
 
 export const canCompareMore = (list: Shortlist): boolean =>

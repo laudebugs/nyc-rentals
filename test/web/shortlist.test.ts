@@ -21,7 +21,7 @@ const saved = (details: Partial<SavedBuilding> = {}): SavedBuilding => ({
   outreach: "Interested",
   note: "",
   isCompared: false,
-  comparedHome: null,
+  comparedListingKey: null,
   ...details,
 });
 const bblOf = (index: number) => `100000000${index}`;
@@ -58,7 +58,7 @@ describe("withBuilding", () => {
     expect(again).toEqual([saved({ note: "Quiet", outreach: "Replied", address: "68 Pine Street" })]);
   });
 
-  it("gives a new building the month picked last, unless that has passed", () => {
+  it("gives a new building the month of the last one with a month, unless that has passed", () => {
     const monthOfNew = (list: Shortlist) => withBuilding(list, GOLD, TODAY).at(-1)?.moveIn;
     expect(monthOfNew([saved({ moveIn: "2027-03-01" })])).toBe("2027-03-01");
     expect(monthOfNew([saved({ moveIn: "2026-11-01" })])).toBeNull();

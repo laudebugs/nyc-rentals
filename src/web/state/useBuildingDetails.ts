@@ -22,25 +22,25 @@ async function readDetail(bbl: string, signal: AbortSignal): Promise<BuildingDet
 export function useBuildingDetails(bbls: readonly string[]) {
   const [details, setDetails] = useState<DetailsByBbl>(new Map());
   const [attempt, setAttempt] = useState(0);
-  const missing = bbls.filter((bbl) => !details.has(bbl)).join(",");
-  // Each answer shortens `missing`, and must not restart the rest. Only another set of buildings does.
-  const wanted = bbls.join(",");
+  const missingKey = bbls.filter((bbl) => !details.has(bbl)).join(",");
+  // Each answer shortens `missingKey`, and must not restart the rest. Only another set of buildings does.
+  const wantedKey = bbls.join(",");
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: see `wanted` above.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: see `wantedKey` above.
   useEffect(() => {
     const request = new AbortController();
-    const waiting = missing.split(",").filter(Boolean);
+    // The readers share one queue, so each building is read once.
+    const queue = missingKey.split(",").filter(Boolean).values();
     const readInTurn = async () => {
-      for (let bbl = waiting.shift(); bbl !== undefined; bbl = waiting.shift()) {
+      for (const bbl of queue) {
         const detail = await readDetail(bbl, request.signal);
         if (request.signal.aborted) return;
-        const loaded = bbl;
-        setDetails((last) => new Map(last).set(loaded, detail));
+        setDetails((last) => new Map(last).set(bbl, detail));
       }
     };
     for (let reader = 0; reader < MOST_AT_ONCE; reader += 1) readInTurn().catch(console.error);
     return () => request.abort();
-  }, [wanted, attempt]);
+  }, [wantedKey, attempt]);
 
   const hasFailed = bbls.some((bbl) => details.get(bbl) === null);
   const retry = useCallback(() => {

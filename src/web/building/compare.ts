@@ -33,63 +33,81 @@ export function indexOfLowest(numbers: readonly (number | null | undefined)[]): 
   return known.filter((number) => number === lowest).length === 1 ? numbers.indexOf(lowest) : null;
 }
 
-export interface HomeFacts {
-  label: string;
+export type FactLabel =
+  | "Rent"
+  | "Size"
+  | "Opens"
+  | "Fees"
+  | "Voucher limit"
+  | "Income needed"
+  | "Guarantor"
+  | "Application fee"
+  | "Pets"
+  | "Walk to the subway"
+  | "Elevator"
+  | "Floors"
+  | "Open violations"
+  | "Heat complaints, 12 months";
+
+/** One fact, with the value of each home. */
+export interface ComparedFact {
+  label: FactLabel;
   /** Null when nobody stated it. */
   values: (string | null)[];
   best?: { index: number; label: string };
 }
 
 /** What sets the homes apart. Each fact holds one value for each home, in order. */
-export function compareHomes(homes: readonly ComparedHome[], today: Day): HomeFacts[] {
-  const fact = (label: string, describe: (compared: ComparedHome) => string | null | undefined): HomeFacts => ({
+export function compareHomes(homes: readonly ComparedHome[], today: Day): ComparedFact[] {
+  const factOf = (label: FactLabel, describe: (compared: ComparedHome) => string | null | undefined): ComparedFact => ({
     label,
+    // `||` also turns empty text into a gap.
     values: homes.map((compared) => describe(compared) || null),
   });
   const withLowest = (
-    facts: HomeFacts,
-    label: string,
+    fact: ComparedFact,
+    bestWord: string,
     numberOf: (compared: ComparedHome) => number | null | undefined,
   ) => {
     const index = indexOfLowest(homes.map(numberOf));
-    return index === null ? facts : { ...facts, best: { index, label } };
+    return index === null ? fact : { ...fact, best: { index, label: bestWord } };
   };
-  const count = (value: number | null | undefined) => value?.toLocaleString("en-US");
+  const formatCount = (value: number | null | undefined) => value?.toLocaleString("en-US");
   return [
     withLowest(
-      fact("Rent", ({ home }) => {
+      factOf("Rent", ({ home }) => {
         if (!home) return "Nothing listed";
         return home.rent === null ? null : formatUsd(home.rent);
       }),
       "Lowest",
       ({ home }) => home?.rent,
     ),
-    fact("Size", ({ home }) => home && describeSize(home)),
-    fact("Opens", ({ home }) => home && describeOpening(home, today)),
-    fact("Fees", ({ home }) => home?.feesAsStated),
-    fact("Voucher limit", ({ detail, home }) =>
+    factOf("Size", ({ home }) => home && describeSize(home)),
+    factOf("Opens", ({ home }) => home && describeOpening(home, today)),
+    factOf("Fees", ({ home }) => home?.feesAsStated),
+    factOf("Voucher limit", ({ detail, home }) =>
       compareWithLimit(home?.rent ?? null, home?.beds ?? null, detail.benchmarks.hudZipSafmr),
     ),
-    fact("Income needed", ({ detail }) => detail.applicationPolicy?.incomeMultiple),
-    fact("Guarantor", ({ detail }) => detail.applicationPolicy?.guarantorPolicy),
-    fact("Application fee", ({ detail }) => detail.applicationPolicy?.applicationFee),
-    fact("Pets", ({ detail }) => detail.applicationPolicy?.petPolicy),
+    factOf("Income needed", ({ detail }) => detail.applicationPolicy?.incomeMultiple),
+    factOf("Guarantor", ({ detail }) => detail.applicationPolicy?.guarantorPolicy),
+    factOf("Application fee", ({ detail }) => detail.applicationPolicy?.applicationFee),
+    factOf("Pets", ({ detail }) => detail.applicationPolicy?.petPolicy),
     withLowest(
-      fact("Walk to the subway", ({ detail }) => {
+      factOf("Walk to the subway", ({ detail }) => {
         const stop = nearestSubway(detail);
         return stop && `${stop.walkMinutes} min to ${stop.stopName}`;
       }),
       "Shortest",
       ({ detail }) => nearestSubway(detail)?.walkMinutes,
     ),
-    fact("Elevator", ({ detail }) => describeAccess(detail.building)),
-    fact("Floors", ({ detail }) => count(detail.building.numFloors)),
+    factOf("Elevator", ({ detail }) => describeAccess(detail.building)),
+    factOf("Floors", ({ detail }) => formatCount(detail.building.numFloors)),
     withLowest(
-      fact("Open violations", ({ detail }) => count(detail.record?.openViolationsTotal)),
+      factOf("Open violations", ({ detail }) => formatCount(detail.record?.openViolationsTotal)),
       "Fewest",
       ({ detail }) => detail.record?.openViolationsTotal,
     ),
-    fact("Heat complaints, 12 months", ({ detail }) => count(detail.record?.heatComplaints12m)),
+    factOf("Heat complaints, 12 months", ({ detail }) => formatCount(detail.record?.heatComplaints12m)),
   ];
 }
 

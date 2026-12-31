@@ -14,7 +14,7 @@ interface CompareRow {
 
 interface ComparedColumn {
   id: string;
-  name: ReactNode;
+  heading: ReactNode;
 }
 
 interface CompareTableProps {
@@ -36,7 +36,7 @@ export function CompareTable({ label, homes, rows }: CompareTableProps) {
             </th>
             {homes.map((home) => (
               <th key={home.id} scope="col">
-                {home.name}
+                {home.heading}
               </th>
             ))}
           </tr>

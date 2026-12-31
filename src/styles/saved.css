@@ -6,6 +6,7 @@
   align-items: start;
 }
 .ui .building-row.can-save > button {
+  /* Its highlight reaches past the text on the left, and stops at the bookmark on the right. */
   width: calc(100% + 8px);
   margin-right: 0;
 }
