@@ -1,8 +1,17 @@
-import { type KeyboardEvent, useCallback, useEffect, useId, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
+import type { IconName } from "./Icon";
 
 export interface Choice<Value> {
   value: Value;
   label: string;
+  /** Tells apart choices that read the same, such as two buildings on one street without a number. */
+  id?: string;
+  /** Drawn in the place of the label, such as the sign of a train line. */
+  look?: ReactNode;
+  /** Smaller words below the label. */
+  detail?: string;
+  /** What kind of thing it is, for a list that mixes several. */
+  tag?: { icon: IconName; word: string };
   /** A short word on the right, such as a count. */
   note?: string;
 }

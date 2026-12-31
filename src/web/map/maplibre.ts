@@ -1,15 +1,5 @@
 import type { Theme } from "../../lib/theme";
-
-export type TransitOverlayMode = "subway" | "bus" | "rail" | "ferry" | "citibike";
-
-// Layer IDs must stay in sync with `build_transit_layers` in `scripts/map/build-styles.py`.
-export const TRANSIT_OVERLAY_LAYERS: Record<TransitOverlayMode, readonly string[]> = {
-  subway: ["transit-subway-lines", "transit-subway-stations"],
-  bus: ["transit-bus-routes"],
-  rail: ["transit-commuter-rail"],
-  ferry: ["transit-ferry-routes", "transit-ferry-terminals"],
-  citibike: ["transit-citibike-stations"],
-};
+import type { MapLook } from "./palettes";
 
 let mapLibrePromise: Promise<typeof import("maplibre-gl")> | undefined;
 
@@ -35,16 +25,13 @@ export function loadMapLibre(): Promise<typeof import("maplibre-gl")> {
   return mapLibrePromise;
 }
 
-/**
- * Resolves the self-hosted MapLibre style JSON path for the active theme and color scheme.
- */
-export function mapStyleUrl(theme: Theme, prefersDark: boolean): string {
+/** Which colors the map wears for the reader's theme. */
+export function mapLookFor(theme: Theme, prefersDark: boolean): MapLook {
   let mode: "light" | "dark";
   if (theme.look === "auto") {
     mode = prefersDark ? "dark" : "light";
   } else {
     mode = theme.look;
   }
-  const suffix = theme.hasMoreContrast ? "-contrast" : "";
-  return `/map/styles/${mode}${suffix}.json`;
+  return theme.hasMoreContrast ? `${mode}-contrast` : mode;
 }

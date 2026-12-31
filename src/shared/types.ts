@@ -398,6 +398,34 @@ export interface MetaResponse {
   lowSeasons: LowSeasonWindow[];
 }
 
+interface PointOnMap {
+  latitude: number;
+  longitude: number;
+}
+
+/** One thing that typed words may mean. */
+export type Suggestion =
+  | ({
+      kind: "building";
+      bbl: string;
+      address: string;
+      borough: string;
+      zipcode: string | null;
+      homes: number;
+      homesToRent: number;
+    } & PointOnMap)
+  | ({ kind: "project"; name: string; bbl: string; address: string; borough: string } & PointOnMap)
+  /** A place in the city that holds none of our apartment buildings. */
+  | ({ kind: "address"; address: string; borough: string | null; zipcode: string | null } & PointOnMap)
+  | ({ kind: "station"; stopId: string; name: string; lines: string[] } & PointOnMap)
+  | { kind: "manager"; slug: string; name: string }
+  | { kind: "zip"; zipcode: string; borough: string; buildings: number }
+  | { kind: "borough"; borough: string };
+
+export interface SuggestResponse {
+  suggestions: Suggestion[];
+}
+
 export type IngestionCadence = "daily" | "weekly" | "monthly" | "manual";
 export type IngestionRunStatus = "running" | "succeeded" | "failed" | "dry_run";
 

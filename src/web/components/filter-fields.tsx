@@ -3,17 +3,22 @@ import { Chips } from "../../components/Chips";
 import { ParsedField } from "../../components/ParsedField";
 import { Select } from "../../components/Select";
 import { useApplyAfterPause } from "../../components/useApplyAfterPause";
+import type { Choice } from "../../components/useListbox";
 import { BOROUGHS, formatBeds } from "../explorer/search";
 
 const ANY = "";
-const BED_CHOICES = [0, 1, 2, 3].map((beds) => ({ value: beds, label: formatBeds(beds) }));
+const BED_CHOICES = [0, 1, 2, 3].map((beds) => ({
+  value: beds,
+  label: formatBeds(beds),
+  icon: beds === 0 ? ("studio" as const) : ("bed" as const),
+}));
 
 interface OptionalSelectProps {
   label: string;
   /** The first choice, which sets no filter. */
   anyText: string;
   value: string | undefined;
-  choices: readonly { value: string; label: string }[];
+  choices: readonly Choice<string>[];
   onChange: (value: string | undefined) => void;
   hasVisibleLabel?: boolean;
 }

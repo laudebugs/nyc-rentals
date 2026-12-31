@@ -1,4 +1,5 @@
-import { type ComponentPropsWithoutRef, useId, useRef } from "react";
+import { type ComponentPropsWithoutRef, type ReactNode, useId, useRef } from "react";
+import { ChoiceWords } from "./ChoiceWords";
 import { Icon, type IconName } from "./Icon";
 import { OptionList } from "./OptionList";
 import { useHydrated } from "./useHydrated";
@@ -21,6 +22,8 @@ interface ListboxButtonProps<Value> extends ListboxLook {
   label: string;
   /** The words on the button. */
   text: string;
+  /** Drawn in the place of those words. */
+  look?: ReactNode;
   choices: readonly Choice<Value>[];
   chosen: readonly Value[];
   onPick: (value: Value) => void;
@@ -33,6 +36,7 @@ interface ListboxButtonProps<Value> extends ListboxLook {
 export function ListboxButton<Value extends string | number>({
   label,
   text,
+  look,
   choices,
   chosen,
   onPick,
@@ -81,7 +85,7 @@ export function ListboxButton<Value extends string | number>({
       >
         {icon && <Icon name={icon} />}
         <span className="grow" id={`${id}-text`}>
-          {text}
+          <ChoiceWords label={text} look={look} />
         </span>
         <Icon name="down" className={listbox.isOpen ? "up" : ""} />
       </button>

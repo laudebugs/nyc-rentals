@@ -1,7 +1,11 @@
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { type RefObject, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { DEFAULT_THEME, type Theme } from "../../lib/theme";
-import { loadMapLibre, mapStyleUrl, TRANSIT_OVERLAY_LAYERS, type TransitOverlayMode } from "./maplibre";
+import { loadMapLibre, mapLookFor } from "./maplibre";
+import { MAP_PALETTES, type MapLook } from "./palettes";
+import { drawImagesOnDemand } from "./stop-images";
+import { buildMapStyle } from "./style";
+import { type ShownTransit, showTransit, type TransitOverlayMode } from "./transit";
 
 export interface UseMapOptions {
   theme?: Theme;
@@ -25,7 +29,7 @@ export interface MapLoadReducerState {
 
 const DEFAULT_NYC_CENTER: [number, number] = [-73.95, 40.73];
 const DEFAULT_NYC_ZOOM = 11.5;
-const DEFAULT_VISIBLE_OVERLAYS: readonly TransitOverlayMode[] = ["subway", "bus", "rail", "ferry", "citibike"];
+const DEFAULT_VISIBLE_OVERLAYS: readonly TransitOverlayMode[] = ["subway"];
 const PRE_LOAD_ERROR_MESSAGE = "Map tiles could not load. Use the building list while the map recovers.";
 
 /**
@@ -41,28 +45,6 @@ export function reduceMapLoadEvent(state: MapLoadReducerState, event: "load" | "
     return state;
   }
   return { loaded: false, loadError: PRE_LOAD_ERROR_MESSAGE };
-}
-
-interface ShownTransit {
-  visibleOverlays: readonly TransitOverlayMode[];
-  busClasses: readonly string[] | undefined;
-}
-
-function applyShownTransit(map: MapLibreMap, { visibleOverlays, busClasses }: ShownTransit) {
-  const active = new Set(visibleOverlays);
-  for (const [mode, layerIds] of Object.entries(TRANSIT_OVERLAY_LAYERS) as [TransitOverlayMode, readonly string[]][]) {
-    const visibility = active.has(mode) ? "visible" : "none";
-    for (const layerId of layerIds) {
-      if (map.getLayer(layerId)) {
-        map.setLayoutProperty(layerId, "visibility", visibility);
-      }
-    }
-  }
-  for (const layerId of TRANSIT_OVERLAY_LAYERS.bus) {
-    if (map.getLayer(layerId)) {
-      map.setFilter(layerId, busClasses ? ["in", ["get", "service_class"], ["literal", [...busClasses]]] : null);
-    }
-  }
 }
 
 const DARK_QUERY = "(prefers-color-scheme: dark)";
@@ -93,9 +75,9 @@ export function useMap(containerRef: RefObject<HTMLDivElement | null>, options: 
 
   const [map, setMap] = useState<MapLibreMap | null>(null);
   const [status, setStatus] = useState<MapLoadReducerState>({ loaded: false, loadError: null });
-  const styleUrl = mapStyleUrl(theme, usePrefersDark());
-  // Tracks the style currently applied to the map instance so style swaps do not remount the map.
-  const appliedStyleUrlRef = useRef(styleUrl);
+  const look = mapLookFor(theme, usePrefersDark());
+  // Tracks the look currently applied to the map instance so a change of theme does not remount the map.
+  const appliedLookRef = useRef<MapLook>(look);
   const { busClasses } = options;
   const shownTransitRef = useRef<ShownTransit>({ visibleOverlays, busClasses });
   shownTransitRef.current = { visibleOverlays, busClasses };
@@ -106,23 +88,26 @@ export function useMap(containerRef: RefObject<HTMLDivElement | null>, options: 
 
     let cancelled = false;
     let instance: MapLibreMap | null = null;
-    const initialStyleUrl = appliedStyleUrlRef.current;
 
     loadMapLibre()
       .then((maplibre) => {
         if (cancelled || !containerRef.current) return;
         instance = new maplibre.Map({
           container: containerRef.current,
-          style: initialStyleUrl,
+          style: buildMapStyle(appliedLookRef.current, window.location.origin),
           center,
           zoom,
           maxPitch: 0,
           attributionControl: { compact: false },
         });
+        drawImagesOnDemand(instance, () => ({
+          palette: MAP_PALETTES[appliedLookRef.current],
+          isDark: appliedLookRef.current.startsWith("dark"),
+        }));
         // Pins need only the style. Waiting for "load" would hold them back until every tile has come.
         instance.once("style.load", () => {
           if (cancelled || !instance) return;
-          applyShownTransit(instance, shownTransitRef.current);
+          showTransit(instance, MAP_PALETTES[appliedLookRef.current], shownTransitRef.current);
           setMap(instance);
         });
         instance.on("load", () => {
@@ -148,16 +133,24 @@ export function useMap(containerRef: RefObject<HTMLDivElement | null>, options: 
   }, [containerRef, center[0], center[1], zoom]);
 
   useEffect(() => {
-    if (!map || appliedStyleUrlRef.current === styleUrl) return;
-    appliedStyleUrlRef.current = styleUrl;
-    map.setStyle(styleUrl);
-    map.once("style.load", () => {
-      applyShownTransit(map, shownTransitRef.current);
-    });
-  }, [map, styleUrl]);
+    if (!map || appliedLookRef.current === look) return undefined;
+    appliedLookRef.current = look;
+    // A whole new style also drops the pictures drawn in the old colors.
+    map.setStyle(buildMapStyle(look, window.location.origin), { diff: false });
+    const showTransitAgain = () => showTransit(map, MAP_PALETTES[look], shownTransitRef.current);
+    map.once("style.load", showTransitAgain);
+    // A second change of theme can come before the first style is there.
+    return () => {
+      map.off("style.load", showTransitAgain);
+    };
+  }, [map, look]);
 
   useEffect(() => {
-    if (map) applyShownTransit(map, { visibleOverlays, busClasses });
+    // Between two themes the map has no style yet, and the new one brings the transit with it.
+    const hasStyle = map?.getLayer("background") !== undefined;
+    if (map && hasStyle) {
+      showTransit(map, MAP_PALETTES[appliedLookRef.current], { visibleOverlays, busClasses });
+    }
   }, [map, visibleOverlays, busClasses]);
 
   return { map, loaded: status.loaded, loadError: status.loadError };

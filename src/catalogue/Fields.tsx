@@ -24,7 +24,12 @@ const AREAS = [...new Set(SAMPLE_HOMES.map((home) => home.area))].sort().map((ar
 /** "250 West 50 St, 08J" without the apartment. */
 const buildingOf = (address: string) => address.split(", ")[0] ?? address;
 const AREA_BY_BUILDING = new Map(SAMPLE_HOMES.map((home) => [buildingOf(home.address), home.area]));
-const BUILDINGS = [...AREA_BY_BUILDING].map(([building, area]) => ({ value: building, label: building, note: area }));
+const BUILDINGS = [...AREA_BY_BUILDING].map(([building, area]) => ({
+  value: building,
+  label: building,
+  detail: area,
+  tag: { icon: "building" as const, word: "Building" },
+}));
 const ORDERS = [
   { value: "new", label: "Newest first" },
   { value: "low", label: "Lowest rent" },

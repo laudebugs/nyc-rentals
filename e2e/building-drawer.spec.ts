@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import type { BuildingDetailResponse, BuildingSearchResponse } from "../src/shared/types";
 import { AGENT, buildingDetail, HOME } from "../test/web/building-detail-fixture";
+import { breakMap } from "./map-stub";
 import { brokenMarkup, faintTexts, sidewaysScroll, smallTargets } from "./page-checks";
 
 /** Answers every search with one building, and its details with `detail`. */
@@ -13,7 +14,7 @@ async function answerWith(page: Page, detail: BuildingDetailResponse) {
     offset: 0,
     buildings: [{ ...detail.building, isCityFinanced: false, matchingHomes: null }],
   };
-  await page.route("**/map/styles/*.json", (route) => route.fulfill({ status: 500 }));
+  await breakMap(page);
   await page.route("**/api/managers", (route) => route.fulfill({ json: { total: 0, managers: [] } }));
   await page.route("**/api/buildings?*", (route) => route.fulfill({ json: found }));
   await page.route("**/api/buildings/*", (route) => route.fulfill({ json: detail }));

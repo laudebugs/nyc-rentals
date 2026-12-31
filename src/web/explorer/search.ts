@@ -1,10 +1,11 @@
 import { formatUsd } from "../../lib/money";
+import { signsOf } from "../../lib/subway";
 import type { Bbox } from "../../shared/types";
 import { flag, knownValue, text, toQuery, wholeNumber, withoutBlanks } from "../lib/search-values";
-import { TRANSIT_OVERLAY_LAYERS, type TransitOverlayMode } from "../map/maplibre";
+import { TRANSIT_MODES, type TransitOverlayMode } from "../map/transit";
 
 export const BOROUGHS = ["Manhattan", "Bronx", "Brooklyn", "Queens", "Staten Island"] as const;
-export const SUBWAY_LINES = [..."1234567ACEBDFMGJZLNQRWS", "SIR"];
+export const SUBWAY_LINES = signsOf([..."1234567ACEBDFMGJZLNQRWS", "SIR"]);
 export const BUS_CLASSES = ["local", "sbs", "express"] as const;
 export type BusClass = (typeof BUS_CLASSES)[number];
 
@@ -44,7 +45,7 @@ export const INCOME_BANDS: Labels = {
 
 /** The API's owner sizes behind each choice. A landlord with one building is a small one. */
 const OWNER_TIERS: Labels = { small: "single-building,small", mid: "mid-size", large: "large" };
-const OVERLAYS = Object.keys(TRANSIT_OVERLAY_LAYERS) as TransitOverlayMode[];
+const OVERLAYS = TRANSIT_MODES;
 const NO_OVERLAYS = "none";
 
 /** What the address bar holds. Several choices of one kind are one text, divided by commas. */

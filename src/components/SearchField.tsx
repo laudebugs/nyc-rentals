@@ -1,4 +1,5 @@
 import { useId } from "react";
+import type { IconName } from "./Icon";
 import { OptionList } from "./OptionList";
 import { SearchBox } from "./SearchBox";
 import { type Choice, useListbox } from "./useListbox";
@@ -13,8 +14,12 @@ interface SearchFieldProps<Value> {
   onPick: (value: Value) => void;
   /** Fewer letters than this open no list, because nearly everything would match. */
   fewestLetters?: number;
-  /** Said when nothing matches. It should offer another way to search. */
-  nothingFoundText: string;
+  /** Said when nothing matches. It should offer another way to search. Leave it out where any words will do. */
+  nothingFoundText?: string;
+  icon?: IconName;
+  /** Leaves the label to screen readers, where the placeholder says the same. */
+  isLabelHidden?: boolean;
+  frameClass?: string;
 }
 
 /** Finds an address or a manager by typing part of it. */
@@ -27,6 +32,9 @@ export function SearchField<Value>({
   onPick,
   fewestLetters = 2,
   nothingFoundText,
+  icon,
+  isLabelHidden = false,
+  frameClass,
 }: SearchFieldProps<Value>) {
   const id = useId();
   const hasEnoughLetters = words.trim().length >= fewestLetters;
@@ -35,13 +43,20 @@ export function SearchField<Value>({
   const isSearching = listbox.isOpen && hasEnoughLetters;
   const hasSuggestions = isSearching && suggestions.length > 0;
   let announcement = "";
-  if (isSearching) announcement = hasSuggestions ? `${suggestions.length} found` : "Nothing found";
+  if (hasSuggestions) {
+    announcement = `${suggestions.length} found`;
+  } else if (isSearching && nothingFoundText) {
+    announcement = "Nothing found";
+  }
   return (
-    <div className="field">
-      <label htmlFor={id}>{label}</label>
+    <div className={`field ${frameClass ?? ""}`}>
+      <label htmlFor={id} className={isLabelHidden ? "sr" : undefined}>
+        {label}
+      </label>
       <div className="pop">
         <SearchBox
           id={id}
+          icon={icon}
           role="combobox"
           aria-expanded={hasSuggestions}
           aria-controls={hasSuggestions ? listbox.listId : undefined}
@@ -74,7 +89,9 @@ export function SearchField<Value>({
             onPick={listbox.pick}
           />
         )}
-        {isSearching && !hasSuggestions && <p className="float nothing-found">{nothingFoundText}</p>}
+        {isSearching && !hasSuggestions && nothingFoundText && (
+          <p className="float nothing-found">{nothingFoundText}</p>
+        )}
       </div>
     </div>
   );

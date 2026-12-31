@@ -9,8 +9,8 @@ import { LoadingRows } from "../../components/LoadingRows";
 import { Notice } from "../../components/Notice";
 import { SectionHead } from "../../components/SectionHead";
 import { StopList } from "../../components/StopList";
-import { isSubwayLine } from "../../components/SubwayLines";
 import { Tag } from "../../components/Tag";
+import { signsOf } from "../../lib/subway";
 import type { BuildingDetailResponse, NearestTransitItem } from "../../shared/types";
 import { checksBeforeApplying, cityPages, recordFacts } from "../building/checks";
 import {
@@ -80,7 +80,7 @@ function GettingThere({ stops }: { stops: readonly NearestTransitItem[] }) {
         stops={subway.map(({ stopId, stopName, lines, walkMinutes }) => ({
           id: stopId,
           name: stopName,
-          lines: lines.filter(isSubwayLine),
+          lines: signsOf(lines),
           walkMinutes,
         }))}
       />

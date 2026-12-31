@@ -1,6 +1,4 @@
 import { describe, expect, it } from "vitest";
-import type { Theme } from "../../src/lib/theme";
-import { mapStyleUrl, TRANSIT_OVERLAY_LAYERS } from "../../src/web/map/maplibre";
 import { reduceMapLoadEvent } from "../../src/web/map/useMap";
 import { handleMapRoute, serveMapFile } from "../../src/worker/map/files";
 
@@ -48,7 +46,6 @@ describe("serveMapFile and handleMapRoute (/map/* R2 byte-range server)", () => 
   }
   const bucket = createFakeR2Bucket({
     "nyc.pmtiles": tileBytes,
-    "styles/light.json": new TextEncoder().encode('{"version":8}'),
     "fonts/Inter Tight Regular/0-255.pbf": new Uint8Array([1, 2, 3, 4]),
   });
 
@@ -168,19 +165,8 @@ describe("serveMapFile and handleMapRoute (/map/* R2 byte-range server)", () => 
   });
 });
 
-describe("MapLibre style URL and pre-load error state transitions", () => {
-  it.each<[Theme, boolean, string]>([
-    [{ look: "light", hasMoreContrast: false }, true, "/map/styles/light.json"],
-    [{ look: "dark", hasMoreContrast: false }, false, "/map/styles/dark.json"],
-    [{ look: "auto", hasMoreContrast: false }, true, "/map/styles/dark.json"],
-    [{ look: "auto", hasMoreContrast: true }, false, "/map/styles/light-contrast.json"],
-  ])("resolves style URL for %o (prefersDark=%s) -> %s", (theme, prefersDark, expected) => {
-    expect(mapStyleUrl(theme, prefersDark)).toBe(expected);
-  });
-
+describe("pre-load error state transitions", () => {
   it("shows fallback error on pre-load tile error, clears it on load, and ignores post-load tile errors", () => {
-    expect(Object.keys(TRANSIT_OVERLAY_LAYERS)).toEqual(["subway", "bus", "rail", "ferry", "citibike"]);
-
     const initial = { loaded: false, loadError: null };
     const errored = reduceMapLoadEvent(initial, "error");
     expect(errored.loaded).toBe(false);
