@@ -1,19 +1,9 @@
 import type { MapGeoJSONFeature, MapLayerMouseEvent, Map as MapLibreMap } from "maplibre-gl";
 import { useEffect } from "react";
-import { familyOf, signsOf } from "../../lib/subway";
+import { familyOf } from "../../lib/subway";
 import { loadMapLibre } from "./maplibre";
+import { readStopSigns } from "./stop-signs";
 import { STOP_LAYERS } from "./transit";
-
-/** A tile holds a list as its JSON text. */
-function readLines(lines: unknown): string[] {
-  if (Array.isArray(lines)) return lines.map(String);
-  try {
-    const parsed: unknown = JSON.parse(String(lines));
-    return Array.isArray(parsed) ? parsed.map(String) : [];
-  } catch {
-    return [];
-  }
-}
 
 export function describeStop({ name, mode, capacity }: MapGeoJSONFeature["properties"]): string {
   if (mode !== "citibike") return String(name);
@@ -24,7 +14,7 @@ export function describeStop({ name, mode, capacity }: MapGeoJSONFeature["proper
 function drawStopName(properties: MapGeoJSONFeature["properties"]): DocumentFragment {
   const box = document.createDocumentFragment();
   box.append(describeStop(properties));
-  for (const line of signsOf(readLines(properties.lines))) {
+  for (const line of readStopSigns(properties.lines)) {
     const sign = document.createElement("span");
     sign.className = `bullet bullet-${familyOf(line)}`;
     sign.textContent = line;

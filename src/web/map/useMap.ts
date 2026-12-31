@@ -133,11 +133,16 @@ export function useMap(containerRef: RefObject<HTMLDivElement | null>, options: 
   }, [containerRef, center[0], center[1], zoom]);
 
   useEffect(() => {
-    if (!map || appliedLookRef.current === look) return;
+    if (!map || appliedLookRef.current === look) return undefined;
     appliedLookRef.current = look;
     // A whole new style also drops the pictures drawn in the old colors.
     map.setStyle(buildMapStyle(look, window.location.origin), { diff: false });
-    map.once("style.load", () => showTransit(map, MAP_PALETTES[look], shownTransitRef.current));
+    const showTransitAgain = () => showTransit(map, MAP_PALETTES[look], shownTransitRef.current);
+    map.once("style.load", showTransitAgain);
+    // A second change of theme can come before the first style is there.
+    return () => {
+      map.off("style.load", showTransitAgain);
+    };
   }, [map, look]);
 
   useEffect(() => {

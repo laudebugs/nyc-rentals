@@ -23,7 +23,7 @@ export interface CityAddress {
   longitude: number;
 }
 
-export function readCityAddress({ geometry, properties }: CityFeature): CityAddress | null {
+function readCityAddress({ geometry, properties }: CityFeature): CityAddress | null {
   const [longitude, latitude] = geometry?.coordinates ?? [];
   if (typeof longitude !== "number" || typeof latitude !== "number" || !properties) return null;
   const { housenumber, street, name, borough, postalcode, addendum } = properties;
@@ -39,8 +39,8 @@ export function readCityAddress({ geometry, properties }: CityFeature): CityAddr
   };
 }
 
-/** Addresses that begin with the words. None when the lookup is slow or down, because our own data still answers. */
-export async function findCityAddresses(text: string, most: number): Promise<CityAddress[]> {
+/** Addresses that begin with the words. Null when the lookup is slow or down. */
+export async function findCityAddresses(text: string, most: number): Promise<CityAddress[] | null> {
   try {
     // The lookup gets the words alone: no cookie, and nothing about the person who asks.
     const response = await fetch(`${CITY_LOOKUP}?${new URLSearchParams({ text, size: String(most) })}`, {
@@ -51,6 +51,6 @@ export async function findCityAddresses(text: string, most: number): Promise<Cit
     return features.map(readCityAddress).filter((address) => address !== null);
   } catch (error) {
     console.error("Could not look the address up", error);
-    return [];
+    return null;
   }
 }

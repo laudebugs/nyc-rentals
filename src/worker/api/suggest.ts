@@ -114,13 +114,15 @@ const findBoroughs = (text: string): Suggestion[] =>
     .slice(0, MOST.borough)
     .map((borough) => ({ kind: "borough", borough }));
 
-/** Addresses without an apartment building of ours, such as an office or a school. */
-async function findOtherAddresses(text: string, ownBuildings: readonly Suggestion[]): Promise<Suggestion[]> {
+/** Addresses without an apartment building of ours, such as an office or a school. Null when the city did not answer. */
+async function findOtherAddresses(text: string, ownBuildings: readonly Suggestion[]): Promise<Suggestion[] | null> {
   const looksLikeAddress = /\d/.test(text) && /[a-z]/i.test(text);
   if (!looksLikeAddress || ownBuildings.length >= ENOUGH_BUILDINGS) return [];
+  const cityAddresses = await findCityAddresses(text, 2 * MOST.address);
+  if (!cityAddresses) return null;
   const ownBbls = new Set(ownBuildings.map((own) => (own.kind === "building" ? own.bbl : null)));
   const found = new Map<string, Suggestion>();
-  for (const { bbl, ...place } of await findCityAddresses(text, 2 * MOST.address)) {
+  for (const { bbl, ...place } of cityAddresses) {
     // Several entrances of one building come back as several places.
     const key = `${place.address} ${place.borough}`.toLowerCase();
     if (!found.has(key) && !(bbl && ownBbls.has(bbl))) found.set(key, { kind: "address", ...place });
@@ -135,20 +137,22 @@ export async function handleSuggest(request: Request, db: D1Database, omitBody =
   if (text.length < FEWEST_LETTERS || words.length === 0) {
     return jsonResponse({ suggestions: [] } satisfies SuggestResponse, { omitBody });
   }
-  const buildingsAndAddresses = findBuildings(db, text).then(async (buildings) => [
-    ...buildings,
-    ...(await findOtherAddresses(text, buildings)),
-  ]);
-  const found = await Promise.all([
+  const buildingsAndAddresses = findBuildings(db, text).then(async (buildings) => ({
+    buildings,
+    addresses: await findOtherAddresses(text, buildings),
+  }));
+  const [{ buildings, addresses }, ...others] = await Promise.all([
+    buildingsAndAddresses,
     findBoroughs(text),
     findZips(db, text),
     findManagers(db, words),
     findStations(db, words),
     findProjects(db, words),
-    buildingsAndAddresses,
   ]);
-  return jsonResponse({ suggestions: found.flat() } satisfies SuggestResponse, {
+  const suggestions = [...others.flat(), ...buildings, ...(addresses ?? [])];
+  return jsonResponse({ suggestions } satisfies SuggestResponse, {
     omitBody,
-    cacheControl: "public, max-age=3600",
+    // An answer without the city's part must not outlast the city's trouble.
+    cacheControl: addresses ? "public, max-age=3600" : "no-store",
   });
 }
