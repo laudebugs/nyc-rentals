@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { AdminOverviewResponse, IngestionPipelineItem, IngestionRunItem } from "../../src/shared/types";
 import { verifyAdminAccess } from "../../src/worker/admin/access";
 import { type AdminRouteEnv, handleAdminRoute } from "../../src/worker/api/admin";
-import { runDuePipelines } from "../../src/worker/ingest/runner";
+import { runDuePipelines, runPipelineById } from "../../src/worker/ingest/runner";
 import { createPdf } from "./create-pdf";
 import { type CityRow, createFakeCityFetch } from "./fake-city-data";
 import { createMigratedDb, createSqliteD1Adapter } from "./sqlite-d1";
@@ -546,6 +546,18 @@ describe("Ingestion runner & /api/admin endpoints", () => {
     });
     expect(nextDay.map((run) => run.pipelineId)).toContain("hpd-building-record");
     expect(nextDay.map((run) => run.pipelineId)).not.toContain("citibike-stations");
+  });
+
+  it("keeps the daily schedule after a manual run", async () => {
+    const options = { fetchImpl: createMockUpstreamFetch() };
+    const at = (iso: string) => ({ ...options, nowMs: Date.parse(iso) });
+    await runDuePipelines(env.DB as D1Database, at("2026-12-31T07:00:00Z"));
+    await runPipelineById(env.DB as D1Database, "hpd-building-record", {
+      ...at("2026-12-31T15:00:00Z"),
+      trigger: "manual",
+    });
+    const nextDay = await runDuePipelines(env.DB as D1Database, at("2027-01-01T07:00:00Z"));
+    expect(nextDay.map((run) => run.pipelineId)).toContain("hpd-building-record");
   });
 
   it("isolates upstream failures during Cron so remaining due pipelines still succeed and surfaces them in /api/admin endpoints", async () => {

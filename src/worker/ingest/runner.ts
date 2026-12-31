@@ -114,6 +114,7 @@ async function markRunFinished(
     pipeline: IngestionPipelineItem;
     previousCursor: Record<string, unknown> | null;
     dryRun: boolean;
+    trigger: "cron" | "manual";
     startedMs: number;
     finishedIso: string;
     durationMs: number;
@@ -129,7 +130,7 @@ async function markRunFinished(
     };
   },
 ): Promise<void> {
-  const { runId, pipeline, previousCursor, dryRun, startedMs, finishedIso, durationMs, result } = args;
+  const { runId, pipeline, previousCursor, dryRun, trigger, startedMs, finishedIso, durationMs, result } = args;
   const finalStatus: IngestionRunStatus = dryRun ? "dry_run" : "succeeded";
   const metaJson = JSON.stringify({ summary: result.summary, nextCursor: result.nextCursor });
 
@@ -155,7 +156,11 @@ async function markRunFinished(
 
   if (dryRun) return;
 
-  const nextDueAt = new Date(startedMs + pipeline.cadenceHours * HOUR_MS - DUE_EARLY_MS).toISOString();
+  // A manual run leaves the schedule alone, or one at noon would make the next morning's cron skip the pipeline.
+  const nextDueAt =
+    trigger === "manual"
+      ? pipeline.nextDueAt
+      : new Date(startedMs + pipeline.cadenceHours * HOUR_MS - DUE_EARLY_MS).toISOString();
   const nextCursorJson = resolveNextCursorJson(false, result.nextCursor, previousCursor);
 
   await db
@@ -266,6 +271,7 @@ export async function runPipelineById(
       pipeline,
       previousCursor,
       dryRun,
+      trigger: options.trigger,
       startedMs,
       finishedIso: new Date(finishedMs).toISOString(),
       durationMs: Math.max(0, finishedMs - startedMs),
