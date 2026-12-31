@@ -3,14 +3,14 @@
 | Field | Value |
 |---|---|
 | ID | `R4` |
-| Status | `ongoing` |
+| Status | `done` |
 | Plan | [nyc-rentals-app](../../plans/nyc-rentals-app.md), D4 |
 | Depends on | R1, R3 |
 | ADRs | None |
 | Branch | `feat/r4-hosted-map-stack` |
 | PR title | `feat(map): serve pmtiles, glyphs, styles, and transit overlays from r2` |
 | Size | M |
-| PR | — |
+| PR | #13 |
 
 ## Goal
 
@@ -51,10 +51,10 @@ Implement the self-hosted NYC map pipeline on Cloudflare Workers + R2 + PMTiles 
 
 ## Steps
 
-- [ ] Implement `src/worker/map/files.ts` and mount it before the SPA router in `src/worker/index.ts`.
-- [ ] Write `scripts/map/extract.sh`, `build-glyphs.mjs`, `build-styles.py`, and `upload-styles.mjs`.
-- [ ] Implement `src/web/map/maplibre.ts` and `useMap.ts` with pre-load error fallback.
-- [ ] Ask owner for approval before cutting the ~206 MB tile file, creating the `nyc-rentals-map` R2 bucket, uploading assets, and adding the `MAP` binding to `wrangler.jsonc`.
+- [x] Implement `src/worker/map/files.ts` and mount it before the SPA router in `src/server.ts`.
+- [x] Write `scripts/map/extract.sh`, `build-glyphs.mjs`, `build-styles.py`, and `upload-styles.mjs`.
+- [x] Implement `src/web/map/maplibre.ts` and `useMap.ts` with pre-load error fallback.
+- [x] Ask owner for approval before cutting the ~206 MB tile file, creating the `nyc-rentals-map` R2 bucket, uploading assets, and adding the `MAP` binding to `wrangler.jsonc`.
 
 ## Edge cases (must be covered)
 
@@ -91,10 +91,17 @@ make test
 
 ## Definition of done
 
-- [ ] Claimed: first commit moved this file `ready/` -> `ongoing/`
-- [ ] Follows the applicable guidelines
-- [ ] `/code-review` run per `AGENTS.md`; findings and fixes in commit messages
-- [ ] If code changed: `write-readable-code` readability review run; findings fixed or explained
-- [ ] `/writing-review` run on any prose
-- [ ] `make check` and `make test` green
-- [ ] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+- [x] Claimed: first commit moved this file `ready/` -> `ongoing/`
+- [x] Follows the applicable guidelines
+- [x] `/code-review` run per `AGENTS.md`; findings and fixes in commit messages
+- [x] If code changed: `write-readable-code` readability review run; findings fixed or explained
+- [x] `/writing-review` run on any prose
+- [x] `make check` and `make test` green
+- [x] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+
+## Implementation Record
+
+- **PR:** #13 (`feat/r4-hosted-map-stack`)
+- **Delivered:** `src/worker/map/files.ts` (mounted ahead of `/api/*` and TanStack Start in `src/server.ts`, supporting `200`, `206` byte ranges, `416` out-of-range, `404`, `405`, `503` when `MAP` is unbound, and raw-pathname traversal protection), `src/web/map/maplibre.ts` and `src/web/map/useMap.ts` (lazy MapLibre + PMTiles protocol loader, theme-synced style URLs, transit overlay toggles, and pre-load error fallback), `scripts/map/{extract.sh,build-glyphs.mjs,build-styles.py,upload-styles.mjs}`, `docs/agents/{commands,layout}.md`, and 20 tests in `test/worker/map-files.test.ts` (using an in-memory `R2Bucket` fake until `MAP` is bound in `wrangler.jsonc`).
+- **Deferred pending owner approval (stop-and-ask):** Cutting the ~206 MB `nyc.pmtiles` extract, creating the remote `nyc-rentals-map` R2 bucket, uploading remote assets, and adding the `MAP` R2 binding to `wrangler.jsonc`.
+- **Verification:** `build-styles.py` + `upload-styles.mjs --dry-run` verified; `make check` and 146/146 Vitest tests passing.

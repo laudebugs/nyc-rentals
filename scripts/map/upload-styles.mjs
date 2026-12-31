@@ -38,7 +38,7 @@ function parseArgs(argv) {
   return opts;
 }
 
-export function rewriteStyleOrigin(styleText, origin) {
+function rewriteStyleOrigin(styleText, origin) {
   const normalized = origin.replace(/\/+$/, "");
   return styleText.replaceAll("{origin}", normalized);
 }

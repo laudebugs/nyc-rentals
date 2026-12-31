@@ -72,189 +72,182 @@ PALETTES: dict[str, dict[str, str]] = {
 }
 
 
+def build_sources() -> dict:
+    return {
+        "protomaps": {
+            "type": "vector",
+            "url": "pmtiles://{origin}/nyc.pmtiles",
+            "attribution": ATTRIBUTION,
+        },
+        "transit-subway-lines": {"type": "geojson", "data": "{origin}/transit/subway-lines.geojson"},
+        "transit-subway-stations": {"type": "geojson", "data": "{origin}/transit/subway-stations.geojson"},
+        "transit-bus-routes": {"type": "geojson", "data": "{origin}/transit/bus-routes.geojson"},
+        "transit-commuter-rail": {"type": "geojson", "data": "{origin}/transit/commuter-rail.geojson"},
+        "transit-ferry": {"type": "geojson", "data": "{origin}/transit/ferry.geojson"},
+        "transit-citibike": {"type": "geojson", "data": "{origin}/transit/citibike.geojson"},
+    }
+
+
+def build_base_layers(palette: dict[str, str]) -> list[dict]:
+    return [
+        {"id": "background", "type": "background", "paint": {"background-color": palette["map"]}},
+        {
+            "id": "water",
+            "type": "fill",
+            "source": "protomaps",
+            "source-layer": "water",
+            "paint": {"fill-color": palette["water"]},
+        },
+        {
+            "id": "buildings",
+            "type": "fill",
+            "source": "protomaps",
+            "source-layer": "buildings",
+            "minzoom": 13,
+            "paint": {"fill-color": palette["lot"], "fill-outline-color": palette["street"]},
+        },
+        {
+            "id": "roads",
+            "type": "line",
+            "source": "protomaps",
+            "source-layer": "roads",
+            "paint": {
+                "line-color": palette["street"],
+                "line-width": ["interpolate", ["linear"], ["zoom"], 10, 0.5, 14, 2, 17, 6],
+            },
+        },
+    ]
+
+
+def build_transit_layers(palette: dict[str, str]) -> list[dict]:
+    # Layer IDs must stay in sync with `TRANSIT_OVERLAY_LAYERS` in `src/web/map/maplibre.ts`.
+    return [
+        {
+            "id": "transit-bus-routes",
+            "type": "line",
+            "source": "transit-bus-routes",
+            "minzoom": 12,
+            "paint": {
+                "line-color": palette["bus"],
+                "line-opacity": 0.65,
+                "line-width": ["match", ["get", "service_class"], "sbs", 2.5, "express", 2.0, 1.2],
+            },
+        },
+        {
+            "id": "transit-commuter-rail",
+            "type": "line",
+            "source": "transit-commuter-rail",
+            "paint": {
+                "line-color": ["coalesce", ["get", "color"], palette["rail"]],
+                "line-width": 2.2,
+                "line-dasharray": [3, 1.5],
+            },
+        },
+        {
+            "id": "transit-ferry-routes",
+            "type": "line",
+            "source": "transit-ferry",
+            "filter": ["==", ["geometry-type"], "LineString"],
+            "paint": {"line-color": palette["ferry"], "line-width": 2, "line-dasharray": [2, 2]},
+        },
+        {
+            "id": "transit-subway-lines",
+            "type": "line",
+            "source": "transit-subway-lines",
+            "paint": {
+                "line-color": ["coalesce", ["get", "color"], palette["ink"]],
+                "line-width": ["interpolate", ["linear"], ["zoom"], 10, 1.8, 14, 3.2],
+            },
+        },
+        {
+            "id": "transit-ferry-terminals",
+            "type": "circle",
+            "source": "transit-ferry",
+            "filter": ["==", ["geometry-type"], "Point"],
+            "minzoom": 11,
+            "paint": {
+                "circle-radius": 5,
+                "circle-color": palette["ferry"],
+                "circle-stroke-color": palette["map"],
+                "circle-stroke-width": 1.5,
+            },
+        },
+        {
+            "id": "transit-citibike-stations",
+            "type": "circle",
+            "source": "transit-citibike",
+            "minzoom": 14,
+            "paint": {
+                "circle-radius": 3.5,
+                "circle-color": palette["bike"],
+                "circle-stroke-color": palette["map"],
+                "circle-stroke-width": 1,
+            },
+        },
+        {
+            "id": "transit-subway-stations",
+            "type": "circle",
+            "source": "transit-subway-stations",
+            "minzoom": 12,
+            "paint": {
+                "circle-radius": ["interpolate", ["linear"], ["zoom"], 12, 3.5, 15, 5.5],
+                "circle-color": palette["lot"],
+                "circle-stroke-color": palette["ink"],
+                "circle-stroke-width": 1.8,
+            },
+        },
+    ]
+
+
+def build_label_layers(palette: dict[str, str]) -> list[dict]:
+    return [
+        {
+            "id": "place-labels",
+            "type": "symbol",
+            "source": "protomaps",
+            "source-layer": "places",
+            "layout": {
+                "text-field": ["get", "name"],
+                "text-font": [LABEL_FONT_BOLD],
+                "text-size": ["interpolate", ["linear"], ["zoom"], 10, 11, 15, 14],
+            },
+            "paint": {
+                "text-color": palette["ink"],
+                "text-halo-color": palette["map"],
+                "text-halo-width": 1.5,
+            },
+        },
+        {
+            "id": "road-labels",
+            "type": "symbol",
+            "source": "protomaps",
+            "source-layer": "roads",
+            "minzoom": 13,
+            "layout": {
+                "symbol-placement": "line",
+                "text-field": ["get", "name"],
+                "text-font": [LABEL_FONT],
+                "text-size": 11,
+            },
+            "paint": {
+                "text-color": palette["soft"],
+                "text-halo-color": palette["map"],
+                "text-halo-width": 1.2,
+            },
+        },
+    ]
+
+
 def build_style(name: str, palette: dict[str, str]) -> dict:
     return {
         "version": 8,
         "name": f"NYC Rentals ({name})",
         "glyphs": "{origin}/fonts/{fontstack}/{range}.pbf",
-        "sources": {
-            "protomaps": {
-                "type": "vector",
-                "url": "pmtiles://{origin}/nyc.pmtiles",
-                "attribution": ATTRIBUTION,
-            },
-            "transit-subway-lines": {
-                "type": "geojson",
-                "data": "{origin}/transit/subway-lines.geojson",
-            },
-            "transit-subway-stations": {
-                "type": "geojson",
-                "data": "{origin}/transit/subway-stations.geojson",
-            },
-            "transit-bus-routes": {
-                "type": "geojson",
-                "data": "{origin}/transit/bus-routes.geojson",
-            },
-            "transit-commuter-rail": {
-                "type": "geojson",
-                "data": "{origin}/transit/commuter-rail.geojson",
-            },
-            "transit-ferry": {
-                "type": "geojson",
-                "data": "{origin}/transit/ferry.geojson",
-            },
-            "transit-citibike": {
-                "type": "geojson",
-                "data": "{origin}/transit/citibike.geojson",
-            },
-        },
+        "sources": build_sources(),
         "layers": [
-            {"id": "background", "type": "background", "paint": {"background-color": palette["map"]}},
-            {
-                "id": "water",
-                "type": "fill",
-                "source": "protomaps",
-                "source-layer": "water",
-                "paint": {"fill-color": palette["water"]},
-            },
-            {
-                "id": "buildings",
-                "type": "fill",
-                "source": "protomaps",
-                "source-layer": "buildings",
-                "minzoom": 13,
-                "paint": {"fill-color": palette["lot"], "fill-outline-color": palette["street"]},
-            },
-            {
-                "id": "roads",
-                "type": "line",
-                "source": "protomaps",
-                "source-layer": "roads",
-                "paint": {
-                    "line-color": palette["street"],
-                    "line-width": ["interpolate", ["linear"], ["zoom"], 10, 0.5, 14, 2, 17, 6],
-                },
-            },
-            {
-                "id": "transit-bus-routes",
-                "type": "line",
-                "source": "transit-bus-routes",
-                "minzoom": 12,
-                "paint": {
-                    "line-color": palette["bus"],
-                    "line-opacity": 0.65,
-                    "line-width": [
-                        "match",
-                        ["get", "service_class"],
-                        "sbs",
-                        2.5,
-                        "express",
-                        2.0,
-                        1.2,
-                    ],
-                },
-            },
-            {
-                "id": "transit-commuter-rail",
-                "type": "line",
-                "source": "transit-commuter-rail",
-                "paint": {
-                    "line-color": ["coalesce", ["get", "color"], palette["rail"]],
-                    "line-width": 2.2,
-                    "line-dasharray": [3, 1.5],
-                },
-            },
-            {
-                "id": "transit-ferry-routes",
-                "type": "line",
-                "source": "transit-ferry",
-                "filter": ["==", ["geometry-type"], "LineString"],
-                "paint": {
-                    "line-color": palette["ferry"],
-                    "line-width": 2,
-                    "line-dasharray": [2, 2],
-                },
-            },
-            {
-                "id": "transit-subway-lines",
-                "type": "line",
-                "source": "transit-subway-lines",
-                "paint": {
-                    "line-color": ["coalesce", ["get", "color"], palette["ink"]],
-                    "line-width": ["interpolate", ["linear"], ["zoom"], 10, 1.8, 14, 3.2],
-                },
-            },
-            {
-                "id": "transit-ferry-terminals",
-                "type": "circle",
-                "source": "transit-ferry",
-                "filter": ["==", ["geometry-type"], "Point"],
-                "minzoom": 11,
-                "paint": {
-                    "circle-radius": 5,
-                    "circle-color": palette["ferry"],
-                    "circle-stroke-color": palette["map"],
-                    "circle-stroke-width": 1.5,
-                },
-            },
-            {
-                "id": "transit-citibike-stations",
-                "type": "circle",
-                "source": "transit-citibike",
-                "minzoom": 14,
-                "paint": {
-                    "circle-radius": 3.5,
-                    "circle-color": palette["bike"],
-                    "circle-stroke-color": palette["map"],
-                    "circle-stroke-width": 1,
-                },
-            },
-            {
-                "id": "transit-subway-stations",
-                "type": "circle",
-                "source": "transit-subway-stations",
-                "minzoom": 12,
-                "paint": {
-                    "circle-radius": ["interpolate", ["linear"], ["zoom"], 12, 3.5, 15, 5.5],
-                    "circle-color": palette["lot"],
-                    "circle-stroke-color": palette["ink"],
-                    "circle-stroke-width": 1.8,
-                },
-            },
-            {
-                "id": "place-labels",
-                "type": "symbol",
-                "source": "protomaps",
-                "source-layer": "places",
-                "layout": {
-                    "text-field": ["get", "name"],
-                    "text-font": [LABEL_FONT_BOLD],
-                    "text-size": ["interpolate", ["linear"], ["zoom"], 10, 11, 15, 14],
-                },
-                "paint": {
-                    "text-color": palette["ink"],
-                    "text-halo-color": palette["map"],
-                    "text-halo-width": 1.5,
-                },
-            },
-            {
-                "id": "road-labels",
-                "type": "symbol",
-                "source": "protomaps",
-                "source-layer": "roads",
-                "minzoom": 13,
-                "layout": {
-                    "symbol-placement": "line",
-                    "text-field": ["get", "name"],
-                    "text-font": [LABEL_FONT],
-                    "text-size": 11,
-                },
-                "paint": {
-                    "text-color": palette["soft"],
-                    "text-halo-color": palette["map"],
-                    "text-halo-width": 1.2,
-                },
-            },
+            *build_base_layers(palette),
+            *build_transit_layers(palette),
+            *build_label_layers(palette),
         ],
     }
 

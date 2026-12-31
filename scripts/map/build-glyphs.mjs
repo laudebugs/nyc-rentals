@@ -65,9 +65,10 @@ async function main() {
   try {
     const mod = await import("fontnik");
     fontnik = mod.default ?? mod;
-  } catch {
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
     console.error(
-      "Optional native tool `fontnik` is not installed. Install it in a separate tooling directory before generating glyph PBFs.",
+      `Failed to load optional native tool \`fontnik\` (${detail}). Install it in a separate tooling directory before generating glyph PBFs.`,
     );
     process.exit(1);
   }

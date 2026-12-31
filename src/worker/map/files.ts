@@ -29,12 +29,19 @@ function cacheControlForKey(key: string): string {
   return IMMUTABLE_CACHE;
 }
 
+// Intentionally avoids `new URL(url).pathname` so raw `.` and `..` segments reach `parseMapKey` unnormalized.
+function extractRawPathname(url: string): string {
+  const withoutOrigin = url.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/?#]*/i, "");
+  const queryOrHash = withoutOrigin.search(/[?#]/);
+  return queryOrHash === -1 ? withoutOrigin : withoutOrigin.slice(0, queryOrHash);
+}
+
 /**
  * Validates and extracts the R2 object key from a `/map/<key>` pathname.
- * Rejects empty keys, backslashes, NUL bytes, malformed percent-encoding, and
- * any segment equal to `.` or `..` while allowing dots inside file names.
+ * Rejects empty keys, backslashes, NUL bytes (raw or percent-encoded), malformed
+ * percent-encoding, and any segment equal to `.` or `..` while allowing dots inside file names.
  */
-export function parseMapKey(pathname: string): string | null {
+function parseMapKey(pathname: string): string | null {
   if (!pathname.startsWith(MAP_PREFIX)) return null;
   const rawKey = pathname.slice(MAP_PREFIX.length);
   if (!rawKey || rawKey.includes("\\") || rawKey.includes("\0")) return null;
@@ -49,7 +56,14 @@ export function parseMapKey(pathname: string): string | null {
     } catch {
       return null;
     }
-    if (!decoded || decoded === "." || decoded === ".." || decoded.includes("/") || decoded.includes("\\")) {
+    if (
+      !decoded ||
+      decoded === "." ||
+      decoded === ".." ||
+      decoded.includes("/") ||
+      decoded.includes("\\") ||
+      decoded.includes("\0")
+    ) {
       return null;
     }
     decodedSegments.push(decoded);
@@ -66,7 +80,7 @@ interface ParsedRange {
  * Parses a single HTTP `Range: bytes=...` header against `totalSize`.
  * Returns `null` when the range is malformed or out of bounds (caller replies `416`).
  */
-export function parseByteRange(rangeHeader: string, totalSize: number): ParsedRange | null {
+function parseByteRange(rangeHeader: string, totalSize: number): ParsedRange | null {
   if (totalSize <= 0) return null;
   const match = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader.trim());
   if (!match) return null;
@@ -97,7 +111,9 @@ function baseHeaders(key: string, object: R2Object): Headers {
   headers.set("content-type", object.httpMetadata?.contentType ?? contentTypeForKey(key));
   headers.set("accept-ranges", "bytes");
   headers.set("cache-control", cacheControlForKey(key));
-  if (object.httpEtag) headers.set("etag", object.httpEtag);
+  if (object.httpEtag) {
+    headers.set("etag", object.httpEtag);
+  }
   return headers;
 }
 
@@ -110,12 +126,6 @@ function jsonError(error: string, status: number, extraHeaders: Record<string, s
       ...extraHeaders,
     },
   });
-}
-
-function extractRawPathname(url: string): string {
-  const withoutOrigin = url.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/?#]*/i, "");
-  const queryOrHash = withoutOrigin.search(/[?#]/);
-  return queryOrHash === -1 ? withoutOrigin : withoutOrigin.slice(0, queryOrHash);
 }
 
 /**
@@ -140,7 +150,9 @@ export async function serveMapFile(request: Request, bucket: R2Bucket | undefine
 
   if (isHead) {
     const headObj = await bucket.head(key);
-    if (!headObj) return jsonError("Not found", 404);
+    if (!headObj) {
+      return jsonError("Not found", 404);
+    }
     const headers = baseHeaders(key, headObj);
     headers.set("content-length", String(headObj.size));
     return new Response(null, { status: 200, headers });
@@ -148,7 +160,9 @@ export async function serveMapFile(request: Request, bucket: R2Bucket | undefine
 
   if (rangeHeader) {
     const headObj = await bucket.head(key);
-    if (!headObj) return jsonError("Not found", 404);
+    if (!headObj) {
+      return jsonError("Not found", 404);
+    }
     const parsed = parseByteRange(rangeHeader, headObj.size);
     if (!parsed) {
       return new Response(null, {
@@ -161,7 +175,9 @@ export async function serveMapFile(request: Request, bucket: R2Bucket | undefine
     }
     const length = parsed.end - parsed.start + 1;
     const bodyObj = await bucket.get(key, { range: { offset: parsed.start, length } });
-    if (!bodyObj) return jsonError("Not found", 404);
+    if (!bodyObj) {
+      return jsonError("Not found", 404);
+    }
     const headers = baseHeaders(key, bodyObj);
     headers.set("content-range", `bytes ${parsed.start}-${parsed.end}/${headObj.size}`);
     headers.set("content-length", String(length));
@@ -169,17 +185,21 @@ export async function serveMapFile(request: Request, bucket: R2Bucket | undefine
   }
 
   const fullObj = await bucket.get(key);
-  if (!fullObj) return jsonError("Not found", 404);
+  if (!fullObj) {
+    return jsonError("Not found", 404);
+  }
   const headers = baseHeaders(key, fullObj);
   headers.set("content-length", String(fullObj.size));
   return new Response(fullObj.body, { status: 200, headers });
 }
 
 /**
- * Mounts `/map/*` ahead of the SPA router. Returns `null` for non-map paths.
+ * Mounts `/map/*` ahead of the SPA router using the raw pathname so traversal attempts
+ * like `/map/../secret` are rejected with `400` instead of falling through to HTML.
  */
 export function handleMapRoute(request: Request, env: MapEnv): Promise<Response> | null {
-  const { pathname } = new URL(request.url);
-  if (!pathname.startsWith(MAP_PREFIX)) return null;
+  if (!extractRawPathname(request.url).startsWith(MAP_PREFIX)) {
+    return null;
+  }
   return serveMapFile(request, env.MAP);
 }

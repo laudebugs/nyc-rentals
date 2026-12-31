@@ -23,6 +23,7 @@ export interface MapLoadReducerState {
 
 const DEFAULT_NYC_CENTER: [number, number] = [-73.95, 40.73];
 const DEFAULT_NYC_ZOOM = 11.5;
+const DEFAULT_VISIBLE_OVERLAYS: readonly TransitOverlayMode[] = ["subway", "bus", "rail", "ferry", "citibike"];
 const PRE_LOAD_ERROR_MESSAGE = "Map tiles could not load. Use the building list while the map recovers.";
 
 /**
@@ -65,12 +66,13 @@ export function useMap(containerRef: RefObject<HTMLDivElement | null>, options: 
   const theme = options.theme ?? DEFAULT_THEME;
   const center = options.center ?? DEFAULT_NYC_CENTER;
   const zoom = options.zoom ?? DEFAULT_NYC_ZOOM;
-  const visibleOverlays = options.visibleOverlays ?? ["subway", "bus", "rail", "ferry", "citibike"];
+  const visibleOverlays = options.visibleOverlays ?? DEFAULT_VISIBLE_OVERLAYS;
 
   const [map, setMap] = useState<MapLibreMap | null>(null);
   const [status, setStatus] = useState<MapLoadReducerState>({ loaded: false, loadError: null });
   const styleUrl = mapStyleUrl(theme, readPrefersDark());
-  const styleRef = useRef(styleUrl);
+  // Tracks the style currently applied to the map instance so style swaps do not remount the map.
+  const appliedStyleUrlRef = useRef(styleUrl);
   const overlaysRef = useRef(visibleOverlays);
   overlaysRef.current = visibleOverlays;
 
@@ -80,13 +82,14 @@ export function useMap(containerRef: RefObject<HTMLDivElement | null>, options: 
 
     let cancelled = false;
     let instance: MapLibreMap | null = null;
+    const initialStyleUrl = appliedStyleUrlRef.current;
 
     loadMapLibre()
       .then((maplibre) => {
         if (cancelled || !containerRef.current) return;
         instance = new maplibre.Map({
           container: containerRef.current,
-          style: styleRef.current,
+          style: initialStyleUrl,
           center,
           zoom,
           maxPitch: 0,
@@ -118,9 +121,8 @@ export function useMap(containerRef: RefObject<HTMLDivElement | null>, options: 
   }, [containerRef, center[0], center[1], zoom]);
 
   useEffect(() => {
-    if (styleRef.current === styleUrl) return;
-    styleRef.current = styleUrl;
-    if (!map) return;
+    if (!map || appliedStyleUrlRef.current === styleUrl) return;
+    appliedStyleUrlRef.current = styleUrl;
     map.setStyle(styleUrl);
     map.once("style.load", () => {
       applyOverlayVisibility(map, overlaysRef.current);

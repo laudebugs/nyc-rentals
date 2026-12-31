@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+import type { Theme } from "../../src/lib/theme";
 import { mapStyleUrl, TRANSIT_OVERLAY_LAYERS } from "../../src/web/map/maplibre";
-import { reduceMapLoadEvent, type UseMapOptions, type UseMapState, useMap } from "../../src/web/map/useMap";
-import { handleMapRoute, parseByteRange, parseMapKey, serveMapFile } from "../../src/worker/map/files";
+import { reduceMapLoadEvent } from "../../src/web/map/useMap";
+import { handleMapRoute, serveMapFile } from "../../src/worker/map/files";
 
 function createFakeR2Bucket(entries: Record<string, Uint8Array>): R2Bucket {
   const store = new Map(Object.entries(entries));
@@ -40,7 +41,7 @@ function createFakeR2Bucket(entries: Record<string, Uint8Array>): R2Bucket {
   } as unknown as R2Bucket;
 }
 
-describe("serveMapFile (/map/* R2 byte-range server)", () => {
+describe("serveMapFile and handleMapRoute (/map/* R2 byte-range server)", () => {
   const tileBytes = new Uint8Array(4096);
   for (let i = 0; i < tileBytes.length; i += 1) {
     tileBytes[i] = i % 256;
@@ -83,6 +84,28 @@ describe("serveMapFile (/map/* R2 byte-range server)", () => {
     expect(body[1023]).toBe(1023 % 256);
   });
 
+  it("serves suffix and open-ended byte ranges with 206 Partial Content", async () => {
+    const suffixRes = await serveMapFile(
+      new Request("https://nyc-rentals.laudebugs.me/map/nyc.pmtiles", {
+        headers: { range: "bytes=-100" },
+      }),
+      bucket,
+    );
+    expect(suffixRes.status).toBe(206);
+    expect(suffixRes.headers.get("content-range")).toBe("bytes 3996-4095/4096");
+    expect((await suffixRes.arrayBuffer()).byteLength).toBe(100);
+
+    const openRes = await serveMapFile(
+      new Request("https://nyc-rentals.laudebugs.me/map/nyc.pmtiles", {
+        headers: { range: "bytes=4000-" },
+      }),
+      bucket,
+    );
+    expect(openRes.status).toBe(206);
+    expect(openRes.headers.get("content-range")).toBe("bytes 4000-4095/4096");
+    expect((await openRes.arrayBuffer()).byteLength).toBe(96);
+  });
+
   it("returns 416 Range Not Satisfiable with total file size when Range is past EOF", async () => {
     const res = await serveMapFile(
       new Request("https://nyc-rentals.laudebugs.me/map/nyc.pmtiles", {
@@ -109,19 +132,27 @@ describe("serveMapFile (/map/* R2 byte-range server)", () => {
     expect(unbound.status).toBe(503);
   });
 
-  it.each(["/map/../secret", "/map/a/./b", "/map/%2e%2e/secret", "/map/%2e/file", "/map/a\\b", "/map/a%5cb", "/map/"])(
-    "rejects path traversal or invalid path %s with 400",
-    async (badPath) => {
-      expect(parseMapKey(badPath)).toBeNull();
-      const rawRequest = {
-        method: "GET",
-        url: `https://nyc-rentals.laudebugs.me${badPath}`,
-        headers: new Headers(),
-      } as Request;
-      const res = await serveMapFile(rawRequest, bucket);
-      expect(res.status).toBe(400);
-    },
-  );
+  it.each([
+    "/map/../secret",
+    "/map/a/./b",
+    "/map/%2e%2e/secret",
+    "/map/%2e/file",
+    "/map/a\\b",
+    "/map/a%5cb",
+    "/map/a%00b",
+    "/map/",
+  ])("rejects path traversal or invalid path %s with 400 via handleMapRoute", async (badPath) => {
+    // Plain Request-like object avoids Node WHATWG URL dot-segment normalization before reaching the router.
+    const rawRequest = {
+      method: "GET",
+      url: `https://nyc-rentals.laudebugs.me${badPath}`,
+      headers: new Headers(),
+    } as Request;
+    const responsePromise = handleMapRoute(rawRequest, { MAP: bucket });
+    expect(responsePromise).not.toBeNull();
+    const res = await responsePromise;
+    expect(res?.status).toBe(400);
+  });
 
   it("allows dots inside file names and encoded spaces in font folders", async () => {
     const res = await serveMapFile(
@@ -134,21 +165,22 @@ describe("serveMapFile (/map/* R2 byte-range server)", () => {
 
   it("returns null from handleMapRoute for non-map paths", () => {
     expect(handleMapRoute(new Request("https://nyc-rentals.laudebugs.me/api/health"), { MAP: bucket })).toBeNull();
-    expect(parseByteRange("bytes=-100", 4096)).toEqual({ start: 3996, end: 4095 });
-    expect(parseByteRange("bytes=4000-", 4096)).toEqual({ start: 4000, end: 4095 });
   });
 });
 
 describe("MapLibre style URL and pre-load error state transitions", () => {
-  it("resolves light, dark, auto, and high-contrast style paths", () => {
-    expect(mapStyleUrl({ look: "light", hasMoreContrast: false }, true)).toBe("/map/styles/light.json");
-    expect(mapStyleUrl({ look: "dark", hasMoreContrast: false }, false)).toBe("/map/styles/dark.json");
-    expect(mapStyleUrl({ look: "auto", hasMoreContrast: false }, true)).toBe("/map/styles/dark.json");
-    expect(mapStyleUrl({ look: "auto", hasMoreContrast: true }, false)).toBe("/map/styles/light-contrast.json");
-    expect(Object.keys(TRANSIT_OVERLAY_LAYERS)).toEqual(["subway", "bus", "rail", "ferry", "citibike"]);
+  it.each<[Theme, boolean, string]>([
+    [{ look: "light", hasMoreContrast: false }, true, "/map/styles/light.json"],
+    [{ look: "dark", hasMoreContrast: false }, false, "/map/styles/dark.json"],
+    [{ look: "auto", hasMoreContrast: false }, true, "/map/styles/dark.json"],
+    [{ look: "auto", hasMoreContrast: true }, false, "/map/styles/light-contrast.json"],
+  ])("resolves style URL for %o (prefersDark=%s) -> %s", (theme, prefersDark, expected) => {
+    expect(mapStyleUrl(theme, prefersDark)).toBe(expected);
   });
 
   it("shows fallback error on pre-load tile error, clears it on load, and ignores post-load tile errors", () => {
+    expect(Object.keys(TRANSIT_OVERLAY_LAYERS)).toEqual(["subway", "bus", "rail", "ferry", "citibike"]);
+
     const initial = { loaded: false, loadError: null };
     const errored = reduceMapLoadEvent(initial, "error");
     expect(errored.loaded).toBe(false);
@@ -159,11 +191,5 @@ describe("MapLibre style URL and pre-load error state transitions", () => {
 
     const postLoadError = reduceMapLoadEvent(loaded, "error");
     expect(postLoadError).toEqual({ loaded: true, loadError: null });
-
-    const defaultOptions: UseMapOptions = { zoom: 12 };
-    const emptyState: UseMapState = { map: null, loaded: false, loadError: null };
-    expect(typeof useMap).toBe("function");
-    expect(defaultOptions.zoom).toBe(12);
-    expect(emptyState.map).toBeNull();
   });
 });
