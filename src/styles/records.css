@@ -257,13 +257,24 @@
   letter-spacing: -0.02em;
 }
 .logo {
-  /* 22 px puts every edge of the windows on a whole pixel. */
-  width: 22px;
-  height: 22px;
+  width: 28px;
+  height: 28px;
   flex: none;
-  fill: currentColor;
 }
-.logo > .lit {
+.logo > .bullet {
+  fill: var(--accent);
+}
+.logo > .pigeon {
+  fill: var(--ink);
+}
+.logo > :is(.beak, .eye-and-collar) {
+  fill: var(--paper);
+}
+/* The accent is too close to the ink here, so the bird takes the color meant for text on the accent. */
+[data-contrast="more"] .logo > :is(.pigeon, .beak) {
+  fill: var(--on-accent);
+}
+[data-contrast="more"] .logo > .eye-and-collar {
   fill: var(--accent);
 }
 .pager {

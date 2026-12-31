@@ -1,13 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
-  <!-- Wider gaps than the logo in the pages, so that every edge is sharp at 16 px. -->
+  <!-- A larger beak, eye and collar than the logo in the pages, so that they show at 16 px. -->
   <style>
-    .dark { fill: #111111 }
-    .lit { fill: #c93f0a }
+    .bullet { fill: #c93f0a }
+    .pigeon { fill: #111111 }
+    .details { fill: #efeee9 }
     @media (prefers-color-scheme: dark) {
-      .dark { fill: #edece6 }
-      .lit { fill: #d4450c }
+      .bullet { fill: #d4450c }
+      .pigeon { fill: #edece6 }
+      .details { fill: #161614 }
     }
   </style>
-  <path class="dark" d="M6 0h4v4h-4zM12 0h4v4h-4zM0 6h4v4h-4zM6 6h4v4h-4zM0 12h4v4h-4zM6 12h4v4h-4zM12 12h4v4h-4z"/>
-  <path class="lit" d="M12 6h4v4h-4z"/>
+  <circle class="bullet" cx="8" cy="8" r="8"/>
+  <path class="pigeon" d="M4 5.5a3.5 3.5 0 0 1 7 0V8c0 2.3 1.7 3 2.2 6.06A8 8 0 0 1 2.3 13.6C2.7 10.8 4 10.5 4 8z"/>
+  <path class="details" d="M11 4l4 2-4 2zM7 4h2v2H7zM4 9h7v1H4z"/>
 </svg>
