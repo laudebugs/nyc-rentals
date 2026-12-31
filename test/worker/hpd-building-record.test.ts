@@ -1,11 +1,10 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { DatabaseSync } from "node:sqlite";
+import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
 // @ts-expect-error The importer is plain JavaScript without type declarations.
 import { aggregateBuildingRecords } from "../../scripts/ingest/ingest_building_record.mjs";
 import { runPipelineById } from "../../src/worker/ingest/runner";
 import { type CityDatasetId, type CityRow, createFakeCityFetch } from "./fake-city-data";
-import { createSqliteD1Adapter } from "./sqlite-d1";
+import { createMigratedDb, createSqliteD1Adapter } from "./sqlite-d1";
 
 const TODAY = "2026-12-31";
 const BBL = "1020387501";
@@ -60,8 +59,7 @@ const bedbugReport = (columns: CityRow): CityRow => ({
 let db: DatabaseSync;
 
 beforeEach(() => {
-  db = new DatabaseSync(":memory:");
-  for (const file of readdirSync("migrations").sort()) db.exec(readFileSync(`migrations/${file}`, "utf8"));
+  db = createMigratedDb();
 });
 
 function addBuildings(buildings: Building[]) {
@@ -112,6 +110,7 @@ describe("daily HPD building record", () => {
       violation({ buildingid: "842965", bbl: "0", boroid: "3", block: "1715", lot: "7503" }),
       // A second HPD building on a lot: its ID is not in the table, but its BBL is.
       violation({ buildingid: "998", block: "9999" }),
+      // The building of this row is outside the HPD register, so it must keep NULL counts.
       violation({ buildingid: "999", bbl: "5000010001", boroid: "5", block: "1", lot: "1" }),
     ];
     const complaints = [
@@ -193,7 +192,7 @@ describe("daily HPD building record", () => {
     expect(readRecord(BBL)?.bedbug_filing_year).toBe(2025);
   });
 
-  it("finds the latest bedbug report of every building when the batch has hundreds", async () => {
+  it("finds the latest bedbug report of every building when the batch has hundreds of reports", async () => {
     const buildings = Array.from({ length: 40 }, (_, i) => registered(String(1000010001 + i), String(100 + i)));
     const years = Array.from({ length: 10 }, (_, i) => String(2017 + i));
     addBuildings(buildings);
@@ -210,7 +209,7 @@ describe("daily HPD building record", () => {
     );
   });
 
-  it("does not count a row for the building of its BBL when its HPD ID belongs to another building", async () => {
+  it("counts a row for the building of its HPD ID, even when its BBL names another", async () => {
     // 40 buildings fill the batch, so the building that owns the row is outside it.
     const batch = Array.from({ length: 40 }, (_, i) => registered(String(1000010001 + i), String(100 + i)));
     addBuildings([...batch, registered("4000010001", "500")]);
@@ -250,6 +249,12 @@ describe("daily HPD building record", () => {
       { now: "2028-02-29T07:00:00Z" },
     );
     expect(readRecord(BBL)?.heat_complaints_12m).toBe(1);
+  });
+
+  it("covers a batch in which no building has an HPD building ID", async () => {
+    addBuildings([{ bbl: BBL, hpd_building_id: null, hpd_registration_id: "R1" }]);
+    await runPipeline({ "wvxf-dwi5": [violation({})] });
+    expect(readRecord(BBL)?.open_violations_total).toBe(1);
   });
 
   it("writes nothing in a dry run", async () => {

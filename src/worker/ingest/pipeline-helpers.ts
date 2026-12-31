@@ -1,4 +1,4 @@
-export interface PipelineExecutionContext {
+interface PipelineExecutionContext {
   db: D1Database;
   fetchImpl: typeof fetch;
   cursor: Record<string, unknown> | null;

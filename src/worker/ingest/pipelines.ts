@@ -190,6 +190,8 @@ const runHousingConnectLotteries: PipelineHandler = async (ctx) => {
     recordsUpserted += 1;
     if (ctx.dryRun) continue;
 
+    // The city publishes no address or BBL here, so an update leaves the stored ones alone.
+    // A missing unit count stays NULL, because 0 would claim that there are none.
     statements.push(
       ctx.db
         .prepare(

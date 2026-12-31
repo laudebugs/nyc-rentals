@@ -1,26 +1,14 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import type { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { AdminOverviewResponse, IngestionPipelineItem, IngestionRunItem } from "../../src/shared/types";
 import { verifyAdminAccess } from "../../src/worker/admin/access";
 import { type AdminRouteEnv, handleAdminRoute } from "../../src/worker/api/admin";
 import { runDuePipelines } from "../../src/worker/ingest/runner";
 import { type CityRow, createFakeCityFetch } from "./fake-city-data";
-import { createSqliteD1Adapter } from "./sqlite-d1";
+import { createMigratedDb, createSqliteD1Adapter } from "./sqlite-d1";
 
-function createMigratedDb(): DatabaseSync {
-  const db = new DatabaseSync(":memory:");
-  for (const migration of [
-    "migrations/0001_initial.sql",
-    "migrations/0002_enrichment_tables.sql",
-    "migrations/0003_transit_and_benchmarks.sql",
-    "migrations/0004_building_record.sql",
-    "migrations/0005_affordable_facts.sql",
-    "migrations/0006_ingestion_runs.sql",
-  ]) {
-    db.exec(readFileSync(resolve(process.cwd(), migration), "utf8"));
-  }
+function createDbWithOneBuilding(): DatabaseSync {
+  const db = createMigratedDb();
   db.exec(`
     INSERT INTO buildings (
       bbl, bin, borough, address, zipcode, latitude, longitude, lat_bucket, lon_bucket,
@@ -278,7 +266,7 @@ describe("Ingestion runner & /api/admin endpoints", () => {
   let env: AdminRouteEnv;
 
   beforeEach(() => {
-    db = createMigratedDb();
+    db = createDbWithOneBuilding();
     env = { DB: createSqliteD1Adapter(db) };
   });
 

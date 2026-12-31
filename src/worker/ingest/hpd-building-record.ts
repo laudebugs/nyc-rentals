@@ -7,7 +7,6 @@ import {
   buildSocrataUrl,
   fetchJson,
   makeBbl,
-  type PipelineExecutionContext,
   type PipelineExecutionResult,
   type PipelineHandler,
   runStatementChunks,
@@ -18,7 +17,7 @@ const VIOLATIONS_URL = "https://data.cityofnewyork.us/resource/wvxf-dwi5.json";
 const COMPLAINTS_URL = "https://data.cityofnewyork.us/resource/ygpa-z7cr.json";
 const BEDBUGS_URL = "https://data.cityofnewyork.us/resource/wz6d-d3jb.json";
 
-/** Each building adds its ID, BBL and lot to the request URL. 40 buildings give about 4,400 characters. */
+/** Each building adds its ID, BBL and lot to the request URL. 40 buildings give about 4,400 characters, which the city accepts. */
 const BUILDINGS_PER_RUN = 40;
 /** On 2026-12-31 the largest batch of 40 buildings had 1,892 rows, so a full page means that something is wrong. */
 const CITY_ROW_LIMIT = 5_000;
@@ -30,6 +29,7 @@ const BOROUGH_CODE_BY_CITY_NAME = new Map(
 interface BatchBuilding {
   bbl: string;
   hpdBuildingId: string | null;
+  /** On the HPD register. As in the importer, either HPD ID is enough. */
   isRegistered: boolean;
 }
 
@@ -87,12 +87,20 @@ interface BedbugReport {
   filingDate: string;
 }
 
+interface BuildingRecord {
+  bbl: string;
+  isRegistered: boolean;
+  violations: ViolationCounts | null;
+  heatComplaints: number | null;
+  bedbugReport: BedbugReport | null;
+}
+
 type FindBbl = (reference: BuildingReference) => string | null;
 
 async function selectBuildingsAfter(db: D1Database, lastBbl: string): Promise<BatchBuilding[]> {
   const { results } = await db
     .prepare(
-      `SELECT bbl, hpd_building_id, hpd_building_id IS NOT NULL OR hpd_registration_id IS NOT NULL AS is_registered
+      `SELECT bbl, hpd_building_id, (hpd_building_id IS NOT NULL OR hpd_registration_id IS NOT NULL) AS is_registered
        FROM buildings WHERE bbl > ? ORDER BY bbl ASC LIMIT ?`,
     )
     .bind(lastBbl, BUILDINGS_PER_RUN)
@@ -102,20 +110,24 @@ async function selectBuildingsAfter(db: D1Database, lastBbl: string): Promise<Ba
     .map((row) => ({ bbl: row.bbl, hpdBuildingId: row.hpd_building_id, isRegistered: row.is_registered === 1 }));
 }
 
-function inList(column: string, values: string[]): string {
+function inListClause(column: string, values: string[]): string {
   return `${column} in(${values.map((value) => `'${value}'`).join(",")})`;
 }
 
-/** Matches rows on any of the batch's lots. `toCityBorough` turns a borough code into the dataset's own value. */
-function onAnyLot(bbls: string[], boroughColumn: string, toCityBorough: (code: string) => string): string {
-  return bbls
-    .map((bbl) => {
+/** Matches rows on any of these lots. `toCityBorough` turns a borough code into the dataset's own value. */
+function lotClause(bbls: string[], boroughColumn: string, toCityBorough: (code: string) => string): string {
+  return anyOfClause(
+    bbls.map((bbl) => {
       const borough = toCityBorough(bbl.slice(0, 1));
       const block = Number(bbl.slice(1, 6));
       const lot = Number(bbl.slice(6));
       return `(${boroughColumn}='${borough}' AND block='${block}' AND lot='${lot}')`;
-    })
-    .join(" OR ");
+    }),
+  );
+}
+
+function anyOfClause(clauses: string[]): string {
+  return `(${clauses.join(" OR ")})`;
 }
 
 /** The date as YYYY-MM-DD, which is how Canadian English writes it. The importer uses New York's date too. */
@@ -153,28 +165,40 @@ async function fetchCityRows(
 ): Promise<CityRows> {
   const bbls = registered.map((building) => building.bbl);
   const hpdBuildingIds = registered.flatMap((building) => building.hpdBuildingId ?? []);
-  const hasBatchBbl = inList("bbl", bbls);
-  const orHasBatchId = (idColumn: string) =>
-    hpdBuildingIds.length > 0 ? ` OR ${inList(idColumn, hpdBuildingIds)}` : "";
+  const bblClause = inListClause("bbl", bbls);
+  // The city rejects an empty list.
+  const idClauses = (column: string) => (hpdBuildingIds.length > 0 ? [inListClause(column, hpdBuildingIds)] : []);
   const cityBoroughName = (code: string) => (BOROUGH_BY_CODE[code] ?? "").toUpperCase();
+
+  const violationInBatch = anyOfClause([
+    ...idClauses("buildingid"),
+    bblClause,
+    lotClause(bbls, "boroid", (code) => code),
+  ]);
+  // The importer does not read the BBL of a complaint, so neither does this.
+  const complaintInBatch = anyOfClause([...idClauses("building_id"), lotClause(bbls, "borough", cityBoroughName)]);
+  // The bedbug dataset has no block or lot.
+  const bedbugReportInBatch = anyOfClause([...idClauses("building_id"), bblClause]);
+  const oneYearOfComplaints = `received_date >= '${oneYearBefore(checkedOn)}' AND received_date <= '${checkedOn}T23:59:59'`;
 
   const [violations, complaints, bedbugs] = await Promise.all([
     fetchAllRows<ViolationRow>(fetchImpl, VIOLATIONS_URL, {
       $select: "buildingid,bbl,boroid,block,lot,class,count(*) as violation_count",
-      $where: `violationstatus='Open' AND (${hasBatchBbl}${orHasBatchId("buildingid")} OR ${onAnyLot(bbls, "boroid", (code) => code)})`,
+      $where: `violationstatus='Open' AND ${violationInBatch}`,
       $group: "buildingid,bbl,boroid,block,lot,class",
     }),
     fetchAllRows<ComplaintRow>(fetchImpl, COMPLAINTS_URL, {
       // The dataset has one row per problem, so a complaint about three rooms takes three rows.
       $select: "building_id,borough,block,lot,count(distinct complaint_id) as complaint_count",
-      $where: `major_category='HEAT/HOT WATER' AND received_date >= '${oneYearBefore(checkedOn)}' AND received_date <= '${checkedOn}T23:59:59' AND (${onAnyLot(bbls, "borough", cityBoroughName)}${orHasBatchId("building_id")})`,
+      $where: `major_category='HEAT/HOT WATER' AND ${oneYearOfComplaints} AND ${complaintInBatch}`,
       $group: "building_id,borough,block,lot",
     }),
     fetchAllRows<BedbugRow>(fetchImpl, BEDBUGS_URL, {
       // "filling_period_end_date" is the city's own spelling. "filing_..." fails with HTTP 400.
       $select:
         "building_id,bbl,infested_dwelling_unit_count,filing_date,filing_period_start_date,filling_period_end_date",
-      $where: `${hasBatchBbl}${orHasBatchId("building_id")}`,
+      $where: bedbugReportInBatch,
+      // The first of two equally recent reports wins, so the order must not vary.
       $order: ":id",
     }),
   ]);
@@ -187,8 +211,13 @@ async function fetchCityRows(
  * counted for one inside it.
  */
 async function loadBblFinder(db: D1Database, references: BuildingReference[]): Promise<FindBbl> {
-  const hpdBuildingIds = new Set(references.flatMap((reference) => reference.hpdBuildingId ?? []));
-  const bbls = new Set(references.flatMap((reference) => [reference.bbl ?? [], reference.lotBbl ?? []].flat()));
+  const hpdBuildingIds = new Set<string>();
+  const bbls = new Set<string>();
+  for (const { hpdBuildingId, bbl, lotBbl } of references) {
+    if (hpdBuildingId) hpdBuildingIds.add(hpdBuildingId);
+    if (bbl) bbls.add(bbl);
+    if (lotBbl) bbls.add(lotBbl);
+  }
   const { results } = await db
     // One JSON parameter each, because D1 allows at most 100 parameters.
     .prepare(
@@ -251,6 +280,7 @@ function countHeatComplaints(rows: ComplaintRow[], findBbl: FindBbl): Map<string
 }
 
 function parseBedbugReport(row: BedbugRow): BedbugReport {
+  // A report filed in January covers a period that ended the year before, so the period's end comes first.
   const yearSource = row.filling_period_end_date ?? row.filing_date ?? row.filing_period_start_date;
   return {
     infestedUnits: toFiniteNumber(row.infested_dwelling_unit_count),
@@ -296,48 +326,42 @@ const UPSERT_RECORD_SQL = `
     complaints_checked_at = excluded.complaints_checked_at,
     bedbug_checked_at = excluded.bedbug_checked_at`;
 
-/** A building outside the HPD register gets NULL counts, so the page says "no record" and never "none". */
-function buildUnregisteredStatement(db: D1Database, bbl: string, checkedOn: string): D1PreparedStatement {
+function buildUpsertStatement(db: D1Database, record: BuildingRecord, checkedOn: string): D1PreparedStatement {
   return db
     .prepare(UPSERT_RECORD_SQL)
-    .bind(bbl, 0, null, null, null, null, null, null, null, checkedOn, checkedOn, checkedOn);
+    .bind(
+      record.bbl,
+      record.isRegistered ? 1 : 0,
+      record.violations?.total ?? null,
+      record.violations?.a ?? null,
+      record.violations?.b ?? null,
+      record.violations?.c ?? null,
+      record.heatComplaints,
+      record.bedbugReport?.infestedUnits ?? null,
+      record.bedbugReport?.filingYear ?? null,
+      checkedOn,
+      checkedOn,
+      checkedOn,
+    );
 }
 
-async function buildRegisteredStatements(
-  ctx: PipelineExecutionContext,
-  registered: BatchBuilding[],
-  cityRows: CityRows,
-  checkedOn: string,
-): Promise<D1PreparedStatement[]> {
-  const findBbl = await loadBblFinder(ctx.db, [
-    ...cityRows.violations.map(violationReference),
-    ...cityRows.complaints.map(complaintReference),
-    ...cityRows.bedbugs.map(bedbugReference),
-  ]);
+/** A building outside the HPD register gets no counts, so the page says "no record" and never "none". */
+function toUnregisteredRecord({ bbl }: BatchBuilding): BuildingRecord {
+  return { bbl, isRegistered: false, violations: null, heatComplaints: null, bedbugReport: null };
+}
+
+function toRegisteredRecords(registered: BatchBuilding[], cityRows: CityRows, findBbl: FindBbl): BuildingRecord[] {
   const violationsByBbl = countViolations(cityRows.violations, findBbl);
   const heatComplaintsByBbl = countHeatComplaints(cityRows.complaints, findBbl);
   const bedbugReportByBbl = findLatestBedbugReports(cityRows.bedbugs, findBbl);
 
-  return registered.map(({ bbl }) => {
-    const violations = violationsByBbl.get(bbl) ?? { total: 0, a: 0, b: 0, c: 0 };
-    const bedbugReport = bedbugReportByBbl.get(bbl);
-    return ctx.db
-      .prepare(UPSERT_RECORD_SQL)
-      .bind(
-        bbl,
-        1,
-        violations.total,
-        violations.a,
-        violations.b,
-        violations.c,
-        heatComplaintsByBbl.get(bbl) ?? 0,
-        bedbugReport?.infestedUnits ?? null,
-        bedbugReport?.filingYear ?? null,
-        checkedOn,
-        checkedOn,
-        checkedOn,
-      );
-  });
+  return registered.map(({ bbl }) => ({
+    bbl,
+    isRegistered: true,
+    violations: violationsByBbl.get(bbl) ?? { total: 0, a: 0, b: 0, c: 0 },
+    heatComplaints: heatComplaintsByBbl.get(bbl) ?? 0,
+    bedbugReport: bedbugReportByBbl.get(bbl) ?? null,
+  }));
 }
 
 function buildResult(
@@ -360,6 +384,7 @@ export const runHpdBuildingRecord: PipelineHandler = async (ctx) => {
   const lastBbl = typeof ctx.cursor?.lastBbl === "string" ? ctx.cursor.lastBbl : "";
   let batch = await selectBuildingsAfter(ctx.db, lastBbl);
   if (batch.length === 0 && lastBbl !== "") {
+    // The last run reached the end of the table, so start again.
     batch = await selectBuildingsAfter(ctx.db, "");
   }
   const lastBuilding = batch.at(-1);
@@ -381,10 +406,16 @@ export const runHpdBuildingRecord: PipelineHandler = async (ctx) => {
       : { violations: [], complaints: [], bedbugs: [] };
 
   if (!ctx.dryRun) {
-    await runStatementChunks(ctx.db, [
-      ...(await buildRegisteredStatements(ctx, registered, cityRows, checkedOn)),
-      ...unregistered.map((building) => buildUnregisteredStatement(ctx.db, building.bbl, checkedOn)),
+    const findBbl = await loadBblFinder(ctx.db, [
+      ...cityRows.violations.map(violationReference),
+      ...cityRows.complaints.map(complaintReference),
+      ...cityRows.bedbugs.map(bedbugReference),
     ]);
+    const records = [...toRegisteredRecords(registered, cityRows, findBbl), ...unregistered.map(toUnregisteredRecord)];
+    await runStatementChunks(
+      ctx.db,
+      records.map((record) => buildUpsertStatement(ctx.db, record, checkedOn)),
+    );
   }
 
   return buildResult(

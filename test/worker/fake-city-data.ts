@@ -1,6 +1,9 @@
 import { DatabaseSync } from "node:sqlite";
 
-/** The columns that each NYC Open Data dataset published on 2026-12-31, without those that no pipeline could need. */
+/**
+ * Some of the columns that each NYC Open Data dataset published on 2026-12-31. A query for any other column gets
+ * HTTP 400, so check the city's schema and add a column here before a pipeline uses it.
+ */
 const PUBLISHED_COLUMNS = {
   "wvxf-dwi5":
     "violationid buildingid registrationid boroid boro block lot class inspectiondate currentstatus violationstatus bin bbl",
@@ -34,7 +37,7 @@ function toSocrataJson(row: Record<string, unknown>): CityRow {
 
 /**
  * Stands in for data.cityofnewyork.us. It holds raw rows in SQLite and runs each query on them, because the SoQL
- * that the pipelines use is also valid SQL. A column that the city does not publish gives HTTP 400, as it does live.
+ * that the pipelines use is also valid SQL. An unknown column gives HTTP 400, as it does live.
  */
 export function createFakeCityFetch(rowsByDataset: Partial<Record<CityDatasetId, CityRow[]>>): typeof fetch {
   const city = new DatabaseSync(":memory:");
@@ -54,6 +57,9 @@ export function createFakeCityFetch(rowsByDataset: Partial<Record<CityDatasetId,
     const url = new URL(input instanceof Request ? input.url : input);
     const datasetId = url.pathname.match(/^\/resource\/(.+)\.json$/)?.[1];
     if (!isCityDatasetId(datasetId)) return new Response("Not found", { status: 404 });
+
+    // SQLite accepts an empty list, but Socrata does not.
+    if (url.searchParams.get("$where")?.includes("in()")) return new Response("Empty list", { status: 400 });
 
     const clause = (keyword: string, parameter: string) => {
       const value = url.searchParams.get(parameter);
