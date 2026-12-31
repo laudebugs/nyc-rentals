@@ -5,7 +5,7 @@
 - **Baseline:** `main` at `8ed963a`, inspected 2026-12-31
 - **Asked for by:** Laurence
 - **Builds on:** [hosted-map.md](../guides/hosted-map.md), research corpus in `~/git/research/nyc-rentals` (synced 2026-12-31), `recipes/nychdc-rerentals/` (2026-12-31)
-- **Todos:** `R1`, `R2`, `R2b`, `R2c`, `R2d`, `R3`, `R4`, `R5`, `R6`, `R7a`, `R7b`, `R8`, `R9`, `R9a`, `R9b`, `R9c`, `R9d`, `R9g`, `R10`, `R11`; `make todos PLAN=nyc-rentals-app` prints their state
+- **Todos:** `R1`, `R2`, `R2b`, `R2c`, `R2d`, `R3`, `R4`, `R5`, `R6`, `R7a`, `R7b`, `R8`, `R9`, `R9a`, `R9b`, `R9c`, `R9d`, `R9g`, `R9i`, `R10`, `R11`; `make todos PLAN=nyc-rentals-app` prints their state
 
 ## 1. Goal
 
@@ -86,6 +86,7 @@ Hard-to-reverse decisions receive an ADR (architecture decision record) in `docs
 | `R9c` | Make the daily HPD pipeline write the same building record as the importer | `R2d`, `R9a` | M |
 | `R9d` | Make the deed, lottery and re-rental pipelines read all of their data | `R9a`, `R9c` | M |
 | `R9g` | Close re-rentals that leave the NYCHDC list, and tell vacant homes from waiting lists by reading each notice | `R9d` | M |
+| `R9i` | List the data that is loaded by hand on the admin page, apart from the scheduled pipelines | `R9b` | S |
 | `R10` | Explain terms with one sign and definition each, suggest amounts in number fields, and keep the filters and map in place on the page of affordable homes | `R9` | M |
 | `R11` | Compare managers in a table to sort and filter by borough, with a preview and a map | `R10` | M |
 

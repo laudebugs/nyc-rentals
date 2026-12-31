@@ -22,6 +22,7 @@ import {
   type HealthTone,
   type RunStatusFilter,
 } from "../admin/format";
+import { type SplitSources, splitSources } from "../admin/hand-loads";
 import { type BusyAction, useAdminOverview } from "../admin/useAdminOverview";
 import { AppPage } from "../components/AppPage";
 
@@ -248,6 +249,49 @@ function FreshnessTable({ sources }: { sources: readonly MetaResponse["sources"]
   );
 }
 
+function HandLoadTable({ loads }: { loads: SplitSources["byHand"] }) {
+  return (
+    <div className="admin-table-wrap">
+      <table className="admin-table">
+        <thead>
+          <tr>
+            <th scope="col">Data</th>
+            <th scope="col">Records</th>
+            <th scope="col">Last loaded</th>
+            <th scope="col">Freshness</th>
+            <th scope="col">Script</th>
+          </tr>
+        </thead>
+        <tbody>
+          {loads.map(({ load, source }) => {
+            const sourceUrl = source?.sourceUrl ?? load.sourceUrl;
+            const freshness = source && classifySourceFreshness(source.retrievedOn);
+            return (
+              <tr key={load.name}>
+                <td>
+                  <div className="admin-cell-title">{load.name}</div>
+                  <div className="admin-cell-sub">{load.use}</div>
+                  {sourceUrl && (
+                    <Link href={sourceUrl} className="admin-source-link">
+                      Source
+                    </Link>
+                  )}
+                </td>
+                <td className="admin-mono">{source?.recordCount.toLocaleString("en-US") ?? "—"}</td>
+                <td className={source ? "admin-mono" : undefined}>{source?.retrievedOn ?? "Not recorded"}</td>
+                <td>
+                  <StatusTag tone={freshness?.tone ?? "muted"} label={freshness?.label ?? "Unknown"} />
+                </td>
+                <td className="admin-mono">{load.script}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function AdminDashboard({
   data,
   isRefreshing,
@@ -269,6 +313,8 @@ function AdminDashboard({
 }) {
   const runsById = useMemo(() => new Map(data.recentRuns.map((run) => [run.runId, run] as const)), [data.recentRuns]);
   const filteredRuns = useMemo(() => filterRunsByStatus(data.recentRuns, runFilter), [data.recentRuns, runFilter]);
+
+  const { byHand, byJobs } = useMemo(() => splitSources(data.sources), [data.sources]);
 
   return (
     <>
@@ -317,6 +363,13 @@ function AdminDashboard({
         />
       </section>
 
+      <section className="admin-section" aria-label="Loaded by hand">
+        <SectionHead title="Loaded by hand">
+          <span className="note">No schedule refreshes these</span>
+        </SectionHead>
+        <HandLoadTable loads={byHand} />
+      </section>
+
       <section className="admin-section" aria-label="Recent runs">
         <SectionHead title="Recent runs">
           <Chips
@@ -334,9 +387,9 @@ function AdminDashboard({
 
       <section className="admin-section" aria-label="Dataset freshness">
         <SectionHead title="Dataset freshness">
-          <span className="note">Backed by D1 data_sources</span>
+          <span className="note">Refreshed by the scheduled pipelines</span>
         </SectionHead>
-        <FreshnessTable sources={data.sources} />
+        <FreshnessTable sources={byJobs} />
       </section>
     </>
   );
