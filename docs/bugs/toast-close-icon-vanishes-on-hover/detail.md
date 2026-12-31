@@ -22,8 +22,12 @@ A script put the mouse on every visible, enabled button in the component catalog
 | Bar for chosen table rows: Compare, Choose none | 1.14 |
 | Every other button | 4.5 or more |
 
+A dialog's confirm button had the same fault while pressed: light words on the light hover color.
+
 ## Cause
 
 **Hover.** The toast and the bar for chosen rows are the reverse of the page: dark in the light theme, light in the dark one. Each had its own hover rule for that. The general rule for line, text and quiet buttons in `actions.css` has more `:not()` parts, so it is more specific and won. It painted the page's hover color, which is close to the color of the words.
+
+**Press.** The rule for a pressed red button also covered the filled red one, and gave it the pale hover color.
 
 **Place.** `Toast` had no position of its own. Only `ShortlistToast` wrapped it in `.toast-place`, which fixes it to the screen. The admin page did not.

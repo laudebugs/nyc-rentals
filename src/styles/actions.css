@@ -54,8 +54,10 @@
   text-decoration: underline;
 }
 .ui .btn.danger:is(.is-press, :active) {
-  background: var(--hover);
   text-decoration: underline;
+}
+.ui .btn.danger:not(.sure):is(.is-press, :active) {
+  background: var(--hover);
 }
 .ui .btn[disabled] {
   color: var(--soft);

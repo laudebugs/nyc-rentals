@@ -68,13 +68,13 @@
 .notice > div {
   min-width: 0;
 }
-/* The bottom of the screen, wherever the page is scrolled to. A phone's bar of pages stays clear. */
+/* The bottom of the screen, wherever the page is scrolled to. The bar of pages stays clear. */
 .toast-place {
   position: fixed;
   z-index: 40;
   inset: auto 16px 24px;
   display: grid;
-  /* The column never grows past the screen, so long words wrap. */
+  /* The column never grows past the screen, so a long message wraps. */
   grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   gap: 8px;
@@ -83,7 +83,8 @@
 .toast-place > * {
   pointer-events: auto;
 }
-@media (max-width: 600px) {
+/* The width at which explorer.css shows the bar of pages. */
+@media (max-width: 900px) {
   .toast-place {
     bottom: calc(76px + env(safe-area-inset-bottom));
   }
@@ -100,7 +101,15 @@
   width: max-content;
   max-width: 100%;
 }
+/* An error can hold a long address, or run to many lines. */
+.toast > span {
+  min-width: 0;
+  max-height: 40dvh;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
 .ui .toast .btn {
+  flex: none;
   color: inherit;
   border-color: transparent;
 }

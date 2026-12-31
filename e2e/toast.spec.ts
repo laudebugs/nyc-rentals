@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import type { AdminOverviewResponse, IngestionPipelineItem } from "../src/shared/types";
+import type { AdminOverviewResponse, IngestionPipelineItem, IngestionRunItem } from "../src/shared/types";
 import { faintTexts, openGroup } from "./page-checks";
 
 // Long enough to need two lines on a phone.
@@ -35,38 +35,58 @@ const OVERVIEW: AdminOverviewResponse = {
   sources: [],
 };
 
-async function runFirstPipeline(page: Page) {
+async function runFirstPipeline(page: Page, run: Partial<IngestionRunItem>) {
   await page.route("**/api/admin/overview", (route) => route.fulfill({ json: OVERVIEW }));
-  await page.route("**/api/admin/pipelines/*/run", (route) =>
-    route.fulfill({ json: { run: { status: "succeeded", recordsUpserted: 172_630 } } }),
-  );
+  await page.route("**/api/admin/pipelines/*/run", (route) => route.fulfill({ json: { run } }));
   await page.goto("/admin");
   await page.getByRole("button", { name: `Run now ${FIRST_NAME}` }).click();
+  return page.getByRole("status").filter({ hasText: FIRST_NAME });
 }
 
-for (const [device, viewport] of Object.entries({
-  desktop: { width: 1280, height: 720 },
-  phone: { width: 360, height: 740 },
-})) {
-  test(`a toast shows on the screen without scrolling, on a ${device}`, async ({ page }) => {
-    await page.setViewportSize(viewport);
-    await runFirstPipeline(page);
-    const toast = page.getByRole("status").filter({ hasText: `${FIRST_NAME} synced 172,630 records.` });
+const edgesOf = (locator: Locator) =>
+  locator.evaluate((element) => {
+    const { top, right, bottom, width, height } = element.getBoundingClientRect();
+    return { top, right, bottom, width, height };
+  });
+
+test("a toast shows on the screen without scrolling, clear of the bar of pages", async ({ page }) => {
+  const toast = await runFirstPipeline(page, { status: "succeeded", recordsUpserted: 172_630 });
+  await expect(toast).toContainText("synced 172,630 records.");
+  const close = toast.getByRole("button", { name: "Close" });
+  const pageBar = page.getByRole("navigation", { name: "Main pages, at the bottom" });
+  for (const [width, height] of [
+    [1280, 720],
+    [768, 1024],
+    [360, 740],
+  ] as const) {
+    await page.setViewportSize({ width, height });
     await expect(toast).toBeInViewport({ ratio: 1 });
-    const close = toast.getByRole("button", { name: "Close" });
     await close.hover();
     await expect(close.getByText("Close")).toBeInViewport({ ratio: 1 });
-    if (device === "phone") {
-      const bar = await page.getByRole("navigation", { name: "Main pages, at the bottom" }).boundingBox();
-      const box = await toast.boundingBox();
-      expect((box?.y ?? 0) + (box?.height ?? 0), "the toast covers the bar of pages").toBeLessThanOrEqual(bar?.y ?? 0);
-    }
-    await close.click();
-    await expect(toast).toBeHidden();
-  });
-}
+    if (width === 1280) await expect(pageBar).toBeHidden();
+    else expect((await edgesOf(toast)).bottom, `at ${width} px`).toBeLessThanOrEqual((await edgesOf(pageBar)).top);
+  }
+  await close.click();
+  await expect(toast).toBeHidden();
+});
 
-test("the buttons on a toast and on the bar for chosen rows stay readable under the mouse", async ({ page }) => {
+test.describe("on a phone", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 360, height: 740 } });
+
+  test("a long error keeps the toast and a full-size Close button on the screen", async ({ page }) => {
+    const errorMessage = `https://example.com/${"long-address".repeat(8)} ${"The city sent an error. ".repeat(80)}`;
+    const toast = await runFirstPipeline(page, { status: "failed", errorMessage });
+    await expect(toast).toBeInViewport({ ratio: 1 });
+    const close = await edgesOf(toast.getByRole("button", { name: "Close" }));
+    expect(close.width).toBeGreaterThanOrEqual(44);
+    expect(close.height).toBeGreaterThanOrEqual(44);
+    expect(close.right).toBeLessThanOrEqual((await edgesOf(toast)).right);
+  });
+});
+
+test("the buttons on a toast and on the bar for chosen rows stay readable under the mouse, and a dialog's when pressed", async ({
+  page,
+}) => {
   // Without this, the color is read while it is still changing.
   await page.emulateMedia({ reducedMotion: "reduce" });
   await openGroup(page, "feedback");
@@ -79,6 +99,12 @@ test("the buttons on a toast and on the bar for chosen rows stay readable under 
   const close = page.locator(".toast").getByRole("button", { name: "Close" });
   await close.hover();
   expect(await backgroundOf(close)).toBe(readableBackground);
+
+  await page.getByRole("button", { name: "Delete the list" }).click();
+  await page.getByRole("alertdialog").getByRole("button").last().hover();
+  await page.mouse.down();
+  expect(await faintTexts(page), "pressed").toEqual([]);
+  await page.mouse.up();
 
   await openGroup(page, "table");
   await page.getByRole("checkbox", { name: /250 W/ }).first().click();
