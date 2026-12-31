@@ -9,7 +9,7 @@
 | ADRs | None |
 | Branch | `feat/r7b-move-in-shortlist` |
 | PR title | `feat(web): add local move-in shortlist and advance availability planner` |
-| Size | S |
+| Size | M |
 | PR | — |
 
 ## Goal
@@ -26,6 +26,7 @@ Add a local-first Move-In Shortlist so renters planning a move months ahead can 
 - Typed `localStorage` store (`src/web/state/shortlist.ts`) with schema validation and corrupt-payload recovery.
 - Save/unsave button in `BuildingDrawer` and `BuildingList`.
 - `ShortlistPanel.tsx`: groups saved buildings by target move-in month and shows each building's upcoming `availableDate`/`moveOutDate` count alongside borough YoY rent-trend and seasonality hints (from `/api/meta`). Tracks managing-agent outreach (`Interested`, `Contacted`, `Replied`, `Toured`), personal notes, and CSV export.
+- `ComparePanel.tsx`: compares up to four saved homes side by side on rent, fees, size, walk to transit, elevator, building record, and contact. A missing value reads "Not stated".
 
 **Out of scope:**
 - Cloud sync or user accounts, automated reminders.
@@ -36,6 +37,7 @@ Add a local-first Move-In Shortlist so renters planning a move months ahead can 
 |---|---|
 | `src/web/state/shortlist.ts` | (new) typed `localStorage` shortlist store |
 | `src/web/components/ShortlistPanel.tsx` | (new) move-in month planner and CSV export |
+| `src/web/components/ComparePanel.tsx` | (new) side-by-side comparison of up to four homes |
 | `src/web/components/BuildingDrawer.tsx` | (edit) add Save to Shortlist control |
 | `test/web/shortlist.test.ts` | (new) store persistence, migration, and CSV export unit tests |
 
@@ -50,6 +52,7 @@ Add a local-first Move-In Shortlist so renters planning a move months ahead can 
 | Input | Expected |
 |---|---|
 | Corrupt `localStorage` JSON | Recovers cleanly to empty shortlist without crashing |
+| Fifth home added to Compare | Refused with a message to remove one first |
 | Duplicate save of same BBL | Updates existing entry rather than duplicating |
 
 ## Acceptance criteria

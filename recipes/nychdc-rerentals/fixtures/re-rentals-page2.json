@@ -1,0 +1,308 @@
+{
+  "ids": {
+    "21582": "8767",
+    "21578": "8764",
+    "21553": "8763",
+    "21545": "8758",
+    "21544": "8757",
+    "21549": "8712",
+    "21467": "8711",
+    "21598": "8611",
+    "21851": "8669"
+  },
+  "json": [
+    {
+      "nid": "8767",
+      "title": "River Crest Apartments",
+      "image": {
+        "uri": "public://2022-01/river crest apartments bx_0.jpg",
+        "url": "/sites/default/files/2022-01/river%20crest%20apartments%20bx_0.jpg",
+        "re_rental_card": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2022-01/river%20crest%20apartments%20bx_0.jpg?itok=fG9YvcGl",
+        "re_rental_card_2x": "https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2022-01/river%20crest%20apartments%20bx_0.jpg?itok=PmZDx-q2"
+      },
+      "srcset": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2022-01/river%20crest%20apartments%20bx_0.jpg?itok=fG9YvcGl, https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2022-01/river%20crest%20apartments%20bx_0.jpg?itok=PmZDx-q2 2x",
+      "borough": "The Bronx",
+      "address": "1164 RIVER AVENUE, CONCOURSE, BRONX, 10452",
+      "rent_range": "$1,614.52 - $2,085.19",
+      "age_restriction_copy": "",
+      "bedrooms_copy": "1-Bedroom, Studio",
+      "adaptation_copy": "",
+      "description": "<p>Amenities: on-site resident super, card-operated laundry, security camera, outdoor deck, elevator, recreation room, free secure in-unit access to broadband internet for all households, including in common areas<br />\r\nTransit: B, D and 4 train; Bx1, Bx2, Bx35 bus<br />\r\nNo application fee • No broker’s fee • Pet FREE building</p>\r\n",
+      "pdf": "/sites/default/files/2026-07/River%20Crest%20Apartments%20Remarketing%207.2026%20%281%29.pdf",
+      "cta": null,
+      "cta_title": null,
+      "cta_target": null,
+      "show_details": false
+    },
+    {
+      "nid": "8764",
+      "title": "90 SANDS APARTMENTS",
+      "image": {
+        "uri": "public://2026-06/90 Sands.jpeg",
+        "url": "/sites/default/files/2026-06/90%20Sands.jpeg",
+        "re_rental_card": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2026-06/90%20Sands.jpeg?itok=OI2vfd5o",
+        "re_rental_card_2x": "https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2026-06/90%20Sands.jpeg?itok=c_ss4hRF"
+      },
+      "srcset": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2026-06/90%20Sands.jpeg?itok=OI2vfd5o, https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2026-06/90%20Sands.jpeg?itok=c_ss4hRF 2x",
+      "borough": "Brooklyn",
+      "address": "90 SANDS STREET, DUMBO, NY 11201",
+      "rent_range": "$537 - $2,132",
+      "age_restriction_copy": "",
+      "bedrooms_copy": "1-Bedroom, Studio",
+      "adaptation_copy": "",
+      "description": "<p>Amenities: 24-Hour Attended lobby, On-site Resident Manager, Laundry Room, Fitness Center, Computer Room, Multipurpose Room.<br />\r\nTransit: Subway - A/C/B/D/F/M/Q/2/5.<br />\r\nNo application fee • No broker’s fee • Pet friendly building</p>\r\n",
+      "pdf": "/sites/default/files/2026-06/90%20Sands%20Remarketing%206.25.26.pdf",
+      "cta": null,
+      "cta_title": null,
+      "cta_target": null,
+      "show_details": false
+    },
+    {
+      "nid": "8763",
+      "title": "NEHEMIAH SPRING CREEK 4B-2",
+      "image": {
+        "uri": "public://2026-06/Nehemiah Spring Creek 4B-2.jpeg",
+        "url": "/sites/default/files/2026-06/Nehemiah%20Spring%20Creek%204B-2.jpeg",
+        "re_rental_card": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2026-06/Nehemiah%20Spring%20Creek%204B-2.jpeg?itok=RMalIh6L",
+        "re_rental_card_2x": "https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2026-06/Nehemiah%20Spring%20Creek%204B-2.jpeg?itok=7RwRGyrN"
+      },
+      "srcset": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2026-06/Nehemiah%20Spring%20Creek%204B-2.jpeg?itok=RMalIh6L, https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2026-06/Nehemiah%20Spring%20Creek%204B-2.jpeg?itok=7RwRGyrN 2x",
+      "borough": "Brooklyn",
+      "address": "1115, 1117 & 1123 ASHFORD STREET, *516 SCHROEDERS AVE, EAST NEW YORK, NY 11239",
+      "rent_range": "$803 - $2,774",
+      "age_restriction_copy": "62+",
+      "bedrooms_copy": "1-Bedroom, 2-Bedroom",
+      "adaptation_copy": "Mobility Adapted",
+      "description": "<p>Amenities: Elevator, Fitness room, Card Operated Laundry, Community Room, On-Site Resident Super<br />\r\nTransit: B84, Q8 Bus<br />\r\nNo application fee • No broker’s fee • Pet FREE building</p>\r\n",
+      "pdf": "/sites/default/files/2026-06/Nehemiah%20Spring%20Creek%204B-2%20Remarketing%20Final%206.2026.pdf",
+      "cta": null,
+      "cta_title": null,
+      "cta_target": null,
+      "show_details": false
+    },
+    {
+      "nid": "8758",
+      "title": "OCEANHILL II",
+      "image": {
+        "uri": "public://2026-06/OCEANHILL 2 Thumbnail.jpeg",
+        "url": "/sites/default/files/2026-06/OCEANHILL%202%20Thumbnail.jpeg",
+        "re_rental_card": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2026-06/OCEANHILL%202%20Thumbnail.jpeg?itok=woihZKIO",
+        "re_rental_card_2x": "https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2026-06/OCEANHILL%202%20Thumbnail.jpeg?itok=SVHFoOx9"
+      },
+      "srcset": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2026-06/OCEANHILL%202%20Thumbnail.jpeg?itok=woihZKIO, https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2026-06/OCEANHILL%202%20Thumbnail.jpeg?itok=SVHFoOx9 2x",
+      "borough": "Brooklyn",
+      "address": "1740 - 1760 PROSPECT PLACE & 396 SARATOGA AVENUE, BROWNSVILLE, NY 11233",
+      "rent_range": "$1,482 - $2,470",
+      "age_restriction_copy": "",
+      "bedrooms_copy": "1-Bedroom, 2-Bedroom, 3-Bedroom",
+      "adaptation_copy": "",
+      "description": "<p>Amenities: Exquisitely finished kitchen and bathrooms, security cameras and video intercom system, live-in superintendent, on site laundry rooms<br />\r\n(coin operated), energy efficient appliances and fixtures, outdoor recreation area, community room, parking spaces available* (*additional fees apply).<br />\r\nTransit: A/C/2/3/4/5/L B7, B47, B45, B65, LIRR<br />\r\nNo application fee • No broker’s fee • Pet-FREE • Smoke-free building • www.cornellpace.com</p>\r\n",
+      "pdf": "/sites/default/files/2026-06/OCEANHILL%202%20WAITLIST%205.2026.pdf",
+      "cta": null,
+      "cta_title": null,
+      "cta_target": null,
+      "show_details": false
+    },
+    {
+      "nid": "8757",
+      "title": "OCEANHILL I",
+      "image": {
+        "uri": "public://2026-06/OCEANHILL 1.jpeg",
+        "url": "/sites/default/files/2026-06/OCEANHILL%201.jpeg",
+        "re_rental_card": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2026-06/OCEANHILL%201.jpeg?itok=mFnLq19g",
+        "re_rental_card_2x": "https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2026-06/OCEANHILL%201.jpeg?itok=e6R1uyLU"
+      },
+      "srcset": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2026-06/OCEANHILL%201.jpeg?itok=mFnLq19g, https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2026-06/OCEANHILL%201.jpeg?itok=e6R1uyLU 2x",
+      "borough": "Brooklyn",
+      "address": "1743 - 1765 PROSPECT PLACE, BROWNSVILLE, NY 11233",
+      "rent_range": "$1,482 - $2,470",
+      "age_restriction_copy": "",
+      "bedrooms_copy": "1-Bedroom, 2-Bedroom, 3-Bedroom",
+      "adaptation_copy": "",
+      "description": "<p>Amenities: Exquisitely finished kitchen and bathrooms, security cameras and video intercom system, live-in superintendent, on-site laundry room, energy efficient appliances and fixtures, parking spaces available* (*additional fees apply).<br />\r\nTransit: A/C/2/3/4/5/L B7, B47, B45, B65, LIRR<br />\r\nNo application fee • No broker’s fee • Pet-free building • www.cornellpace.com</p>\r\n",
+      "pdf": "/sites/default/files/2026-06/OCEANHILL%201%20WAITLIST%205.2026.pdf",
+      "cta": null,
+      "cta_title": null,
+      "cta_target": null,
+      "show_details": false
+    },
+    {
+      "nid": "8712",
+      "title": "THE GRAHAM",
+      "image": {
+        "uri": "public://2026-05/THE GRAHAM.jpeg",
+        "url": "/sites/default/files/2026-05/THE%20GRAHAM.jpeg",
+        "re_rental_card": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2026-05/THE%20GRAHAM.jpeg?itok=XH-dOd5F",
+        "re_rental_card_2x": "https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2026-05/THE%20GRAHAM.jpeg?itok=4dgmNNkj"
+      },
+      "srcset": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2026-05/THE%20GRAHAM.jpeg?itok=XH-dOd5F, https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2026-05/THE%20GRAHAM.jpeg?itok=4dgmNNkj 2x",
+      "borough": "The Bronx",
+      "address": "255 E 138TH STREET, MOTT HAVEN, 10451",
+      "rent_range": "$795 - $3,352",
+      "age_restriction_copy": "",
+      "bedrooms_copy": "1-Bedroom, 2-Bedroom, 3-Bedroom, Studio",
+      "adaptation_copy": "",
+      "description": "<p>Amenities: Live-in super, Laundry*, Bike room, Outdoor terrace, Parking (*additional fees apply).<br />\r\nTransit: 4, 5 &amp; 6 trains, BX 1, 2, 21, 32 &amp; 33 Buses<br />\r\nNo application fee • No broker’s fee • Pet FRIENDLY (weight restrictions apply) • Smoke-free building</p>\r\n",
+      "pdf": "/sites/default/files/2026-06/THE%20GRAHAM%20Waitlist%206.2026%20%281%29.pdf",
+      "cta": null,
+      "cta_title": null,
+      "cta_target": null,
+      "show_details": false
+    },
+    {
+      "nid": "8711",
+      "title": "CRESTON BURNSIDE",
+      "image": {
+        "uri": "public://2026-05/CRESTON BURNSIDE.jpeg",
+        "url": "/sites/default/files/2026-05/CRESTON%20BURNSIDE.jpeg",
+        "re_rental_card": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2026-05/CRESTON%20BURNSIDE.jpeg?itok=fBiHu1Vm",
+        "re_rental_card_2x": "https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2026-05/CRESTON%20BURNSIDE.jpeg?itok=FxnfQHQT"
+      },
+      "srcset": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2026-05/CRESTON%20BURNSIDE.jpeg?itok=fBiHu1Vm, https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2026-05/CRESTON%20BURNSIDE.jpeg?itok=FxnfQHQT 2x",
+      "borough": "The Bronx",
+      "address": "2028 CRESTON AVENUE, MOUNT HOPE, 10453",
+      "rent_range": "$795 - $3,793",
+      "age_restriction_copy": "",
+      "bedrooms_copy": "1-Bedroom, 2-Bedroom, 3-Bedroom, Studio",
+      "adaptation_copy": "",
+      "description": "<p>Amenities: Elevator, on-site superintendent, community room, bicycle storage, laundry (card-operated), and on-site parking* (*additional fees<br />\r\napply).<br />\r\nTransit: B/D/4, BX 40, BX 42, BX 1, BX 2<br />\r\nNo application fee • No broker’s fee • Pet-free building •</p>\r\n",
+      "pdf": "/sites/default/files/2026-05/CRESTON%20BURNSIDE%20Waitlist%205.2026.pdf",
+      "cta": null,
+      "cta_title": null,
+      "cta_target": null,
+      "show_details": false
+    },
+    {
+      "nid": "8611",
+      "title": "1755 Watson Avenue",
+      "image": {
+        "uri": "public://2025-12/1755 Watson.png",
+        "url": "/sites/default/files/2025-12/1755%20Watson.png",
+        "re_rental_card": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2025-12/1755%20Watson.png?itok=9qZu_ihg",
+        "re_rental_card_2x": "https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2025-12/1755%20Watson.png?itok=zXWlNgia"
+      },
+      "srcset": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2025-12/1755%20Watson.png?itok=9qZu_ihg, https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2025-12/1755%20Watson.png?itok=zXWlNgia 2x",
+      "borough": "The Bronx",
+      "address": "1115 Commonwealth Ave, 1111 Commonwealth Ave, 1120 Rosedale Ave , NY 10472",
+      "rent_range": "$795 - $3,352",
+      "age_restriction_copy": "",
+      "bedrooms_copy": "1-Bedroom, 2-Bedroom, 3-Bedroom, Studio",
+      "adaptation_copy": "",
+      "description": "<p>Amenities: Outdoor recreation area, Community Lounge, Bicycle Storage, Parking*, On-Site Laundry* (Additional fees apply)<br />\r\nTransit: Trains: 6 Buses: BX4A, BX5, BX36 Buses<br />\r\nNo application fee • No broker’s fee • Smoke free and Pet free building</p>\r\n",
+      "pdf": "/sites/default/files/2026-07/1755%20Watson%20Remarketing%207.2026%20%281%29_0.pdf",
+      "cta": null,
+      "cta_title": null,
+      "cta_target": null,
+      "show_details": false
+    },
+    {
+      "nid": "8669",
+      "title": "WSFSSH AT WEST 108",
+      "image": {
+        "uri": "public://2026-03/WSFSSF West 108 Street.png",
+        "url": "/sites/default/files/2026-03/WSFSSF%20West%20108%20Street.png",
+        "re_rental_card": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2026-03/WSFSSF%20West%20108%20Street.png?itok=oO4XGmzd",
+        "re_rental_card_2x": "https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2026-03/WSFSSF%20West%20108%20Street.png?itok=iXGARoxO"
+      },
+      "srcset": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2026-03/WSFSSF%20West%20108%20Street.png?itok=oO4XGmzd, https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2026-03/WSFSSF%20West%20108%20Street.png?itok=iXGARoxO 2x",
+      "borough": "Manhattan",
+      "address": "141-145 WEST 108TH STREET, NEW YORK, NY 10025",
+      "rent_range": "$1,146 - $2,437",
+      "age_restriction_copy": "",
+      "bedrooms_copy": "1-Bedroom, 2-Bedroom, 3-Bedroom",
+      "adaptation_copy": "",
+      "description": "<p>Amenities: 24-Hour Attended Lobby, Free Wi-Fi, Elevators, Community Room, Playroom, Computer Room, On-Site Laundry, Bicycle Storage<br>Transit: A/B/C Subway Lines, M3, M4, M7, M10, M11, M116 Buses<br>No application fee • No broker’s fee • Pet-Friendly building</p>",
+      "pdf": "/sites/default/files/2026-12/WSFSSH%20at%20W%20108%20remarketing%20Ad%2012.18.26%20%281%29.pdf",
+      "cta": null,
+      "cta_title": null,
+      "cta_target": null,
+      "show_details": false
+    }
+  ],
+  "request": {
+    "current-page": "2"
+  },
+  "filters": {
+    "adaptation": [
+      {
+        "id": "1242",
+        "name": "Mobility Adapted"
+      },
+      {
+        "id": "1243",
+        "name": "Vision/Hearing"
+      }
+    ],
+    "age": [
+      {
+        "id": "1244",
+        "name": "55+"
+      },
+      {
+        "id": "1245",
+        "name": "62+"
+      },
+      {
+        "id": "1246",
+        "name": "65+"
+      }
+    ],
+    "unit": [
+      {
+        "id": "1237",
+        "name": "1-Bedroom"
+      },
+      {
+        "id": "1238",
+        "name": "2-Bedroom"
+      },
+      {
+        "id": "1239",
+        "name": "3-Bedroom"
+      },
+      {
+        "id": "1240",
+        "name": "4+ Bedrooms"
+      },
+      {
+        "id": "1241",
+        "name": "Studio"
+      }
+    ],
+    "borough": [
+      {
+        "id": "1231",
+        "name": "Brooklyn"
+      },
+      {
+        "id": "1232",
+        "name": "Manhattan"
+      },
+      {
+        "id": "1233",
+        "name": "Queens"
+      },
+      {
+        "id": "1234",
+        "name": "Staten Island"
+      },
+      {
+        "id": "1235",
+        "name": "The Bronx"
+      }
+    ]
+  },
+  "query_params": {
+    "borough": false,
+    "unit": false,
+    "adaptation": false,
+    "age": false
+  },
+  "pagination": {
+    "current-page": 2,
+    "per-page": 9,
+    "offset": 9,
+    "page-count": 3,
+    "total-results": 27
+  }
+}

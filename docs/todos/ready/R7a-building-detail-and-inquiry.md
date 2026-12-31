@@ -24,10 +24,11 @@ Build the Building Detail Drawer and Agent Inquiry Composer so renters can inspe
 
 **In scope:**
 - Building Detail Drawer (triggered from map pin or list card, deep-linkable via `/b/:bbl` or query param):
-  - Header: address, borough/neighborhood, unit count, year built, building type (`Rental`, `Condo`, `Co-op`, `Elevator` vs. `Walk-up`), affordable/stabilized badges (`Rent-Stabilized`, `Mitchell-Lama`, `Housing Connect`, `NYCHDC Re-Rental`, `NYCHA`), accessibility link, amenity tags, and nearest transit lines with walk times.
+  - Header: address, borough/neighborhood, unit count, year built, building type (`Rental`, `Condo`, `Co-op`, `Elevator`, `Walk-up`, or not on file; an unknown class with seven or more floors reads "Likely"), affordable/stabilized badges (`Rent-Stabilized`, `Mitchell-Lama`, `Housing Connect`, `NYCHDC Re-Rental`), accessibility link, amenity tags, and nearest transit lines with walk times.
   - **Owner & Managing Agent Card:** portfolio size and tier badge (small landlord vs. large portfolio, count of NYC buildings/units, link to `/managers/:slug`), agent name, business mailing address, resolved business phone/email/website, and building-specific leasing portals.
-  - **Application Readiness & Contact Agent:** landlord application checklist (income multiple, guarantor rules, fees, pet policy where sourced) plus customizable inquiry composer (`mailto:`, `tel:`, Copy Message, official leasing portal). Never sends automated emails.
-  - **Verify Before You Apply Panel:** one-click BBL/BIN deep links to HPD Online, ACRIS, and DOB BIS, stale HPD registration warning when ACRIS shows a newer deed, optional NY DPS submetering notice, and a lister-vs-HPD-agent cross-check badge.
+  - **Application Readiness & Contact Agent:** landlord application checklist (income multiple, guarantor rules, fees, pet policy where sourced; anything unsourced reads "Not stated" beside a labelled city norm) plus customizable inquiry composer (`mailto:`, `tel:`, Copy Message, official leasing portal). Never sends automated emails.
+  - **Verify Before You Apply Panel:** one-click deep links to HPD Online (HPD building ID), ACRIS, and DOB BIS (borough, block, and lot, so buildings without a BIN still link), stale HPD registration warning when ACRIS shows a newer deed, optional NY DPS submetering notice, and a lister-vs-HPD-agent cross-check badge.
+  - **Building Record Panel:** open violations, heat and hot water complaints, and bedbug reports from `R2c`, each with its date checked.
   - **Rent, Fees & Listings Panel:** active listings and forward-dated move-out units (`availableDate`, `moveOutDate`, `feesAsStated`, `applyUrl`, `listerRole` badge), plus observed building rent summary and clearly labelled ACS rent-paid and StreetEasy/HUD benchmarks when off-market.
 
 **Out of scope:**
@@ -54,7 +55,7 @@ Build the Building Detail Drawer and Agent Inquiry Composer so renters can inspe
 | Off-market building with HPD business mailing address only | Shows mailing address, explains no public phone/email is on file, and links to web search for the management firm |
 | Listing posted by a third-party broker | Clearly badged `Broker listing`, separate from the building's HPD managing agent |
 | Condo or co-op building | Clearly badged `Condo` or `Co-op` so renters know units lease via individual owners/boards |
-| `hpd_stale_flag = 1` or `listerMatchesAgent = false` | Shows stale-registration or third-party-lister warning badge in Verify Before You Apply |
+| `hpd_stale_flag = 1` or `listerMatchesAgent = false` | The first says the owner may have changed; the second says the names differ and to ask who signs the lease. Neither accuses anyone |
 
 ## Acceptance criteria
 

@@ -14,7 +14,7 @@
 
 ## Goal
 
-Layer optional Phase 2 NYC Open Data building signals (HPD violations, litigations, DOB permits, evictions) onto D1 buildings and add a GitHub Actions scheduled refresh to build multi-snapshot lease-cycle history.
+Layer optional Phase 2 NYC Open Data building signals (HPD litigations, DOB permits, evictions) onto D1 buildings and add a GitHub Actions scheduled refresh to build multi-snapshot lease-cycle history.
 
 ## Context
 
@@ -24,11 +24,11 @@ Layer optional Phase 2 NYC Open Data building signals (HPD violations, litigatio
 ## Scope
 
 **In scope:**
-- D1 migration `migrations/0004_building_signals.sql`: `building_signals_summary` per BBL (open HPD Class B/C violations, recent HPD litigations, trailing 12-month DOB A1/A2 alteration permits, trailing 24-month executed evictions, observed building turnover months, and `updated_at`).
-- Ingestion script `scripts/ingest/ingest_signals.mjs` pulling public Socrata datasets (`wvxf-dwi5`, `59kj-x8nc`, `ipu4-2q9a`, `6z8x-wfk4`) aggregated by BBL (and by HPD BIN where present).
+- D1 migration `migrations/0005_building_signals.sql`: `building_signals_summary` per BBL (recent HPD litigations, trailing 12-month DOB A1/A2 alteration permits, trailing 24-month executed evictions, observed building turnover months, and `updated_at`).
+- Ingestion script `scripts/ingest/ingest_signals.mjs` pulling public Socrata datasets (`59kj-x8nc`, `ipu4-2q9a`, `6z8x-wfk4`) aggregated by BBL (and by HPD BIN where present).
 - Vendored episode-lifecycle module `scripts/ingest/lifecycle.mjs` (ported from the research corpus's `SCHEMA3` lifecycle rules) to advance snapshots and track `offMarketDate` + repeat episodes in D1.
 - Scheduled GitHub Actions workflow `.github/workflows/refresh-data.yml` running periodic refreshes and remote D1 updates through CI only.
-- Expose `signals` on `GET /api/buildings/:bbl` and render a compact "Building Record & Signals" section in `BuildingDrawer` with HPDOnline and DOB BIS links.
+- Expose `signals` on `GET /api/buildings/:bbl` and extend the building record in `BuildingDrawer` with HPDOnline and DOB BIS links.
 
 **Out of scope:**
 - Unit-level lease-expiry promises (explicitly non-public per research), paid API feeds.
@@ -37,7 +37,7 @@ Layer optional Phase 2 NYC Open Data building signals (HPD violations, litigatio
 
 | File | Change |
 |---|---|
-| `migrations/0004_building_signals.sql` | (new) building signals summary table |
+| `migrations/0005_building_signals.sql` | (new) building signals summary table |
 | `scripts/ingest/ingest_signals.mjs` | (new) NYC Open Data BBL/HPD-BIN signal aggregator |
 | `scripts/ingest/lifecycle.mjs` | (new) vendored listing episode-lifecycle tracker |
 | `.github/workflows/refresh-data.yml` | (new) scheduled CI workflow for snapshots and remote D1 sync |
@@ -47,7 +47,7 @@ Layer optional Phase 2 NYC Open Data building signals (HPD violations, litigatio
 
 ## Steps
 
-- [ ] Add `migrations/0004_building_signals.sql`, `ingest_signals.mjs`, and `lifecycle.mjs` with fixture tests.
+- [ ] Add `migrations/0005_building_signals.sql`, `ingest_signals.mjs`, and `lifecycle.mjs` with fixture tests.
 - [ ] Join `building_signals_summary` into `GET /api/buildings/:bbl`.
 - [ ] Add the Building Record & Signals section to `BuildingDrawer` with source dates and HPDOnline/DOB deep links.
 - [ ] Add `.github/workflows/refresh-data.yml` and verify dry-run locally.
@@ -56,7 +56,7 @@ Layer optional Phase 2 NYC Open Data building signals (HPD violations, litigatio
 
 | Input | Expected |
 |---|---|
-| Building with zero violations/permits/evictions | Displays `0` with last-updated date, not missing or error |
+| Building with zero litigations, permits, or evictions | Displays `0` with last-updated date, not missing or error |
 | Building with no HPD-sourced BIN | Joins by BBL where available and marks BIN-only DOB signals as unavailable |
 
 ## Acceptance criteria
