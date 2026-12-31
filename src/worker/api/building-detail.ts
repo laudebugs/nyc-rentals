@@ -158,7 +158,10 @@ function mapBuildingListings(rows: Record<string, unknown>[], entities: Building
   });
 }
 
-/** The table holds only buildings with something to count, so a building without a row has none. */
+/**
+ * The row comes from `data_sources`, so it is null only before the first run of the pipeline. A building without a row
+ * in `building_signals` has NULL counts here, which mean 0.
+ */
 function mapBuildingSignals(row: Record<string, unknown> | null): BuildingSignals | null {
   if (!row) return null;
   return {

@@ -3,7 +3,7 @@ import {
   closeMissingListings,
   keepEndedEpisodes,
   loadActiveListingKeys,
-  REOPEN_LISTING_SQL,
+  MARK_LISTING_SEEN_SQL,
 } from "./listing-lifecycle";
 import {
   dateInNewYork,
@@ -22,7 +22,7 @@ const NYC_FILTER_BY =
 const PLATFORM_ID = "housinganywhere";
 const GROUPS_PER_PAGE = 100;
 /** The most that Typesense allows. The largest group held 29 homes on 2026-12-31. */
-const MOST_HOMES_PER_GROUP = 99;
+const MAX_HOMES_PER_GROUP = 99;
 /** Seven pages held all of New York on 2026-12-31. */
 const MAX_PAGES = 40;
 const MIN_VALID_SQFT = 100;
@@ -211,7 +211,7 @@ function buildListingStatement(
          available_immediate = excluded.available_immediate,
          fees_as_stated = excluded.fees_as_stated,
          availability_tier = excluded.availability_tier,
-         ${REOPEN_LISTING_SQL}`,
+         ${MARK_LISTING_SEEN_SQL}`,
     )
     .bind(
       listingKeyOf(internalId),
@@ -270,7 +270,7 @@ async function fetchSearchPage(
           page,
           filter_by: NYC_FILTER_BY,
           group_by: "groupingAttributeV3",
-          group_limit: MOST_HOMES_PER_GROUP,
+          group_limit: MAX_HOMES_PER_GROUP,
           sort_by: "isPartner:asc,dateFromTS:asc",
         },
       ],
@@ -334,9 +334,9 @@ export const runHousingAnywhereNyc: PipelineHandler = async (ctx) => {
 
   if (!ctx.dryRun) {
     const keysJson = JSON.stringify([...listingKeys]);
-    await keepEndedEpisodes(ctx.db, keysJson).run();
+    await keepEndedEpisodes(ctx.db, keysJson);
     await runStatementChunks(ctx.db, upserts);
-    await closeMissingListings(ctx.db, PLATFORM_ID, keysJson, today).run();
+    await closeMissingListings(ctx.db, PLATFORM_ID, keysJson, today);
   }
 
   return {

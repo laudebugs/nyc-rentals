@@ -4,8 +4,11 @@
  * One that comes back starts a new episode, and `listing_episodes` keeps the old one.
  */
 
-/** For the `DO UPDATE SET` of an upsert into `listings`. SQLite reads the old row on the right of each `=`. */
-export const REOPEN_LISTING_SQL = `
+/**
+ * Marks a listing that is on the site today. One that was active keeps its first day, and any other starts again.
+ * For the `DO UPDATE SET` of an upsert into `listings`. SQLite reads the old row on the right of each `=`.
+ */
+export const MARK_LISTING_SEEN_SQL = `
   first_seen = CASE WHEN listings.status = 'active' THEN listings.first_seen ELSE excluded.first_seen END,
   episode_count = listings.episode_count + (listings.status != 'active'),
   status = 'active',
@@ -13,28 +16,32 @@ export const REOPEN_LISTING_SQL = `
   last_seen = excluded.last_seen`;
 
 /** Run it before the upsert, which writes over the old episode's days. `keysJson` holds the listings that are there. */
-export const keepEndedEpisodes = (db: D1Database, keysJson: string): D1PreparedStatement =>
-  db
+export async function keepEndedEpisodes(db: D1Database, keysJson: string): Promise<void> {
+  await db
     .prepare(
       `INSERT OR IGNORE INTO listing_episodes (listing_key, episode_number, first_seen, last_seen, off_market_date)
        SELECT listing_key, episode_count, first_seen, last_seen, off_market_date FROM listings
        WHERE status != 'active' AND listing_key IN (SELECT value FROM json_each(?))`,
     )
-    .bind(keysJson);
+    .bind(keysJson)
+    .run();
+}
 
 /** Only for a site that was read in full, because a listing on an unread page would look gone. */
-export const closeMissingListings = (
+export async function closeMissingListings(
   db: D1Database,
   platformId: string,
   keysJson: string,
   today: string,
-): D1PreparedStatement =>
-  db
+): Promise<void> {
+  await db
     .prepare(
       `UPDATE listings SET status = 'off-market', off_market_date = ?
        WHERE platform_id = ? AND status = 'active' AND listing_key NOT IN (SELECT value FROM json_each(?))`,
     )
-    .bind(today, platformId, keysJson);
+    .bind(today, platformId, keysJson)
+    .run();
+}
 
 export async function loadActiveListingKeys(db: D1Database, platformId: string): Promise<Set<string>> {
   const { results } = await db
