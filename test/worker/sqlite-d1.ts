@@ -1,4 +1,12 @@
-import type { DatabaseSync } from "node:sqlite";
+import { readdirSync, readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+
+/** An empty in-memory database with every migration applied. */
+export function createMigratedDb(): DatabaseSync {
+  const db = new DatabaseSync(":memory:");
+  for (const file of readdirSync("migrations").sort()) db.exec(readFileSync(`migrations/${file}`, "utf8"));
+  return db;
+}
 
 export function createSqliteD1Adapter(db: DatabaseSync): D1Database {
   return {
