@@ -18,7 +18,15 @@ import {
 } from "./query-helpers";
 
 const BBL_RE = /^\d{10}$/;
-const NON_PERSON_ENTITY_CLASSES = new Set(["organization", "company", "government"]);
+/** The classes that the agent research gives to firms. `person` is the only other one. */
+const FIRM_ENTITY_CLASSES = new Set([
+  "organization",
+  "company",
+  "government",
+  "property-manager",
+  "mortgage-default-servicing",
+  "other",
+]);
 
 function mapBenchmark(row: Record<string, unknown> | null): RentBenchmarkItem | null {
   if (!row) return null;
@@ -41,13 +49,18 @@ function mapBenchmark(row: Record<string, unknown> | null): RentBenchmarkItem | 
   };
 }
 
+/**
+ * Only a firm's contacts leave the API. The ingest gives no class to most firms, and it keeps a published contact
+ * only for a name that is not a person's. Without either, the address on file may be someone's home.
+ */
+function isKnownFirm({ entity_class: entityClass, contact_source_type: contactSource }: Record<string, unknown>) {
+  if (entityClass === null) return contactSource !== "none";
+  return FIRM_ENTITY_CLASSES.has(String(entityClass).trim().toLowerCase());
+}
+
 function mapEntities(rows: Record<string, unknown>[]): BuildingEntityItem[] {
   return rows.map((row) => {
-    // Defense-in-depth: redact all contact details unless entity_class is explicitly non-person.
-    const cls = String(row.entity_class ?? "")
-      .trim()
-      .toLowerCase();
-    const redactContacts = !NON_PERSON_ENTITY_CLASSES.has(cls);
+    const redactContacts = !isKnownFirm(row);
     return {
       entityId: String(row.entity_id),
       role: String(row.role),
