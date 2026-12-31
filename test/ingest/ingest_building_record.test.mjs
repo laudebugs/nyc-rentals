@@ -1,11 +1,66 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   aggregateBuildingRecords,
   composeBblFromParts,
   computeManagerViolationRates,
-  fetchSocrataBatches,
+  fetchRecordInputs,
   isHeatOrHotWaterComplaint,
+  parseCliArgs,
 } from "../../scripts/ingest/ingest_building_record.mjs";
+import { fetchSocrataBatches } from "../../scripts/ingest/socrata.mjs";
+
+/** Some of the columns that each dataset published on 2026-12-31. */
+const PUBLISHED_COLUMNS = {
+  "wvxf-dwi5": "violationid buildingid boroid boro block lot class inspectiondate violationstatus bin bbl",
+  "ygpa-z7cr": "received_date complaint_id building_id borough block lot major_category minor_category bin bbl",
+  "wz6d-d3jb":
+    "building_id borough infested_dwelling_unit_count filing_date filing_period_start_date filling_period_end_date bin bbl",
+};
+
+/** Answers as the city's server does: one row, or an error that names a column it does not have. */
+async function answerLikeSocrata(rawUrl) {
+  const url = new URL(rawUrl);
+  const datasetId = url.pathname.match(/resource\/(.+)\.json/)[1];
+  const published = PUBLISHED_COLUMNS[datasetId].split(" ");
+  const unknown = url.searchParams
+    .get("$select")
+    .split(",")
+    .find((column) => column !== ":id" && !published.includes(column));
+  if (unknown) return new Response(`No such column: ${unknown}`, { status: 400 });
+  return Response.json([{ datasetId }]);
+}
+
+describe("building record download", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("dates a download with the day it runs in New York, unless a date is given", () => {
+    vi.useFakeTimers({ now: new Date("2027-02-02T03:00:00Z") });
+    expect(parseCliArgs(["--fetch"]).checkedAt).toBe("2027-02-01");
+    expect(parseCliArgs(["--fetch", "--checked-at", "2027-01-15"]).checkedAt).toBe("2027-01-15");
+  });
+
+  it("keeps the date of the research files when it does not download", () => {
+    expect(parseCliArgs([]).checkedAt).toBe("2026-12-31");
+  });
+
+  it("asks each dataset only for columns that the city publishes", async () => {
+    const inputs = await fetchRecordInputs("2026-12-31", { fetchImpl: answerLikeSocrata });
+    expect(inputs).toEqual({
+      violations: [{ datasetId: "wvxf-dwi5" }],
+      complaints: [{ datasetId: "ygpa-z7cr" }],
+      bedbugs: [{ datasetId: "wz6d-d3jb" }],
+    });
+  });
+
+  it("names the missing column when the city renames one", async () => {
+    const download = fetchSocrataBatches(
+      "https://data.cityofnewyork.us/resource/wz6d-d3jb.json",
+      { $select: "building_id,old_name" },
+      { fetchImpl: answerLikeSocrata },
+    );
+    await expect(download).rejects.toThrow(/HTTP 400.*No such column: old_name/);
+  });
+});
 
 describe("building record aggregation edge cases", () => {
   it("stores 0 with checked_at dates for registered buildings with no violations or complaints", () => {
@@ -40,7 +95,7 @@ describe("building record aggregation edge cases", () => {
       complaints: [
         { complaint_id: "C1", bbl: "3001000001", major_category: "HEAT/HOT WATER", received_date: "2026-11-01" },
       ],
-      bedbugs: [{ bbl: "3001000001", infested_dwelling_unit_count: 2, filing_period_end_date: "2025-11-01" }],
+      bedbugs: [{ bbl: "3001000001", infested_dwelling_unit_count: 2, filling_period_end_date: "2025-11-01" }],
       checkedAt: "2026-12-31",
     });
     expect(records[0]).toMatchObject({
@@ -99,8 +154,8 @@ describe("building record aggregation edge cases", () => {
     const buildings = [{ bbl: "4002000005", hpd_registration_id: "R3", hpd_building_id: "88001", units_res: 50 }];
     const records = aggregateBuildingRecords(buildings, {
       bedbugs: [
-        { building_id: "88001", infested_dwelling_unit_count: "3", filing_period_end_date: "2023-11-01" },
-        { building_id: "88001", infested_dwelling_unit_count: "1", filing_period_end_date: "2024-11-01" },
+        { building_id: "88001", infested_dwelling_unit_count: "3", filling_period_end_date: "2023-11-01" },
+        { building_id: "88001", infested_dwelling_unit_count: "1", filling_period_end_date: "2024-11-01" },
       ],
       checkedAt: "2026-12-31",
     });
@@ -146,35 +201,28 @@ describe("building record aggregation edge cases", () => {
     expect(composeBblFromParts(boro, block, lot)).toBe(expected);
   });
 
-  it("paginates Socrata batches with deterministic $order=:id and throws on maxPages truncation", async () => {
+  it("starts each page after the last row of the page before, and throws rather than cut the rows short", async () => {
+    const ids = ["row-a", "row-b", "row-c"];
     const seenUrls = [];
-    const rows = await fetchSocrataBatches(
-      "https://data.cityofnewyork.us/resource/wvxf-dwi5.json",
-      { $where: "violationstatus='Open'" },
-      {
-        pageSize: 2,
-        fetchImpl: async (url) => {
-          seenUrls.push(new URL(url));
-          const offset = Number(new URL(url).searchParams.get("$offset"));
-          const batch = offset === 0 ? [{ violationid: "1" }, { violationid: "2" }] : [{ violationid: "3" }];
-          return { ok: true, status: 200, json: async () => batch };
-        },
-      },
-    );
-    expect(seenUrls.map((u) => u.searchParams.get("$offset"))).toEqual(["0", "2"]);
-    expect(seenUrls[0].searchParams.get("$order")).toBe(":id");
-    expect(rows).toHaveLength(3);
+    const answerPage = async (rawUrl) => {
+      const url = new URL(rawUrl);
+      seenUrls.push(url);
+      const lastRowId = url.searchParams.get("$where").match(/:id > '(.+)'/)?.[1] ?? "";
+      const rows = ids.filter((id) => id > lastRowId).map((id) => ({ ":id": id }));
+      return Response.json(rows.slice(0, Number(url.searchParams.get("$limit"))));
+    };
+    const endpoint = "https://data.cityofnewyork.us/resource/wvxf-dwi5.json";
+    const query = { $select: "violationid", $where: "class='A' OR class='B'" };
 
-    await expect(
-      fetchSocrataBatches(
-        "https://data.cityofnewyork.us/resource/wvxf-dwi5.json",
-        {},
-        {
-          pageSize: 1,
-          maxPages: 1,
-          fetchImpl: async () => ({ ok: true, status: 200, json: async () => [{ violationid: "1" }] }),
-        },
-      ),
-    ).rejects.toThrow(/maxPages/);
+    const rows = await fetchSocrataBatches(endpoint, query, { pageSize: 2, fetchImpl: answerPage });
+    expect(rows.map((row) => row[":id"])).toEqual(ids);
+    expect(seenUrls.map((url) => url.searchParams.get("$where"))).toEqual([
+      "(class='A' OR class='B')",
+      "(class='A' OR class='B') AND :id > 'row-b'",
+    ]);
+    expect(seenUrls[0].searchParams.get("$order")).toBe(":id");
+
+    const cutShort = fetchSocrataBatches(endpoint, query, { pageSize: 1, maxPages: 1, fetchImpl: answerPage });
+    await expect(cutShort).rejects.toThrow(/maxPages/);
   });
 });

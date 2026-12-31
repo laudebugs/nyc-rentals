@@ -12,6 +12,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildEntitiesAndAssignTiers } from "./entities_portfolios.mjs";
 import { buildBuildingRow, MIN_RESIDENTIAL_UNITS } from "./pluto_geo.mjs";
+import { fetchSocrataBatches } from "./socrata.mjs";
 import {
   getDefaultResearchDir,
   parseIsoDate,
@@ -23,8 +24,6 @@ import {
 } from "./sql-helpers.mjs";
 
 const DEFAULT_CHECKED_AT = "2026-12-31";
-const SOCRATA_PAGE_SIZE = 50_000;
-const DEFAULT_SOCRATA_MAX_PAGES = 100;
 const HEAT_WINDOW_MONTHS = 12;
 
 const SOCRATA_ENDPOINTS = {
@@ -76,7 +75,7 @@ export function isHeatOrHotWaterComplaint(row) {
 
 function parseFilingYear(row) {
   const dateStr =
-    parseIsoDate(row.filing_period_end_date) ??
+    parseIsoDate(row.filling_period_end_date) ??
     parseIsoDate(row.filing_date) ??
     parseIsoDate(row.filing_period_start_date);
   if (dateStr) return Number(dateStr.slice(0, 4));
@@ -208,7 +207,7 @@ function accumulateBedbugReports(bedbugs, indexes) {
 
     const filingYear = parseFilingYear(row);
     const infestedUnits = parseOptionalInt(row.infested_dwelling_unit_count ?? row.infestedUnits);
-    const filingDate = parseIsoDate(row.filing_date ?? row.filing_period_end_date) ?? "";
+    const filingDate = parseIsoDate(row.filing_date ?? row.filling_period_end_date) ?? "";
     const existing = latestByBbl.get(bbl);
 
     const isNewer =
@@ -336,39 +335,14 @@ export function computeManagerViolationRates(links, buildingsByBbl, recordsByBbl
   }));
 }
 
-export async function fetchSocrataBatches(endpoint, queryParams, options = {}) {
-  const fetchImpl = options.fetchImpl ?? fetch;
-  const pageSize = options.pageSize ?? SOCRATA_PAGE_SIZE;
-  const maxPages = options.maxPages ?? DEFAULT_SOCRATA_MAX_PAGES;
-  const rows = [];
+/** Today as YYYY-MM-DD, which is how Canadian English writes a date. */
+const todayInNewYork = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 
-  for (let page = 0; page < maxPages; page += 1) {
-    const url = new URL(endpoint);
-    for (const [key, val] of Object.entries(queryParams)) {
-      url.searchParams.set(key, String(val));
-    }
-    if (!url.searchParams.has("$order")) {
-      url.searchParams.set("$order", ":id");
-    }
-    url.searchParams.set("$limit", String(pageSize));
-    url.searchParams.set("$offset", String(page * pageSize));
-
-    const res = await fetchImpl(url.toString());
-    if (!res.ok) throw new Error(`Socrata HTTP ${res.status} for ${endpoint} (offset ${page * pageSize})`);
-    const batch = await res.json();
-    if (!Array.isArray(batch) || batch.length === 0) return rows;
-    rows.push(...batch);
-    if (batch.length < pageSize) return rows;
-  }
-
-  throw new Error(`Socrata pagination hit maxPages (${maxPages}) for ${endpoint}; raise maxPages to avoid truncation`);
-}
-
-function parseCliArgs(argv) {
+export function parseCliArgs(argv) {
   const opts = {
     researchDir: getDefaultResearchDir(),
     outDir: ".wrangler/seed",
-    checkedAt: DEFAULT_CHECKED_AT,
+    checkedAt: null,
     fetchLive: false,
     limit: null,
   };
@@ -389,7 +363,38 @@ function parseCliArgs(argv) {
       opts.fetchLive = true;
     }
   }
+  opts.checkedAt ??= opts.fetchLive ? todayInNewYork() : DEFAULT_CHECKED_AT;
   return opts;
+}
+
+/** Downloads open violations, the heat complaints of the 12 months before `checkedAt`, and every bedbug report. */
+export async function fetchRecordInputs(checkedAt, fetchOptions = {}) {
+  const heatCutoff = subtractMonthsIso(checkedAt, HEAT_WINDOW_MONTHS);
+  const [violations, complaints, bedbugs] = await Promise.all([
+    fetchSocrataBatches(
+      SOCRATA_ENDPOINTS.violations,
+      {
+        $select: "violationid,buildingid,boroid,block,lot,bbl,class,violationstatus",
+        $where: "violationstatus='Open'",
+      },
+      fetchOptions,
+    ),
+    fetchSocrataBatches(
+      SOCRATA_ENDPOINTS.complaints,
+      {
+        $select: "complaint_id,building_id,borough,block,lot,major_category,minor_category,received_date",
+        $where: `received_date >= '${heatCutoff}' AND major_category='HEAT/HOT WATER'`,
+      },
+      fetchOptions,
+    ),
+    fetchSocrataBatches(
+      SOCRATA_ENDPOINTS.bedbugs,
+      // "filling_period_end_date" is the city's own spelling. "filing_..." fails with HTTP 400.
+      { $select: "building_id,bbl,infested_dwelling_unit_count,filing_date,filling_period_end_date" },
+      fetchOptions,
+    ),
+  ]);
+  return { violations, complaints, bedbugs };
 }
 
 async function loadRecordInputs(opts) {
@@ -412,19 +417,7 @@ async function loadRecordInputs(opts) {
       bedbugs: await readJsonlIfExists(requiredFiles[2]),
     };
   }
-  const heatCutoff = subtractMonthsIso(opts.checkedAt, HEAT_WINDOW_MONTHS);
-  const violations = await fetchSocrataBatches(SOCRATA_ENDPOINTS.violations, {
-    $select: "violationid,buildingid,boroid,block,lot,bbl,class,violationstatus",
-    $where: "violationstatus='Open'",
-  });
-  const complaints = await fetchSocrataBatches(SOCRATA_ENDPOINTS.complaints, {
-    $select: "complaint_id,building_id,borough,block,lot,major_category,minor_category,received_date",
-    $where: `received_date >= '${heatCutoff}' AND major_category='HEAT/HOT WATER'`,
-  });
-  const bedbugs = await fetchSocrataBatches(SOCRATA_ENDPOINTS.bedbugs, {
-    $select: "building_id,bbl,infested_dwelling_unit_count,filing_date,filing_period_end_date",
-  });
-  return { violations, complaints, bedbugs };
+  return fetchRecordInputs(opts.checkedAt);
 }
 
 async function runCli() {
