@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { type ApiEnv, handleApiRoute } from "../../src/worker/api-router";
 
+// Health, 405, and 404 routes do not read env.DB.
 const stubEnv = {} as ApiEnv;
 
 describe("handleApiRoute", () => {
@@ -18,16 +19,24 @@ describe("handleApiRoute", () => {
     expect(await res?.text()).toBe("");
   });
 
-  it("returns 404 JSON for unknown /api/* routes instead of HTML fallback", async () => {
-    const res = handleApiRoute(new Request("https://nyc-rentals.laudebugs.me/api/unknown"), stubEnv);
-    expect(res).not.toBeNull();
-    expect(res?.status).toBe(404);
-    expect(res?.headers.get("content-type")).toContain("application/json");
-    expect(await res?.json()).toEqual({ error: "Not found", path: "/api/unknown" });
+  it("returns 405 Method Not Allowed with Allow header for POST /api/health", async () => {
+    const res = handleApiRoute(new Request("https://nyc-rentals.laudebugs.me/api/health", { method: "POST" }), stubEnv);
+    expect(res?.status).toBe(405);
+    expect(res?.headers.get("allow")).toBe("GET, HEAD");
+    expect(await res?.json()).toEqual({ error: "Method not allowed", path: "/api/health" });
   });
 
-  it("returns null for non-API page routes so TanStack Start handles SSR", () => {
-    const res = handleApiRoute(new Request("https://nyc-rentals.laudebugs.me/"), stubEnv);
-    expect(res).toBeNull();
+  it("returns 404 JSON for unknown /api/* and bare /api routes", async () => {
+    for (const path of ["/api", "/api/", "/api/unknown"]) {
+      const res = handleApiRoute(new Request(`https://nyc-rentals.laudebugs.me${path}`), stubEnv);
+      expect(res?.status).toBe(404);
+      expect(res?.headers.get("content-type")).toContain("application/json");
+      expect(await res?.json()).toEqual({ error: "Not found", path });
+    }
+  });
+
+  it("returns null for non-API page routes including /api-foo prefix", () => {
+    expect(handleApiRoute(new Request("https://nyc-rentals.laudebugs.me/"), stubEnv)).toBeNull();
+    expect(handleApiRoute(new Request("https://nyc-rentals.laudebugs.me/api-foo"), stubEnv)).toBeNull();
   });
 });

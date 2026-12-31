@@ -2,15 +2,21 @@ export interface ApiEnv {
   DB: D1Database;
 }
 
-const JSON_HEADERS = {
-  "content-type": "application/json; charset=utf-8",
-  "cache-control": "no-store",
-};
+interface JsonResponseOptions {
+  status?: number;
+  omitBody?: boolean;
+  headers?: Record<string, string>;
+}
 
-function jsonResponse(payload: unknown, status = 200, isHead = false): Response {
-  return new Response(isHead ? null : JSON.stringify(payload), {
+function jsonResponse(payload: unknown, options: JsonResponseOptions = {}): Response {
+  const { status = 200, omitBody = false, headers = {} } = options;
+  return new Response(omitBody ? null : JSON.stringify(payload), {
     status,
-    headers: JSON_HEADERS,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      ...headers,
+    },
   });
 }
 
@@ -20,14 +26,21 @@ function jsonResponse(payload: unknown, status = 200, isHead = false): Response 
  */
 export function handleApiRoute(request: Request, _env: ApiEnv): Response | null {
   const { pathname } = new URL(request.url);
-  if (!pathname.startsWith("/api/") && pathname !== "/api") {
+  const isApiPath = pathname === "/api" || pathname.startsWith("/api/");
+  if (!isApiPath) {
     return null;
   }
 
-  const isHead = request.method === "HEAD";
-  if (pathname === "/api/health" && (request.method === "GET" || isHead)) {
-    return jsonResponse({ ok: true, service: "nyc-rentals" }, 200, isHead);
+  const omitBody = request.method === "HEAD";
+  if (pathname === "/api/health") {
+    if (request.method === "GET" || omitBody) {
+      return jsonResponse({ ok: true, service: "nyc-rentals" }, { status: 200, omitBody });
+    }
+    return jsonResponse(
+      { error: "Method not allowed", path: pathname },
+      { status: 405, headers: { allow: "GET, HEAD" } },
+    );
   }
 
-  return jsonResponse({ error: "Not found", path: pathname }, 404, isHead);
+  return jsonResponse({ error: "Not found", path: pathname }, { status: 404, omitBody });
 }

@@ -25,11 +25,11 @@ Set up the TypeScript app skeleton targeting Cloudflare Workers at `nyc-rentals.
 
 **In scope:**
 - `package.json` (pinned exact dependencies per `project-policy.json`, allowed licences only), `tsconfig.json`, `vite.config.ts`, `wrangler.jsonc` (`D1` binding `DB` and `nyc-rentals.laudebugs.me` route config; no `MAP` R2 binding yet).
-- Minimal Worker entrypoint (`src/worker/index.ts`) with `/api/health` and static asset fallback.
-- Minimal React 19 shell (`src/web/main.tsx`, `src/web/App.tsx`).
-- Update `project-policy.json` `ci.paths.code` to include `migrations/**`, `test/**`, and `e2e/**`.
+- Minimal Worker entrypoint (`src/server.ts`, `src/worker/api-router.ts`) with `/api/health` and JSON 404/405 handling.
+- Minimal TanStack Start + React 19 shell (`src/router.tsx`, `src/routes/__root.tsx`, `src/routes/index.tsx`).
+- Update `project-policy.json` `ci.paths.code` to include `migrations/**`, `test/**`, `e2e/**`, and root config files.
 - Wire `Makefile` `check-code`, `fmt`, and `test` targets plus `.github/workflows/ci.yml` toolchain setup.
-- Add ADR (architecture decision record) `0001` for D1 (all-Cloudflare stack) in `docs/decisions/`.
+- Add ADR (architecture decision record) `0002` for D1 (all-Cloudflare TanStack Start stack) in `docs/decisions/`.
 
 **Out of scope:**
 - Data ingestion (`R2`, `R3`), R2 `MAP` bucket and binding (`R4`), building APIs (`R5`), explorer UI (`R6`, `R7a`, `R7b`).
@@ -42,13 +42,15 @@ Set up the TypeScript app skeleton targeting Cloudflare Workers at `nyc-rentals.
 | `tsconfig.json` | (new) TypeScript compiler config |
 | `vite.config.ts` | (new) Vite + React 19 build config |
 | `wrangler.jsonc` | (new) Worker, D1 `DB`, assets, and `nyc-rentals.laudebugs.me` config |
-| `src/worker/index.ts` | (new) Worker entrypoint and `/api/health` |
-| `src/web/main.tsx` | (new) React 19 root mount |
-| `src/web/App.tsx` | (new) minimal React 19 shell |
-| `Makefile` | (edit) wire typecheck, lint, and Vitest targets |
-| `project-policy.json` | (edit) add `migrations/**`, `test/**`, `e2e/**` to `ci.paths.code` |
-| `.github/workflows/ci.yml` | (edit) install pnpm/node deps before `make check-code` and `make test` |
-| `docs/decisions/0001-all-cloudflare-stack.md` | (new) ADR (architecture decision record) for D1 |
+| `src/server.ts` | (new) Cloudflare Worker entrypoint delegating `/api/*` and TanStack Start |
+| `src/worker/api-router.ts` | (new) `/api/health` (200/405) and unknown `/api/*` (404 JSON) handler |
+| `src/router.tsx` | (new) TanStack Router factory |
+| `src/routes/__root.tsx` | (new) root HTML document shell |
+| `src/routes/index.tsx` | (new) minimal home route |
+| `Makefile` | (edit) wire build, typecheck, lint, dead-code, duplication, and Vitest targets |
+| `project-policy.json` | (edit) add `migrations/**`, `test/**`, `e2e/**`, `recipes/**`, and root configs to `ci.paths.code` |
+| `.github/workflows/ci.yml` | (edit) enable corepack and install pnpm deps before `make check-code` |
+| `docs/decisions/0002-all-cloudflare-tanstack-start-stack.md` | (new) ADR (architecture decision record) for D1 |
 
 ## Steps
 
@@ -92,15 +94,16 @@ make test
 
 - [x] Claimed: first commit moved this file `ready/` -> `ongoing/`
 - [x] Follows the applicable guidelines
-- [ ] `/code-review` run per `AGENTS.md`; findings and fixes in commit messages
-- [ ] If code changed: `write-readable-code` readability review run; findings fixed or explained
-- [ ] `/writing-review` run on any prose
+- [x] `/code-review` run per `AGENTS.md`; findings and fixes in commit messages
+- [x] If code changed: `write-readable-code` readability review run; findings fixed or explained
+- [x] `/writing-review` run on any prose
 - [x] `make check` and `make test` green
 - [x] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
 
 ## Implementation Record
 
-- **Stack:** TanStack Start (`1.170.1`) + TanStack Router (`1.171.0`) + React 19 (`19.1.10`) + `@cloudflare/vite-plugin` (`1.72.2`) + Vite 8 + TypeScript 6 + Biome + Knip + jscpd + Vitest + Wrangler 4, pinned exact with 7-day `minimumReleaseAge` in `pnpm-workspace.yaml`.
-- **ADR:** Recorded as `0002-all-cloudflare-tanstack-start-stack.md` (`0001` was already taken by the scaffold).
+- **Runtime:** TanStack Start (`1.170.1`), TanStack Router (`1.171.0`), React 19 (`19.1.10`), and `@cloudflare/vite-plugin` (`1.72.2`) on Cloudflare Workers (`package.json`).
+- **Tooling:** Vite 8, TypeScript 6, Biome, Knip, jscpd, Vitest, and Wrangler 4, pinned exact with 7-day `minimumReleaseAge` in `pnpm-workspace.yaml`.
+- **ADR:** Recorded as `0002-all-cloudflare-tanstack-start-stack.md` (`0001` was already taken by the scaffold; `R2`'s ADR shifts to `0003`).
 - **Boundary checker fix:** Skipped generated `*.gen.ts` files (TanStack Router's `routeTree.gen.ts`) in `scripts/impact-and-boundaries.mjs`.
-- **Verified:** `make ci` (docs, typecheck, Biome, Knip, jscpd, boundaries, scaffold tests, Vitest) and `WORKER_INSPECTOR=off pnpm run dry-run` (Wrangler deploy dry-run, 196.09 KiB gzipped) all green.
+- **Verified:** Clean-checkout `rm -f src/routeTree.gen.ts && make ci` (docs, build, typecheck, Biome, Knip, jscpd, boundaries, scaffold tests, Vitest 5/5), `WORKER_INSPECTOR=off pnpm run dry-run` (196.09 KiB gzipped), and live `vite dev` smoke check (`GET /` 200 HTML, `GET /api/health` 200 JSON, `POST /api/health` 405, `GET /api/unknown` 404 JSON).

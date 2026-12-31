@@ -28,7 +28,8 @@ check-boundaries: ## Enforce project-policy.json bundle boundaries, import cycle
 review-context: ## Build a token-scoped review bundle (usage: make review-context AXIS=standards|spec|readability|prose BASE=origin/main)
 	@node scripts/review-context.mjs --base "$(or $(BASE),origin/main)" --axis "$(or $(AXIS),standards)"
 
-check-code: ## Typecheck, lint, dead-code, duplication, and boundary gates
+check-code: ## Build (generates routeTree.gen.ts), typecheck, lint, dead-code, duplication, and boundary gates
+	@$(STEP) "build" env WORKER_INSPECTOR=off pnpm run build
 	@$(STEP) "typecheck" pnpm run typecheck
 	@$(STEP) "lint" pnpm run lint
 	@$(STEP) "dead-code" pnpm run dead-code
