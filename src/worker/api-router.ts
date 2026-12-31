@@ -1,3 +1,5 @@
+import type { AdminAccessEnv } from "./admin/access";
+import { handleAdminRoute } from "./api/admin";
 import { handleAffordable } from "./api/affordable";
 import { handleAreaListings } from "./api/area-listings";
 import { handleBuildingDetail } from "./api/building-detail";
@@ -6,7 +8,7 @@ import { handleListManagers, handleManagerDetail } from "./api/managers";
 import { handleSearchBuildings } from "./api/search-buildings";
 import { handleMeta, handleTransit } from "./api/transit";
 
-export interface ApiEnv {
+export interface ApiEnv extends AdminAccessEnv {
   DB: D1Database;
 }
 
@@ -31,6 +33,10 @@ export function handleApiRoute(request: Request, env: ApiEnv): Response | Promis
 
   const isHead = request.method === "HEAD";
   const isRead = request.method === "GET" || isHead;
+
+  if (pathname === "/api/admin" || pathname.startsWith("/api/admin/")) {
+    return handleAdminRoute(request, env);
+  }
 
   if (pathname === "/api/health") {
     if (!isRead) return methodNotAllowed(pathname, isHead);

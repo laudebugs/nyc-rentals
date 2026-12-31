@@ -1,0 +1,28 @@
+import type { DatabaseSync } from "node:sqlite";
+
+export function createSqliteD1Adapter(db: DatabaseSync): D1Database {
+  return {
+    prepare(query: string) {
+      let boundValues: unknown[] = [];
+      const stmt = {
+        bind(...values: unknown[]) {
+          boundValues = values;
+          return stmt;
+        },
+        async first<T = Record<string, unknown>>() {
+          const row = db.prepare(query).get(...(boundValues as never[])) as T | undefined;
+          return row ?? null;
+        },
+        async all<T = Record<string, unknown>>() {
+          const results = db.prepare(query).all(...(boundValues as never[])) as T[];
+          return { results, success: true, meta: {} };
+        },
+        async run() {
+          db.prepare(query).run(...(boundValues as never[]));
+          return { success: true, meta: {} };
+        },
+      };
+      return stmt;
+    },
+  } as unknown as D1Database;
+}
