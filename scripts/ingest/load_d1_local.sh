@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Local-only chunked Wrangler D1 loader for development.
-# Remote D1 migrations and loads run exclusively through CI (project-policy.json deploy.mode = ci-only).
+# docs/agents/ci-and-release.md tells how to change the remote database.
 set -euo pipefail
 
 for arg in "$@"; do
   if [[ "$arg" == "--remote" ]]; then
-    echo "load_d1_local.sh: refusing --remote; remote D1 loads must run through CI." >&2
+    echo "load_d1_local.sh: refusing --remote; see docs/agents/ci-and-release.md." >&2
     exit 1
   fi
 done

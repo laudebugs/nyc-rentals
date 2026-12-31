@@ -98,4 +98,27 @@ Never put `[skip ci]` or `[ci skip]` in a commit message, claim commits included
 
 ## Releases
 
-<!-- FILL IN when the project ships. Suggested: Changesets (or equivalent) with a changeset required for user-visible changes; publish via OIDC trusted publishing, not long-lived tokens; serialize releases: after a version PR merges, merge nothing else until the release run completes. -->
+Cloudflare builds and deploys the app from GitHub (Workers Builds). Every commit on `main` goes live, whatever GitHub's checks say. So merge a pull request only once its checks have passed.
+
+**Settings in the Cloudflare dashboard,** under the Worker `nyc-rentals`, Settings, Builds:
+
+| Setting | Value |
+|---|---|
+| Repository and branch | `laudebugs/nyc-rentals`, `main` |
+| Build command | `pnpm build` |
+| Deploy command | `npx wrangler deploy` |
+| Builds for other branches | Off |
+
+`.node-version` picks Node and `packageManager` in `package.json` picks pnpm.
+
+**Who can open the site:** a Cloudflare Access application guards `nyc-rentals.laudebugs.me`. Create it before the first deploy, because the site is public without it. `wrangler.jsonc` turns the `workers.dev` and preview addresses off, so there is no way around it.
+
+**Database changes:** the token that Cloudflare makes for builds does not list D1. Ask the owner, then run a new migration before you merge the code that needs it:
+
+```sh
+pnpm exec wrangler d1 migrations apply nyc-rentals --remote
+```
+
+The old code still runs until the deploy ends, so a migration may add to the tables but not rename or remove what that code reads.
+
+**Map files:** [hosted-map.md](../guides/hosted-map.md) tells how to upload them. A deploy does not touch them.

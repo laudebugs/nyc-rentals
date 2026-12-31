@@ -4,15 +4,19 @@
   "main": "src/server.ts",
   "compatibility_flags": ["nodejs_compat"],
   "compatibility_date": "2026-12-15",
-  // Public custom domain; DNS and certificate are provisioned on first CI deploy after owner approval.
+  // The first deploy creates the DNS record and the certificate.
   "routes": [{ "pattern": "nyc-rentals.laudebugs.me", "custom_domain": true }],
-  // Bind the MAP R2 bucket only after nyc-rentals-map exists so deploys never fail on a missing bucket.
+  // Cloudflare Access guards the custom domain, so the app must not answer at any other address.
+  "workers_dev": false,
+  "preview_urls": false,
+  "r2_buckets": [{ "binding": "MAP", "bucket_name": "nyc-rentals-map" }],
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "nyc-rentals",
-      // Placeholder until remote D1 database is provisioned with owner approval.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "d25453d4-c942-49b9-8d2a-e4bb4d3851c7",
+      // Names the local database, so that a computer keeps its data when the real id changes.
+      "preview_database_id": "00000000-0000-0000-0000-000000000000",
       "migrations_dir": "./migrations"
     }
   ]
