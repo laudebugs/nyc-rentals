@@ -84,7 +84,7 @@ make test
 
 ## Risks and open questions
 
-- The first cron run after `0006_ingestion_runs.sql` reaches the live database starts writing. Merge this first.
+- `0006_ingestion_runs.sql` reached the live database at 21:17 UTC on 2026-12-31, so the cron runs from 07:00 UTC on 2027-01-01. Until this merges, the HPD pipeline fails before it writes, and the Housing Connect one writes unit counts of 0.
 
 ## Definition of done
 
