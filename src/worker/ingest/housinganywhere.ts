@@ -271,7 +271,8 @@ async function fetchSearchPage(
           filter_by: NYC_FILTER_BY,
           group_by: "groupingAttributeV3",
           group_limit: MAX_HOMES_PER_GROUP,
-          sort_by: "isPartner:asc,dateFromTS:asc",
+          // Many homes share a date. Without the ID they change places between two requests, and one goes missing.
+          sort_by: "isPartner:asc,dateFromTS:asc,internalID:asc",
         },
       ],
     },
@@ -326,7 +327,12 @@ export const runHousingAnywhereNyc: PipelineHandler = async (ctx) => {
   for (const home of homes) {
     // A home that we cannot store, such as one without a rent, is still on the market.
     const internalId = internalIdOf(home);
-    if (internalId) listingKeys.add(listingKeyOf(internalId));
+    if (internalId) {
+      const listingKey = listingKeyOf(internalId);
+      // The site sends some homes twice.
+      if (listingKeys.has(listingKey)) continue;
+      listingKeys.add(listingKey);
+    }
     const upsert = buildListingStatement(ctx.db, home, today);
     if (upsert) upserts.push(upsert);
   }

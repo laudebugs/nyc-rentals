@@ -127,6 +127,8 @@ describe("listings on and off the market", () => {
     await readSite("2026-12-02", siteWithGroups([[home(2), home(1)]]));
     expect(countActive()).toBe(1);
     expect(readListing(1)).toMatchObject({ status: "active", last_seen: "2026-12-02" });
+    const run = await readSite("2026-12-02", siteWithGroups([[home(1), home(1)]]));
+    expect(run?.recordsUpserted).toBe(1);
     await readSite("2026-12-03", siteWithGroups([[home(2)]]));
     expect(readListing(1)).toMatchObject({ status: "off-market", off_market_date: "2026-12-03" });
     expect(readListing(2)).toMatchObject({ status: "active", first_seen: "2026-12-03" });
