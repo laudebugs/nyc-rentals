@@ -7,9 +7,6 @@
   min-width: 0;
 }
 .field > label,
-.field > .label {
-  font-weight: 600;
-}
 .field .label {
   font-weight: 600;
 }
@@ -99,10 +96,8 @@
   color: inherit;
   border-radius: 0;
 }
-.clear {
-  align-self: stretch;
-}
 .ui .clear {
+  align-self: stretch;
   padding: 0 4px;
 }
 /* The real input covers its row, so touch, keyboard and forms all work; the box beside it is a drawing. */
@@ -374,9 +369,6 @@ input:checked + .rail::after {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
-}
-.nothing-found {
-  padding: 12px 14px;
 }
 .ui .nothing-found {
   padding: 12px 14px;

@@ -12,13 +12,6 @@
   text-decoration: none;
 }
 .ui .skip:focus,
-.ui .skip.shown {
-  top: 8px;
-}
-.ui .skip.shown {
-  position: static;
-  display: inline-block;
-}
 .page-head {
   display: flex;
   flex-wrap: wrap;
@@ -74,9 +67,6 @@
   grid-template-columns: 20px minmax(0, 1fr) auto;
   gap: 0 12px;
   padding: 8px 0;
-}
-.steps li > .i {
-  margin-top: 2px;
 }
 .steps .next {
   color: var(--soft);
@@ -141,9 +131,6 @@
 .setting .note {
   display: block;
 }
-.steps .icon-cell {
-  display: flex;
-}
 @media (max-width: 600px) {
   .photos {
     grid-template-columns: 1fr 1fr;
@@ -154,4 +141,10 @@
   .photos.none > * {
     grid-column: auto;
   }
+}
+.theme-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
 }

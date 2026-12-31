@@ -1,3 +1,4 @@
+import { NodeSelection } from "@tiptap/pm/state";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import { useEffect, useState } from "react";
 import { Button } from "../Button";
@@ -28,7 +29,7 @@ interface RichTextEditorProps {
   onApprove: (letter: Letter) => void;
 }
 
-const count = (value: number) => value.toLocaleString("en-US");
+const formatCount = (value: number) => value.toLocaleString("en-US");
 
 /** Writes a letter to a manager. It can be approved only when no fact is missing and it fits their form. */
 export function RichTextEditor({
@@ -59,9 +60,10 @@ export function RichTextEditor({
       handleKeyDown: (view, event) => {
         const isLinkKey = (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k";
         if (isLinkKey) setIsLinkOpen(true);
-        const chosen = "node" in view.state.selection ? view.state.doc.nodeAt(view.state.selection.from) : null;
-        const isFactKey = event.key === "Enter" && isFact(chosen);
-        if (isFactKey) setOpenFactId(String(chosen?.attrs.id));
+        const { selection } = view.state;
+        const selectedNode = selection instanceof NodeSelection ? selection.node : null;
+        const isFactKey = event.key === "Enter" && isFact(selectedNode);
+        if (isFactKey) setOpenFactId(String(selectedNode?.attrs.id));
         return isLinkKey || isFactKey;
       },
       handleClickOn: (_view, _position, node) => {
@@ -133,7 +135,7 @@ export function RichTextEditor({
         )}
         <div className="ed-foot">
           <span className="num">
-            {count(status.plainText.length)} of {count(mostCharacters)} characters
+            {formatCount(status.plainText.length)} of {formatCount(mostCharacters)} characters
           </span>
           <Switch
             label="Show as plain text"

@@ -7,7 +7,7 @@ import type { LetterFact } from "./fact-node";
 import { LinkTool } from "./LinkTool";
 import type { ToolProps } from "./tool-props";
 
-interface MarkTool {
+interface ToggleTool {
   id: string;
   label: string;
   icon: IconName;
@@ -15,7 +15,7 @@ interface MarkTool {
   toggle: (editor: Editor) => void;
 }
 
-const STYLES: MarkTool[] = [
+const TEXT_STYLE_TOOLS: ToggleTool[] = [
   {
     id: "bold",
     label: "Bold",
@@ -44,7 +44,7 @@ const STYLES: MarkTool[] = [
     toggle: (editor) => editor.chain().focus().toggleStrike().run(),
   },
 ];
-const LISTS: MarkTool[] = [
+const LIST_AND_QUOTE_TOOLS: ToggleTool[] = [
   {
     id: "bulletList",
     label: "Bulleted list",
@@ -64,22 +64,22 @@ const LISTS: MarkTool[] = [
     toggle: (editor) => editor.chain().focus().toggleBlockquote().run(),
   },
 ];
-const BLOCKS = [
+const PARAGRAPH_KINDS = [
   { value: "text", label: "Text" },
-  { value: "large", label: "Heading" },
-  { value: "small", label: "Small heading" },
+  { value: "heading", label: "Heading" },
+  { value: "small-heading", label: "Small heading" },
 ] as const;
-type Block = (typeof BLOCKS)[number]["value"];
+type ParagraphKind = (typeof PARAGRAPH_KINDS)[number]["value"];
 
-function setBlock(editor: Editor, block: Block) {
+function setParagraphKind(editor: Editor, kind: ParagraphKind) {
   const chain = editor.chain().focus();
-  if (block === "text") chain.setParagraph().run();
-  else chain.setHeading({ level: block === "large" ? 2 : 3 }).run();
+  if (kind === "text") chain.setParagraph().run();
+  else chain.setHeading({ level: kind === "heading" ? 2 : 3 }).run();
 }
 
-function currentBlock(editor: Editor): Block {
-  if (editor.isActive("heading", { level: 2 })) return "large";
-  return editor.isActive("heading", { level: 3 }) ? "small" : "text";
+function currentParagraphKind(editor: Editor): ParagraphKind {
+  if (editor.isActive("heading", { level: 2 })) return "heading";
+  return editor.isActive("heading", { level: 3 }) ? "small-heading" : "text";
 }
 
 const STEP_BY_KEY: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1 };
@@ -100,8 +100,10 @@ export function EditorToolbar({ editor, facts, isOff, isLinkOpen, onLinkOpenChan
   const state = useEditorState({
     editor,
     selector: ({ editor: current }) => ({
-      block: currentBlock(current),
-      active: [...STYLES, ...LISTS, { id: "link" }].map(({ id }) => id).filter((id) => current.isActive(id)),
+      paragraphKind: currentParagraphKind(current),
+      active: [...TEXT_STYLE_TOOLS, ...LIST_AND_QUOTE_TOOLS, { id: "link" }]
+        .map(({ id }) => id)
+        .filter((id) => current.isActive(id)),
       canUndo: current.can().undo(),
       canRedo: current.can().redo(),
     }),
@@ -127,7 +129,7 @@ export function EditorToolbar({ editor, facts, isOff, isLinkOpen, onLinkOpenChan
     next?.focus();
   };
 
-  const markButton = ({ id, label, icon, shortcut, toggle }: MarkTool) => (
+  const markButton = ({ id, label, icon, shortcut, toggle }: ToggleTool) => (
     <IconButton
       key={id}
       kind="quiet"
@@ -153,17 +155,17 @@ export function EditorToolbar({ editor, facts, isOff, isLinkOpen, onLinkOpenChan
     <div className="ed-bar" role="toolbar" aria-label="Writing tools" onKeyDown={moveByKey}>
       <Select
         label="Kind of paragraph"
-        choices={BLOCKS}
-        value={state.block}
-        onChange={(block) => setBlock(editor, block)}
+        choices={PARAGRAPH_KINDS}
+        value={state.paragraphKind}
+        onChange={(kind) => setParagraphKind(editor, kind)}
         buttonClass="btn quiet"
         buttonProps={toolProps("block")}
         listMinWidth={190}
       />
       <span className="sep" />
-      {STYLES.map(markButton)}
+      {TEXT_STYLE_TOOLS.map(markButton)}
       <span className="sep" />
-      {LISTS.map(markButton)}
+      {LIST_AND_QUOTE_TOOLS.map(markButton)}
       <LinkTool
         editor={editor}
         isLink={state.active.includes("link")}

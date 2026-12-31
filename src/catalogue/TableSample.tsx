@@ -8,7 +8,7 @@ import { TableMessage } from "../components/table/TableMessage";
 import type { DataColumn, SortOrder } from "../components/table/table-model";
 import { formatShortDay } from "../lib/days";
 import { formatUsd } from "../lib/money";
-import { Part } from "./Specimen";
+import { Part } from "./parts";
 import { SAMPLE_DAY, SAMPLE_HOMES, type SampleHome } from "./sample-data";
 
 const MOST_COMPARED = 4;
@@ -24,9 +24,9 @@ const COLUMNS: DataColumn<SampleHome>[] = [
     id: "home",
     header: "Home",
     width: 230,
-    read: (home) => home.home,
+    read: (home) => home.address,
     href: () => "#table",
-    searchText: (home) => home.home,
+    searchText: (home) => home.address,
   },
   {
     id: "area",
@@ -75,16 +75,16 @@ const COLUMNS: DataColumn<SampleHome>[] = [
     id: "walk",
     header: "Nearest train",
     width: 220,
-    read: (home) => home.walk,
-    show: (minutes, home) => `${minutes} min, ${home.stop}`,
+    read: (home) => home.walkMinutes,
+    show: (minutes, home) => `${minutes} min, ${home.station}`,
     // The column sorts by minutes, and people search for the station.
-    searchText: (home) => home.stop,
+    searchText: (home) => home.station,
   },
   {
     id: "by",
     header: "Listed by",
     width: 118,
-    read: (home) => home.by,
+    read: (home) => home.listedBy,
     filter: "choices",
     noFilterText: "Listed by anyone",
   },
@@ -92,8 +92,8 @@ const COLUMNS: DataColumn<SampleHome>[] = [
     id: "manager",
     header: "Manager",
     width: 240,
-    read: (home) => home.mgr ?? undefined,
-    searchText: (home) => home.mgr ?? undefined,
+    read: (home) => home.manager ?? undefined,
+    searchText: (home) => home.manager ?? undefined,
   },
 ];
 const SORT_ORDERS: SortOrder[] = [
@@ -108,7 +108,7 @@ function toEntry(home: SampleHome): TableEntry {
   const size = home.beds === null ? "Size not stated" : sizeText(home.beds);
   const area = home.sqft === null ? "" : `, ${home.sqft.toLocaleString("en-US")} sq ft`;
   return {
-    title: home.home,
+    title: home.address,
     href: "#table",
     notes: [home.area, size + area],
     figure: formatUsd(home.rent),
@@ -126,7 +126,7 @@ export function TableSample() {
           rows={SAMPLE_HOMES}
           columns={COLUMNS}
           rowId={(home) => home.id}
-          rowName={(home) => home.home}
+          rowName={(home) => home.address}
           noun={{ one: "home", many: "homes" }}
           toEntry={toEntry}
           searchPlaceholder="Address, area or manager"

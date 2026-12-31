@@ -1,4 +1,4 @@
-import { keepFocus } from "./focus-next";
+import { keepFocus } from "./focus-after-redraw";
 import { IconButton } from "./IconButton";
 
 interface PagerProps {

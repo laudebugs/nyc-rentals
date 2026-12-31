@@ -10,7 +10,7 @@ import { Notice } from "../components/Notice";
 import { OfflineLine } from "../components/OfflineLine";
 import { ProgressBar } from "../components/ProgressBar";
 import { Toast } from "../components/Toast";
-import { Part, Sample, Samples } from "./Specimen";
+import { Part, Sample, Samples } from "./parts";
 
 function Layers() {
   const [isAsking, setIsAsking] = useState(false);

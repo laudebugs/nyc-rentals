@@ -3,7 +3,7 @@ import { Checkbox } from "../Checkbox";
 import { Icon, type IconName } from "../Icon";
 import { Link } from "../Link";
 import {
-  CHECK_WIDTH,
+  CHECK_COLUMN_WIDTH,
   type DataColumn,
   type DataTableModel,
   setColumnWidth,
@@ -14,6 +14,9 @@ import {
 /** Pixels for each press of Alt and an arrow key. */
 const WIDTH_STEP = 16;
 const WIDTH_STEP_BY_KEY: Record<string, number> = { ArrowLeft: -WIDTH_STEP, ArrowRight: WIDTH_STEP };
+
+/** The first column stays beside the check boxes. */
+const PINNED_STYLE: CSSProperties = { left: CHECK_COLUMN_WIDTH };
 
 export interface TableGridProps<Row extends object> {
   table: DataTableModel<Row>;
@@ -28,9 +31,8 @@ export interface TableGridProps<Row extends object> {
 /** The table on a wide screen. The check boxes and the first column stay in place while the rest scrolls. */
 export function TableGrid<Row extends object>(props: TableGridProps<Row>) {
   const { table, columns, caption } = props;
-  const visible = table.getVisibleLeafColumns();
   const columnById = new Map(columns.map((column) => [column.id, column]));
-  const pinnedStyle: CSSProperties = { left: CHECK_WIDTH };
+  const visibleColumns = table.getVisibleLeafColumns().flatMap(({ id }) => columnById.get(id) ?? []);
   return (
     // biome-ignore lint/a11y/noNoninteractiveTabindex: a part that scrolls sideways must be reachable by keyboard.
     <section className="tb-scroll" tabIndex={0} aria-label={`${caption}, scrolls sideways`}>
@@ -38,12 +40,12 @@ export function TableGrid<Row extends object>(props: TableGridProps<Row>) {
         className="grid"
         data-dense={props.isDense}
         aria-label={caption}
-        style={{ width: CHECK_WIDTH + table.getTotalSize() }}
+        style={{ width: CHECK_COLUMN_WIDTH + table.getTotalSize() }}
       >
         <colgroup>
-          <col style={{ width: CHECK_WIDTH }} />
-          {visible.map((column) => (
-            <col key={column.id} style={{ width: column.getSize() }} />
+          <col style={{ width: CHECK_COLUMN_WIDTH }} />
+          {visibleColumns.map(({ id }) => (
+            <col key={id} style={{ width: table.getColumn(id)?.getSize() }} />
           ))}
         </colgroup>
         <thead>
@@ -57,8 +59,8 @@ export function TableGrid<Row extends object>(props: TableGridProps<Row>) {
                 onChange={props.onChoosePage}
               />
             </th>
-            {visible.map((column, index) => (
-              <HeaderCell key={column.id} table={table} column={columnById.get(column.id)} isPinned={index === 0} />
+            {visibleColumns.map((column, index) => (
+              <HeaderCell key={column.id} table={table} column={column} isPinned={index === 0} />
             ))}
           </tr>
         </thead>
@@ -73,19 +75,9 @@ export function TableGrid<Row extends object>(props: TableGridProps<Row>) {
                   onChange={(isChosen, withShift) => props.onChoose(row.id, isChosen, withShift)}
                 />
               </td>
-              {visible.map(({ id }, index) => {
-                const column = columnById.get(id);
-                return (
-                  column && (
-                    <BodyCell
-                      key={id}
-                      column={column}
-                      row={row.original}
-                      pinnedStyle={index === 0 ? pinnedStyle : undefined}
-                    />
-                  )
-                );
-              })}
+              {visibleColumns.map((column, index) => (
+                <BodyCell key={column.id} column={column} row={row.original} isPinned={index === 0} />
+              ))}
             </tr>
           ))}
         </tbody>
@@ -97,19 +89,19 @@ export function TableGrid<Row extends object>(props: TableGridProps<Row>) {
 interface BodyCellProps<Row> {
   column: DataColumn<Row>;
   row: Row;
-  pinnedStyle: CSSProperties | undefined;
+  isPinned: boolean;
 }
 
-function BodyCell<Row>({ column, row, pinnedStyle }: BodyCellProps<Row>) {
+function BodyCell<Row>({ column, row, isPinned }: BodyCellProps<Row>) {
   const text = showValue(column, row);
   const classes = [
-    pinnedStyle ? "pin edge strong" : "",
+    isPinned ? "pin edge strong" : "",
     column.align === "end" ? "end" : "",
     text === null ? "soft" : "",
   ].join(" ");
   const words = text ?? UNKNOWN_VALUE;
   return (
-    <td className={classes} style={pinnedStyle} title={words}>
+    <td className={classes} style={isPinned ? PINNED_STYLE : undefined} title={words}>
       {column.href ? <Link href={column.href(row)}>{words}</Link> : words}
     </td>
   );
@@ -120,16 +112,16 @@ const SORT_ICON: Record<"asc" | "desc", IconName> = { asc: "sort-up", desc: "sor
 
 interface HeaderCellProps<Row extends object> {
   table: DataTableModel<Row>;
-  column: DataColumn<Row> | undefined;
+  column: DataColumn<Row>;
   isPinned: boolean;
 }
 
 function HeaderCell<Row extends object>({ table, column, isPinned }: HeaderCellProps<Row>) {
-  const model = column && table.getColumn(column.id);
+  const model = table.getColumn(column.id);
   const stopDragging = useRef<(() => void) | null>(null);
   // A drag must not outlive its column.
   useEffect(() => () => stopDragging.current?.(), []);
-  if (!column || !model) return null;
+  if (!model) return null;
 
   const sorted = model.getIsSorted();
   const startDragging = (event: PointerEvent) => {
@@ -150,7 +142,7 @@ function HeaderCell<Row extends object>({ table, column, isPinned }: HeaderCellP
     <th
       scope="col"
       className={classes}
-      style={isPinned ? { left: CHECK_WIDTH } : undefined}
+      style={isPinned ? PINNED_STYLE : undefined}
       aria-sort={sorted ? ARIA_SORT[sorted] : undefined}
     >
       <button

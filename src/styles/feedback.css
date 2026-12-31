@@ -52,6 +52,7 @@
   font-weight: 600;
 }
 .notice > .i {
+  grid-row: 1;
   width: 20px;
   height: 20px;
 }
@@ -119,9 +120,6 @@
 }
 .actions.end {
   justify-content: flex-end;
-}
-.notice > .i {
-  grid-row: 1;
 }
 .empty {
   padding: 26px 24px;

@@ -1,4 +1,4 @@
-/* Color roles, type sizes and spacing. Components read these and never hard-code a color. */
+/* Color roles, type sizes and the height of controls. Components read these and never hard-code a color. */
 
 /* Which half of each `light-dark(light, dark)` pair below counts. */
 [data-theme="light"] {
@@ -31,6 +31,7 @@
   --water: light-dark(#dfe2e0, #0c1013);
   --street: light-dark(#d3d0c6, #33322e);
   --lot: light-dark(#fbfaf6, #22221f);
+  /* Lines drawn on the map, adjusted to the theme. The bullets below keep the official colors. */
   --line-123: light-dark(#d82233, #ec5260);
   --line-456: light-dark(#00803f, #22b573);
   --line-7: light-dark(#9a38a1, #c768ce);
@@ -84,13 +85,6 @@
   --t-title: 34px;
   --t-page: 44px;
   --t-hero: 60px;
-  --s-1: 4px;
-  --s-2: 8px;
-  --s-3: 12px;
-  --s-4: 16px;
-  --s-5: 24px;
-  --s-6: 36px;
-  --s-7: 60px;
   --control: 36px;
   --fast: 120ms;
   --ease: cubic-bezier(0.2, 0, 0, 1);

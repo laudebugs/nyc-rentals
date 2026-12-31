@@ -1,9 +1,9 @@
 /* The catalogue page that shows every component. */
 
-.sheet-page {
+.catalogue-page {
   padding: 40px 44px 56px;
 }
-.sheet-page > header {
+.catalogue-page > header {
   display: flex;
   flex-wrap: wrap;
   gap: 16px 32px;
@@ -12,7 +12,7 @@
   padding-bottom: 18px;
   border-bottom: 1px solid var(--ink);
 }
-.sheet-page h1 {
+.catalogue-page h1 {
   font-size: var(--t-page);
   line-height: 1;
   letter-spacing: -0.03em;
@@ -114,12 +114,6 @@
   flex: none;
   width: 110px;
 }
-.theme-picker {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  align-items: center;
-}
 .catalogue-nav {
   display: flex;
   flex-wrap: wrap;
@@ -144,10 +138,10 @@
   }
 }
 @media (max-width: 600px) {
-  .sheet-page {
+  .catalogue-page {
     padding: 24px 16px 40px;
   }
-  .sheet-page h1 {
+  .catalogue-page h1 {
     font-size: var(--t-title);
   }
 }

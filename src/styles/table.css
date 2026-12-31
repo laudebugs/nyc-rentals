@@ -36,10 +36,7 @@
   width: 290px;
   padding: 14px;
 }
-.rent-panel > .say {
-  margin-top: 8px;
-}
-.phone-only {
+.ui .phone-only {
   display: none;
 }
 .tb-scroll {
@@ -274,7 +271,7 @@
   .entries {
     display: block;
   }
-  .phone-only {
+  .ui .phone-only {
     display: flex;
   }
   .tb-bar > .search {

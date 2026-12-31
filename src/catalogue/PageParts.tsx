@@ -11,7 +11,7 @@ import { SettingRow } from "../components/SettingRow";
 import { SourceLine } from "../components/SourceLine";
 import { Switch } from "../components/Switch";
 import { UpdateLine } from "../components/UpdateLine";
-import { Part } from "./Specimen";
+import { Part } from "./parts";
 
 const ignore = () => {};
 

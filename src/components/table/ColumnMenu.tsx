@@ -1,6 +1,6 @@
 import { Button } from "../Button";
 import { Checkbox } from "../Checkbox";
-import { keepFocus } from "../focus-next";
+import { keepFocus } from "../focus-after-redraw";
 import { Icon } from "../Icon";
 import { IconButton } from "../IconButton";
 import { usePopup } from "../usePopup";

@@ -1,4 +1,7 @@
-/* The page itself, resets, the one focus frame, and icons. */
+/*
+ * The page itself, resets, the one focus frame, and icons.
+ * A rule needs the `.ui` prefix only to win over another rule: over `.ui a` for links, or over a state of the same part.
+ */
 .ui {
   margin: 0;
   min-height: 100dvh;
@@ -83,10 +86,6 @@
 .i.l {
   width: 24px;
   height: 24px;
-}
-.i .f {
-  fill: currentColor;
-  stroke: none;
 }
 
 .i.up {

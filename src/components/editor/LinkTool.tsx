@@ -23,7 +23,7 @@ export function LinkTool({ editor, isLink, isOpen, onOpenChange, toolProps }: Li
   const close = useCallback(() => onOpenChange(false), [onOpenChange]);
   useOutsidePress(boxRef, isOpen, close);
 
-  const closeToLetter = () => {
+  const closeAndFocusLetter = () => {
     onOpenChange(false);
     editor.commands.focus();
   };
@@ -35,7 +35,7 @@ export function LinkTool({ editor, isLink, isOpen, onOpenChange, toolProps }: Li
       onKeyDown={(event) => {
         if (event.key !== "Escape" || !isOpen) return;
         event.stopPropagation();
-        closeToLetter();
+        closeAndFocusLetter();
       }}
       onBlur={(event) => {
         if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) onOpenChange(false);
@@ -48,13 +48,13 @@ export function LinkTool({ editor, isLink, isOpen, onOpenChange, toolProps }: Li
         aria-pressed={isLink}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
-        onClick={() => (isOpen ? closeToLetter() : onOpenChange(true))}
+        onClick={() => (isOpen ? closeAndFocusLetter() : onOpenChange(true))}
         {...toolProps}
       >
         <Icon name="link" />
         <Tooltip text="Link (Cmd K)" />
       </button>
-      {isOpen && <LinkForm editor={editor} isLink={isLink} onDone={closeToLetter} />}
+      {isOpen && <LinkForm editor={editor} isLink={isLink} onDone={closeAndFocusLetter} />}
     </div>
   );
 }

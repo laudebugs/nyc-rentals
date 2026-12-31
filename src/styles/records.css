@@ -316,31 +316,31 @@
 .after-list {
   margin-top: 8px;
 }
-.line-123 {
+.bullet-123 {
   background: var(--bullet-123);
 }
-.line-456 {
+.bullet-456 {
   background: var(--bullet-456);
 }
-.line-7 {
+.bullet-7 {
   background: var(--bullet-7);
 }
-.line-ace {
+.bullet-ace {
   background: var(--bullet-ace);
 }
-.line-bdfm {
+.bullet-bdfm {
   background: var(--bullet-bdfm);
 }
-.line-g {
+.bullet-g {
   background: var(--bullet-g);
 }
-.line-jz {
+.bullet-jz {
   background: var(--bullet-jz);
 }
-.line-l {
+.bullet-l {
   background: var(--bullet-l);
 }
-.line-nqrw {
+.bullet-nqrw {
   background: var(--bullet-nqrw);
   color: var(--bullet-dark-word);
 }

@@ -1,6 +1,7 @@
 /* Buttons, links, menus and anything that floats. */
 
-.btn {
+.ui .btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -13,10 +14,6 @@
   transition:
     background-color var(--fast),
     color var(--fast);
-}
-.ui .btn {
-  padding: 0 14px;
-  border: 1px solid transparent;
 }
 .ui .btn.main {
   background: var(--ink);
@@ -69,9 +66,6 @@
 .ui .btn.icon {
   width: var(--control);
   padding: 0;
-}
-.ui .btn.wide {
-  width: 100%;
 }
 .ui .btn[aria-pressed="true"] {
   background: var(--ink);
@@ -165,10 +159,6 @@
   left: auto;
   right: 0;
 }
-.float.still {
-  position: static;
-  min-width: 0;
-}
 .ui .opt {
   display: flex;
   align-items: center;
@@ -224,9 +214,6 @@
   color: var(--soft);
 }
 
-.ui .btn {
-  position: relative;
-}
 .tip {
   display: none;
   position: absolute;
@@ -264,10 +251,6 @@
   padding: 4px 7px;
   font: 500 12px / 1 var(--mono);
 }
-.panel {
-  min-width: 0;
-  padding: 14px;
-}
 .save-list {
   width: 270px;
 }
@@ -280,7 +263,7 @@
   padding: 6px 12px 8px;
 }
 @media (max-width: 600px) {
-  .ui .float:not(.still) {
+  .ui .float {
     position: fixed;
     inset: auto 0 0 0;
     width: auto;

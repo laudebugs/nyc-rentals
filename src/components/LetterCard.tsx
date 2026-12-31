@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { Button } from "./Button";
-import { focusNext } from "./focus-next";
+import { focusAfterRedraw } from "./focus-after-redraw";
 import { Tag } from "./Tag";
 
 interface LetterCardProps {
@@ -19,7 +19,8 @@ interface LetterCardProps {
 export function LetterCard({ kicker, home, preview, isApproved, onApprove, onEdit, onUndo }: LetterCardProps) {
   const actionsRef = useRef<HTMLDivElement>(null);
   // Never the button that sends: a second press by mistake must not approve the letter again.
-  const focusLastButton = () => focusNext(() => [...(actionsRef.current?.querySelectorAll("button") ?? [])].at(-1));
+  const focusLastButton = () =>
+    focusAfterRedraw(() => [...(actionsRef.current?.querySelectorAll("button") ?? [])].at(-1));
   return (
     <article className="card letter">
       <p className="note">{kicker}</p>

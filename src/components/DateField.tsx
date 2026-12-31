@@ -1,6 +1,6 @@
 import { type KeyboardEvent, useId, useState } from "react";
-import { addDays, addMonths, type Day, formatDay, formatMonth, weeksOfMonth } from "../lib/days";
-import { focusNext, keepFocus } from "./focus-next";
+import { addDays, type Day, firstOfMonth, formatDay, formatMonth, weeksOfMonth } from "../lib/days";
+import { focusAfterRedraw, keepFocus } from "./focus-after-redraw";
 import { Icon } from "./Icon";
 import { IconButton } from "./IconButton";
 import { usePopup } from "./usePopup";
@@ -21,7 +21,7 @@ const DAYS_BY_KEY: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, Arro
 /** A day from a calendar. */
 export function DateField({ label, value, onChange, earliest, today, help }: DateFieldProps) {
   const id = useId();
-  const { isOpen, toggle, closeToButton, boxProps } = usePopup();
+  const { isOpen, toggle, closeAndFocusButton, boxProps } = usePopup();
   return (
     <div className="field">
       <span className="label" id={`${id}-label`}>
@@ -50,7 +50,7 @@ export function DateField({ label, value, onChange, earliest, today, help }: Dat
               today={today}
               onPick={(day) => {
                 onChange(day);
-                closeToButton();
+                closeAndFocusButton();
               }}
             />
           </div>
@@ -73,9 +73,9 @@ interface CalendarProps {
 }
 
 function Calendar({ value, earliest, today, onPick }: CalendarProps) {
-  const [month, setMonth] = useState(addMonths(value ?? earliest, 0));
-  const isFirstMonth = month <= addMonths(earliest, 0);
-  const isInMonth = (day: Day | null) => day !== null && addMonths(day, 0) === month;
+  const [month, setMonth] = useState(firstOfMonth(value ?? earliest));
+  const isFirstMonth = month <= firstOfMonth(earliest);
+  const isInMonth = (day: Day | null) => day !== null && firstOfMonth(day) === month;
   // One day takes the Tab key: the chosen one, or the first that can be chosen.
   const firstOpenDay = month < earliest ? earliest : month;
   const tabStop = value && value >= earliest && isInMonth(value) ? value : firstOpenDay;
@@ -88,8 +88,8 @@ function Calendar({ value, earliest, today, onPick }: CalendarProps) {
     const next = addDays(day, step);
     if (next < earliest) return;
     const table = event.currentTarget;
-    setMonth(addMonths(next, 0));
-    focusNext(() => table.querySelector<HTMLElement>(`[data-day="${next}"]`));
+    setMonth(firstOfMonth(next));
+    focusAfterRedraw(() => table.querySelector<HTMLElement>(`[data-day="${next}"]`));
   };
 
   return (
@@ -101,14 +101,14 @@ function Calendar({ value, earliest, today, onPick }: CalendarProps) {
           kind="quiet"
           disabled={isFirstMonth}
           onClick={(event) => {
-            setMonth(addMonths(month, -1));
+            setMonth(firstOfMonth(month, -1));
             keepFocus(event.currentTarget);
           }}
         />
         <span className="strong" aria-live="polite">
           {formatMonth(month)}
         </span>
-        <IconButton label="Month after" icon="right" kind="quiet" onClick={() => setMonth(addMonths(month, 1))} />
+        <IconButton label="Month after" icon="right" kind="quiet" onClick={() => setMonth(firstOfMonth(month, 1))} />
       </div>
       <table className="cal" aria-label={formatMonth(month)} onKeyDown={moveByKey}>
         <thead>

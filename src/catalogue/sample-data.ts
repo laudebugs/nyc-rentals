@@ -7,20 +7,16 @@ export const SAMPLE_DAY = "2026-12-31";
 /** A home of the sample. A value that the listing does not state is null. */
 export interface SampleHome {
   id: string;
-  home: string;
+  address: string;
   area: string;
-  boro: string;
   rent: number;
   beds: number | null;
   sqft: number | null;
   opens: string | null;
-  walk: number;
-  stop: string;
-  lines: string[];
-  by: string;
-  mgr: string | null;
-  stab: boolean;
-  seen: string;
+  walkMinutes: number;
+  station: string;
+  listedBy: string;
+  manager: string | null;
 }
 
 export const SAMPLE_HOMES: readonly SampleHome[] = homes;

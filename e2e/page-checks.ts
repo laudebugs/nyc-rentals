@@ -71,7 +71,7 @@ export function faintTexts(page: Page): Promise<string[]> {
   });
 }
 
-/** Controls that a finger would miss, as "width x height name". Links inside a sentence are exempt. */
+/** Controls that a finger would miss, as "width x height name". Links in a sentence and in the breadcrumbs are exempt. A button inside a field counts as part of the field. */
 export function smallTargets(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const SMALLEST_PX = 44;

@@ -36,7 +36,7 @@ function moveBetweenItems(event: KeyboardEvent<HTMLDivElement>) {
 
 /** A short list of things to do with one home, list or letter. */
 export function MoreMenu({ label, actions, dangerAction }: MoreMenuProps) {
-  const { isOpen, toggle, closeToButton, boxProps } = usePopup();
+  const { isOpen, toggle, closeAndFocusButton, boxProps } = usePopup();
   const menuRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (isOpen) menuRef.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus();
@@ -49,7 +49,7 @@ export function MoreMenu({ label, actions, dangerAction }: MoreMenuProps) {
       tabIndex={-1}
       className={className}
       onClick={() => {
-        closeToButton();
+        closeAndFocusButton();
         action.onSelect();
       }}
     >

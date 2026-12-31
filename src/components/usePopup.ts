@@ -6,7 +6,7 @@ interface Popup {
   toggle: () => void;
   close: () => void;
   /** Closes the panel and gives the keyboard back to the button that opened it. */
-  closeToButton: () => void;
+  closeAndFocusButton: () => void;
   /** Goes on the element that holds both the button and the panel. */
   boxProps: {
     ref: RefObject<HTMLDivElement | null>;
@@ -22,7 +22,7 @@ export function usePopup(): Popup {
   const close = useCallback(() => setIsOpen(false), []);
   useOutsidePress(boxRef, isOpen, close);
   const focusButton = () => boxRef.current?.querySelector("button")?.focus();
-  const closeToButton = () => {
+  const closeAndFocusButton = () => {
     close();
     focusButton();
   };
@@ -35,7 +35,7 @@ export function usePopup(): Popup {
       setIsOpen(!isOpen);
     },
     close,
-    closeToButton,
+    closeAndFocusButton,
     boxProps: {
       ref: boxRef,
       onKeyDown: (event) => {
@@ -43,7 +43,7 @@ export function usePopup(): Popup {
         // Escape closes one layer at a time: this panel, and not the dialog around it.
         event.stopPropagation();
         event.preventDefault();
-        closeToButton();
+        closeAndFocusButton();
       },
       // A click on plain text inside has no new target, and leaves the panel open.
       onBlur: (event) => {

@@ -1,8 +1,7 @@
-import { type RefObject, useCallback, useState } from "react";
+import { useCallback, useState } from "react";
 import { Button } from "../Button";
 import { Count } from "../Count";
 import { type FilterToken, FilterTokens } from "../FilterTokens";
-import { focusNext } from "../focus-next";
 import { MultiSelect } from "../MultiSelect";
 import { SearchBox } from "../SearchBox";
 import { Select } from "../Select";
@@ -20,7 +19,9 @@ interface TableToolbarProps<Row extends object> {
   sortOrders: readonly SortOrder[];
   isDense: boolean;
   onDenseChange: (isDense: boolean) => void;
-  tableRef: RefObject<HTMLDivElement | null>;
+  /** Finds the search field, which takes the keyboard when a filter goes away. */
+  findSearch: () => HTMLElement | null | undefined;
+  onClearAll: () => void;
 }
 
 const NO_RANGE: AmountRange = [null, null];
@@ -34,11 +35,6 @@ function chosenValues<Row extends object>(table: DataTableModel<Row>, id: string
 function chosenRange<Row extends object>(table: DataTableModel<Row>, id: string): AmountRange {
   const value = table.getColumn(id)?.getFilterValue();
   return Array.isArray(value) ? (value as unknown as AmountRange) : NO_RANGE;
-}
-
-export function clearFilters<Row extends object>(table: DataTableModel<Row>): void {
-  table.resetColumnFilters(true);
-  table.setGlobalFilter("");
 }
 
 function activeTokens<Row extends object>(
@@ -76,10 +72,9 @@ function valueText<Row extends object>(
 
 /** The search, the filters and the column menu. Everything acts at once. */
 export function TableToolbar<Row extends object>(props: TableToolbarProps<Row>) {
-  const { table, columns, sortOrders, tableRef } = props;
+  const { table, columns, sortOrders, findSearch } = props;
   const [showsFilters, setShowsFilters] = useState(false);
   const tokens = activeTokens(table, columns);
-  const findSearch = () => tableRef.current?.querySelector<HTMLElement>(".tb-bar input");
   const { sorting } = table.state;
   const [only] = sorting;
   const orderIndex = sortOrders.findIndex(
@@ -121,13 +116,7 @@ export function TableToolbar<Row extends object>(props: TableToolbarProps<Row>) 
       </div>
       {tokens.length > 0 && (
         <FilterTokens className="tb-chips" tokens={tokens} findNextFocus={findSearch}>
-          <Button
-            kind="text"
-            onClick={() => {
-              clearFilters(table);
-              focusNext(findSearch);
-            }}
-          >
+          <Button kind="text" onClick={props.onClearAll}>
             Clear all
           </Button>
         </FilterTokens>

@@ -14,7 +14,7 @@ import { type SubwayLine, SubwayLines } from "../components/SubwayLines";
 import { Tabs } from "../components/Tabs";
 import { Tag } from "../components/Tag";
 import { type NavPage, TopNav } from "../components/TopNav";
-import { Part, Sample, Samples } from "./Specimen";
+import { Part, Sample, Samples } from "./parts";
 import { HOME_ROWS } from "./sample-data";
 
 const PAGES: NavPage[] = [

@@ -3,7 +3,7 @@ import { Button } from "../components/Button";
 import { Icon, type IconName } from "../components/Icon";
 import { ICON_PATHS } from "../components/icon-paths";
 import { ThemePicker } from "../components/ThemePicker";
-import { Part, Sample, Samples } from "./Specimen";
+import { Part, Sample, Samples } from "./parts";
 
 const COLORS = [
   ["paper", "The page"],

@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { brokenMarkup, faintTexts, openGroup, sidewaysScroll, smallTargets } from "./page-checks";
 
+// Keep in step with CATALOGUE_GROUPS in src/catalogue/groups.ts.
 const GROUPS = [
   "foundations",
   "actions",
@@ -16,7 +17,7 @@ const GROUPS = [
 const THEMES = ["light", "dark", "light.more", "dark.more"];
 
 for (const group of GROUPS) {
-  test(`${group}: names, contrast in four themes, and a phone's width`, async ({
+  test(`${group}: markup, sideways scroll, and contrast in four themes`, async ({
     page,
     context,
     baseURL,

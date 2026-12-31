@@ -52,7 +52,7 @@ export function SearchField<Value>({
           onChange={(typed) => {
             onWordsChange(typed);
             if (!listbox.isOpen) listbox.open();
-            listbox.setWantedIndex(0);
+            listbox.highlightFirst();
           }}
           onKeyDown={(event) => {
             if (isSearching || event.key !== "Escape") listbox.handleListKey(event);

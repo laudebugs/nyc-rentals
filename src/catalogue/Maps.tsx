@@ -4,7 +4,7 @@ import { MapKey } from "../components/MapKey";
 import { MapPin } from "../components/MapPin";
 import { RentHistory } from "../components/RentHistory";
 import { RentStrip } from "../components/RentStrip";
-import { Part, Sample, Samples } from "./Specimen";
+import { Part, Sample, Samples } from "./parts";
 
 const RENTS_NEARBY = [
   2400, 2562, 2755, 2795, 3970, 4574, 4624, 4643, 4646, 4698, 4712, 4727, 4760, 4808, 4835, 4839, 4890, 4897, 4900,

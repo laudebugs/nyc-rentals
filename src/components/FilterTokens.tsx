@@ -1,5 +1,5 @@
 import { type ReactNode, useRef } from "react";
-import { focusNext } from "./focus-next";
+import { focusAfterRedraw } from "./focus-after-redraw";
 import { Icon } from "./Icon";
 
 export interface FilterToken {
@@ -30,7 +30,7 @@ export function FilterTokens({
   const listRef = useRef<HTMLDivElement>(null);
   const remove = (token: FilterToken, index: number) => {
     token.onRemove();
-    focusNext(() => {
+    focusAfterRedraw(() => {
       const left = listRef.current?.querySelectorAll<HTMLElement>(".token button") ?? [];
       return left[index] ?? left[left.length - 1] ?? findNextFocus?.();
     });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, addMonths, formatDay, formatTime, readDay, readTime, weeksOfMonth } from "../../src/lib/days";
+import { addDays, firstOfMonth, formatDay, formatTime, readDay, readTime, weeksOfMonth } from "../../src/lib/days";
 import { readLink } from "../../src/lib/links";
 import { readRent } from "../../src/lib/money";
 import { DEFAULT_THEME, readTheme, themeCookie } from "../../src/lib/theme";
@@ -79,7 +79,7 @@ describe("days", () => {
 
   it("crosses the ends of months and years", () => {
     expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
-    expect(addMonths("2026-12-31", 2)).toBe("2027-02-01");
+    expect(firstOfMonth("2026-12-31", 2)).toBe("2027-02-01");
   });
 
   it("lays a month out in weeks from Monday", () => {

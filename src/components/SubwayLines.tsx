@@ -32,7 +32,7 @@ export function SubwayLines({ lines }: { lines: readonly SubwayLine[] }) {
   return (
     <span className="bullets" role="img" aria-label={`Lines ${lines.join(", ")}`}>
       {lines.map((line) => (
-        <span key={line} className={`bullet line-${FAMILY[line]}`}>
+        <span key={line} className={`bullet bullet-${FAMILY[line]}`}>
           {line}
         </span>
       ))}

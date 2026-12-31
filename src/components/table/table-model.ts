@@ -77,7 +77,7 @@ export type DataTableModel<Row extends object> = ReactTable<typeof features, Row
 
 const NARROWEST_COLUMN = 84;
 const WIDEST_COLUMN = 460;
-export const CHECK_WIDTH = 46;
+export const CHECK_COLUMN_WIDTH = 46;
 
 /** Keeps a row whose value is one of the chosen ones. */
 function isOneOf(row: { getValue: (id: string) => unknown }, id: string, chosen: readonly unknown[]): boolean {
@@ -107,6 +107,8 @@ export function useDataTable<Row extends object>(options: DataTableModelOptions<
   const data = useMemo(() => [...rows], [rows]);
   const tableColumns = useMemo(() => {
     const helper = createColumnHelper<typeof features, Row>();
+    // A number, or a column with `show`, holds a raw value such as an amount or a day, which compares as it is.
+    const holdsRawValue = (column: DataColumn<Row>) => column.align === "end" || column.show !== undefined;
     return helper.columns(
       columns.map((column, index) =>
         helper.accessor((row: Row) => column.read(row), {
@@ -117,7 +119,7 @@ export function useDataTable<Row extends object>(options: DataTableModelOptions<
           maxSize: WIDEST_COLUMN,
           sortUndefined: "last",
           sortDescFirst: false,
-          sortFn: column.align === "end" || column.show ? "basic" : "alphanumeric",
+          sortFn: holdsRawValue(column) ? "basic" : "alphanumeric",
           enableHiding: index > 0,
           filterFn: column.filter === "rent" ? isInRange : isOneOf,
         }),
@@ -152,7 +154,7 @@ export function useDataTable<Row extends object>(options: DataTableModelOptions<
 }
 
 /** Only rows that the filters still show count as chosen, so no action touches one out of sight. */
-export function chosenRows<Row extends object>(table: DataTableModel<Row>): Row[] {
+export function getChosenRows<Row extends object>(table: DataTableModel<Row>): Row[] {
   return table
     .getFilteredRowModel()
     .rows.filter((row) => row.getIsSelected())
@@ -168,7 +170,7 @@ export function setColumnWidth<Row extends object>(table: DataTableModel<Row>, i
  * Chooses a row, or lets it go. With `fromId`, every row from that one to this one gets the same state,
  * across pages and in the order shown.
  */
-export function chooseRows<Row extends object>(
+export function setRowsChosen<Row extends object>(
   table: DataTableModel<Row>,
   id: string,
   isChosen: boolean,

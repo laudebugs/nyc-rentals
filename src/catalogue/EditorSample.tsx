@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { LetterFact } from "../components/editor/fact-node";
 import { type Letter, RichTextEditor } from "../components/editor/RichTextEditor";
 import { SentLetter } from "../components/editor/SentLetter";
-import { Part } from "./Specimen";
+import { Part } from "./parts";
 
 const FIRST_FACTS: LetterFact[] = [
   { id: "home", label: "Home", value: "250 West 50 St, 08J" },

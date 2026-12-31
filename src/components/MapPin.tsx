@@ -1,7 +1,7 @@
 import { formatUsd } from "../lib/money";
 import { Icon } from "./Icon";
 
-export type MapPinKind =
+export type Pin =
   | { kind: "home" }
   | { kind: "rent"; rent: number; isChosen?: boolean }
   | { kind: "many"; count: number }
@@ -9,7 +9,7 @@ export type MapPinKind =
   | { kind: "saved" };
 
 /** A mark on the map. Shapes differ as well as colors: round for a home, square for a building. */
-export function MapPin({ pin }: { pin: MapPinKind }) {
+export function MapPin({ pin }: { pin: Pin }) {
   switch (pin.kind) {
     case "rent":
       return <span className={pin.isChosen ? "map-pin chosen" : "map-pin"}>{formatUsd(pin.rent)}</span>;

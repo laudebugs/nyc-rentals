@@ -8,7 +8,7 @@ import { MoreMenu } from "../components/MoreMenu";
 import { type SaveList, SaveMenu } from "../components/SaveMenu";
 import { ShortcutKey } from "../components/ShortcutKey";
 import { Tooltip } from "../components/Tooltip";
-import { Part, Sample, Samples } from "./Specimen";
+import { Part, Sample, Samples } from "./parts";
 
 const KINDS: { kind: ButtonProps["kind"]; words: string; busyWords: string }[] = [
   { kind: "main", words: "Send the letter", busyWords: "Sending" },

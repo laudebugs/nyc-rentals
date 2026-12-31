@@ -13,7 +13,7 @@ import { Switch } from "../components/Switch";
 import { TextField } from "../components/TextField";
 import { TimeField } from "../components/TimeField";
 import { TypedDateField } from "../components/TypedDateField";
-import { Part, Samples } from "./Specimen";
+import { Part, Samples } from "./parts";
 import { SAMPLE_DAY, SAMPLE_HOMES } from "./sample-data";
 
 const AREAS = [...new Set(SAMPLE_HOMES.map((home) => home.area))].sort().map((area) => ({
@@ -21,9 +21,10 @@ const AREAS = [...new Set(SAMPLE_HOMES.map((home) => home.area))].sort().map((ar
   label: area,
   note: String(SAMPLE_HOMES.filter((home) => home.area === area).length),
 }));
-const ADDRESSES = [...new Map(SAMPLE_HOMES.map((home) => [home.home.split(", ")[0] ?? home.home, home.area]))].map(
-  ([address, area]) => ({ value: address, label: address, note: area }),
-);
+/** "250 West 50 St, 08J" without the apartment. */
+const buildingOf = (address: string) => address.split(", ")[0] ?? address;
+const AREA_BY_BUILDING = new Map(SAMPLE_HOMES.map((home) => [buildingOf(home.address), home.area]));
+const BUILDINGS = [...AREA_BY_BUILDING].map(([building, area]) => ({ value: building, label: building, note: area }));
 const ORDERS = [
   { value: "new", label: "Newest first" },
   { value: "low", label: "Lowest rent" },
@@ -73,7 +74,7 @@ export function Fields() {
   const [typedDay, setTypedDay] = useState<string | null>(null);
   const [time, setTime] = useState<string | null>("18:30");
   const [note, setNote] = useState("");
-  const suggestions = ADDRESSES.filter(({ label }) => label.toLowerCase().includes(words.trim().toLowerCase()));
+  const suggestions = BUILDINGS.filter(({ label }) => label.toLowerCase().includes(words.trim().toLowerCase()));
   return (
     <>
       <TextFieldStates />

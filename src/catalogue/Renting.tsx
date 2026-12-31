@@ -7,7 +7,7 @@ import { CostList } from "../components/CostList";
 import { LetterCard } from "../components/LetterCard";
 import { ProgramRow } from "../components/ProgramRow";
 import { StopList } from "../components/StopList";
-import { Part } from "./Specimen";
+import { Part } from "./parts";
 
 export function Renting() {
   const [isApproved, setIsApproved] = useState(false);

@@ -1,13 +1,13 @@
 import { type ReactNode, useRef, useState } from "react";
 import { Button } from "../Button";
-import { focusNext } from "../focus-next";
+import { focusAfterRedraw } from "../focus-after-redraw";
 import { Pager } from "../Pager";
 import { Select } from "../Select";
 import { TableEntries, type TableEntry } from "./TableEntries";
 import { TableGrid } from "./TableGrid";
 import { TableMessage } from "./TableMessage";
-import { clearFilters, TableToolbar } from "./TableToolbar";
-import { chooseRows, chosenRows, type DataColumn, type SortOrder, useDataTable } from "./table-model";
+import { TableToolbar } from "./TableToolbar";
+import { type DataColumn, getChosenRows, type SortOrder, setRowsChosen, useDataTable } from "./table-model";
 
 interface DataTableProps<Row extends object> {
   /** Names the table for screen readers, such as "Homes to rent". */
@@ -43,18 +43,23 @@ export function DataTable<Row extends object>(props: DataTableProps<Row>) {
   const rowCount = table.getFilteredRowModel().rows.length;
   const firstRow = pageIndex * pageSize + 1;
   const lastRow = Math.min(rowCount, firstRow + pageSize - 1);
-  const chosen = chosenRows(table);
+  const chosen = getChosenRows(table);
   const nounFor = (count: number) => (count === 1 ? noun.one : noun.many);
   const findSearch = () => tableRef.current?.querySelector<HTMLElement>(".tb-bar input");
 
+  const clearSearchAndFilters = () => {
+    table.resetColumnFilters(true);
+    table.setGlobalFilter("");
+    focusAfterRedraw(findSearch);
+  };
   const choose = (id: string, isChosen: boolean, withShift: boolean) => {
-    chooseRows(table, id, isChosen, withShift ? lastTouchedId.current : null);
+    setRowsChosen(table, id, isChosen, withShift ? lastTouchedId.current : null);
     lastTouchedId.current = id;
   };
   const chooseNone = () => {
     lastTouchedId.current = null;
     table.resetRowSelection(true);
-    focusNext(findSearch);
+    focusAfterRedraw(findSearch);
   };
 
   return (
@@ -67,7 +72,8 @@ export function DataTable<Row extends object>(props: DataTableProps<Row>) {
         sortOrders={props.sortOrders}
         isDense={isDense}
         onDenseChange={setIsDense}
-        tableRef={tableRef}
+        findSearch={findSearch}
+        onClearAll={clearSearchAndFilters}
       />
       {chosen.length > 0 && (
         <section className="bulk" aria-label={`Chosen ${noun.many}`}>
@@ -99,16 +105,7 @@ export function DataTable<Row extends object>(props: DataTableProps<Row>) {
       ) : (
         <TableMessage
           title={`No ${noun.many} match`}
-          action={
-            <Button
-              onClick={() => {
-                clearFilters(table);
-                focusNext(findSearch);
-              }}
-            >
-              Clear all
-            </Button>
-          }
+          action={<Button onClick={clearSearchAndFilters}>Clear all</Button>}
         >
           Remove a filter, or start again.
         </TableMessage>

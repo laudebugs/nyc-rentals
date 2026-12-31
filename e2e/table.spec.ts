@@ -22,6 +22,8 @@ test.describe("on a wide screen", () => {
   });
 
   test("searches, filters and clears", async ({ page }) => {
+    // Every filter is in sight here, so the phone's button for them is not.
+    await expect(page.getByRole("button", { name: "Filters" })).toBeHidden();
     await page.getByLabel("Search these homes").fill("vivmark");
     await expect(page.getByRole("status").filter({ hasText: / of \d+$/ })).not.toHaveText(/of 72$/);
     await page.getByRole("button", { name: /^Rent: / }).click();

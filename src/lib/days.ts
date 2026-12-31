@@ -37,10 +37,10 @@ export function addDays(day: Day, count: number): Day {
   return toDay(new Date(utc(day).getTime() + count * MS_PER_DAY));
 }
 
-/** The first day of the month `count` months away. */
-export function addMonths(day: Day, count: number): Day {
+/** The first day of the month that is `monthsAway` from the month of `day`. */
+export function firstOfMonth(day: Day, monthsAway = 0): Day {
   const date = utc(day);
-  return toDay(new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + count, 1)));
+  return toDay(new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + monthsAway, 1)));
 }
 
 export function formatMonth(day: Day): string {
@@ -50,9 +50,9 @@ export function formatMonth(day: Day): string {
 
 /** The weeks of a month, Monday first. Places outside the month are null. */
 export function weeksOfMonth(day: Day): (Day | null)[][] {
-  const first = addMonths(day, 0);
+  const first = firstOfMonth(day);
   const blanksBefore = (utc(first).getUTCDay() + 6) % 7;
-  const dayCount = utc(addDays(addMonths(day, 1), -1)).getUTCDate();
+  const dayCount = utc(addDays(firstOfMonth(day, 1), -1)).getUTCDate();
   const places: (Day | null)[] = [
     ...Array<null>(blanksBefore).fill(null),
     ...Array.from({ length: dayCount }, (_, index) => addDays(first, index)),

@@ -22,11 +22,11 @@ function CataloguePage() {
   const { group: wantedId } = Route.useSearch();
   const group = CATALOGUE_GROUPS.find(({ id }) => id === wantedId) ?? CATALOGUE_GROUPS[0];
   if (!group) return null;
-  const { Samples } = group;
+  const { Content } = group;
   return (
     <>
       <SkipLink href="#samples">Skip to the samples</SkipLink>
-      <div className="sheet-page">
+      <div className="catalogue-page">
         <header>
           <h1>{group.title}</h1>
           <ThemePicker />
@@ -39,7 +39,7 @@ function CataloguePage() {
           ))}
         </nav>
         <main id="samples">
-          <Samples key={group.id} />
+          <Content key={group.id} />
         </main>
       </div>
     </>

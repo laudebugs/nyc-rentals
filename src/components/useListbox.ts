@@ -24,6 +24,7 @@ export function useListbox<Value>({ choices, isChosen, onPick, staysOpen = false
   const listRef = useRef<HTMLDivElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [wantedIndex, setWantedIndex] = useState(0);
+  // The list can shrink while it is open, so the wanted place may be past its end.
   const activeIndex = Math.min(wantedIndex, choices.length - 1);
   const optionId = (index: number) => `${listId}-${index}`;
 
@@ -99,7 +100,7 @@ export function useListbox<Value>({ choices, isChosen, onPick, staysOpen = false
     optionId,
     activeIndex,
     activeId: isOpen && choices.length > 0 ? optionId(activeIndex) : undefined,
-    setWantedIndex,
+    highlightFirst: () => setWantedIndex(0),
     handleListKey,
     handleButtonKey,
   };
