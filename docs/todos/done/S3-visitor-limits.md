@@ -10,7 +10,7 @@
 | Branch | `feat/s3-rate-limits` |
 | PR title | `feat(worker): limit how fast one visitor can read the data` |
 | Size | M |
-| PR | PRLINK |
+| PR | [laudebugs/nyc-rentals#43](https://github.com/laudebugs/nyc-rentals/pull/43) |
 
 ## Goal
 
