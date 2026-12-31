@@ -49,6 +49,9 @@ function mapBenchmark(row: Record<string, unknown> | null): RentBenchmarkItem | 
   };
 }
 
+/** What city records write when they hold no owner. Counted as one name, it looks like the largest landlord of all. */
+const MISSING_OWNER_NAMES = new Set(["UNAVAILABLE OWNER", "NAME NOT ON FILE"]);
+
 /**
  * Only a firm's contacts leave the API. The ingest gives no class to most firms, and it keeps a published contact
  * only for a name that is not a person's. Without either, the address on file may be someone's home.
@@ -255,7 +258,10 @@ export async function handleBuildingDetail(bbl: string, db: D1Database, omitBody
   const zipcode = nullableString(building.zipcode);
   const rows = await fetchBuildingDetailRows(db, bbl, borough, zipcode);
 
-  const entities = mapEntities(rows.entityRows.results ?? []);
+  const entityRows = rows.entityRows.results ?? [];
+  const namedEntityRows = entityRows.filter((row) => !MISSING_OWNER_NAMES.has(String(row.display_name)));
+  const isOwnerMissing = namedEntityRows.length < entityRows.length;
+  const entities = mapEntities(namedEntityRows);
   const leasingPortals = (rows.portalRows.results ?? []).map((row) => ({
     portalUrl: String(row.portal_url),
     portalType: nullableString(row.portal_type),
@@ -290,7 +296,7 @@ export async function handleBuildingDetail(bbl: string, db: D1Database, omitBody
       condoNo: nullableString(building.condo_no),
       rgbStabilized: Number(building.rgb_stabilized) === 1,
       ownerNameRaw: nullableString(building.owner_name_raw),
-      ownerTier: String(building.owner_tier ?? "unknown"),
+      ownerTier: isOwnerMissing ? "unknown" : String(building.owner_tier ?? "unknown"),
       agentTier: String(building.agent_tier ?? "self-managed"),
       observedRentMin: nullableNumber(building.observed_rent_min),
       observedRentMedian: nullableNumber(building.observed_rent_median),

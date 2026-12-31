@@ -315,6 +315,17 @@ describe("D1 REST API endpoints (/api/*)", () => {
     expect(data.benchmarks.acsRentPaid).toBeNull();
   });
 
+  it("does not take the city's words for a missing owner as a large landlord", async () => {
+    sqlite.exec(`
+      INSERT INTO entities (entity_id, entity_kind, display_name, entity_class, buildings_count, portfolio_tier, retrieved_on)
+        VALUES ('ent_missing', 'owner', 'UNAVAILABLE OWNER', 'person', 5259, 'large', '2026-12-31');
+      INSERT INTO building_entities (bbl, entity_id, role) VALUES ('4030000020', 'ent_missing', 'owner');`);
+    const { data } = await fetchJson<BuildingDetailResponse>("/api/buildings/4030000020");
+    sqlite.exec("DELETE FROM building_entities WHERE entity_id = 'ent_missing'");
+    expect(data.entities.map(({ displayName }) => displayName)).not.toContain("UNAVAILABLE OWNER");
+    expect(data.building.ownerTier).toBe("unknown");
+  });
+
   it("returns 404 for unknown BBL and unknown manager slug", async () => {
     expect((await fetchJson("/api/buildings/9999999999")).status).toBe(404);
     expect((await fetchJson("/api/managers/unknown-firm")).status).toBe(404);
