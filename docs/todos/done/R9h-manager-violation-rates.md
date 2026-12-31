@@ -3,14 +3,14 @@
 | Field | Value |
 |---|---|
 | ID | `R9h` |
-| Status | `ongoing` |
+| Status | `done` |
 | Plan | [hpd-full-refresh](../../plans/hpd-full-refresh.md), D4 |
 | Depends on | R9f |
 | ADRs | [0004](../../decisions/0004-cloudflare-cron-and-access-admin.md) |
 | Branch | `feat/r9h-manager-violation-rates` |
 | PR title | `feat(ingest): refresh managers' violation rates each day` |
 | Size | S |
-| PR | |
+| PR | #34 |
 
 ## Goal
 
@@ -84,8 +84,20 @@ make test
 
 - [x] Claimed: the first commit adds this file in `ongoing/`
 - [x] Follows the applicable guidelines
-- [ ] `/code-review` run per `AGENTS.md`; findings and fixes in commit messages
-- [ ] If code changed: `write-readable-code` readability review run; findings fixed or explained
-- [ ] `/writing-review` run on any prose
-- [ ] `make check` and `make test` green
-- [ ] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+- [x] `/code-review` run per `AGENTS.md`; findings and fixes in commit messages
+- [x] If code changed: `write-readable-code` readability review run; findings fixed or explained
+- [x] `/writing-review` run on any prose
+- [x] `make check` and `make test` green
+- [x] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+
+## Implementation Record
+
+Dated 2026-12-31.
+
+- **PR:** #34 (`feat/r9h-manager-violation-rates`)
+- **Built:** after a run writes the building records, two queries in D1 update the rate of every manager and delete managers who no longer have a registered building.
+- **Verification:** `make check` and `make test` pass. On a copy of the full data with spoiled, missing and extra rows, all 61,577 rates equal the importer's after the refresh. Each query took about one second.
+- **Reviews:** one for correctness, and one for readability and prose. The first found that the dry-run test could not fail, which is fixed.
+- **Not covered:**
+  - The step has not run on Cloudflare.
+  - Migration `0009` is not applied to the live database. The owner applies it.
