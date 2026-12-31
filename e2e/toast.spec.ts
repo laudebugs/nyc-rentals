@@ -2,11 +2,13 @@ import { expect, type Page, test } from "@playwright/test";
 import type { AdminOverviewResponse, IngestionPipelineItem } from "../src/shared/types";
 import { faintTexts, openGroup } from "./page-checks";
 
+// Long enough to need two lines on a phone.
+const FIRST_NAME = "HPD Violations & Heat Complaints";
 const PIPELINES = Array.from(
   { length: 12 },
   (_, index): IngestionPipelineItem => ({
     pipelineId: `pipeline-${index}`,
-    name: `Pipeline ${index}`,
+    name: index === 0 ? FIRST_NAME : `Pipeline ${index}`,
     description: "A sample pipeline",
     cadence: "daily",
     cadenceHours: 24,
@@ -39,7 +41,7 @@ async function runFirstPipeline(page: Page) {
     route.fulfill({ json: { run: { status: "succeeded", recordsUpserted: 172_630 } } }),
   );
   await page.goto("/admin");
-  await page.getByRole("button", { name: "Run now Pipeline 0", exact: true }).click();
+  await page.getByRole("button", { name: `Run now ${FIRST_NAME}` }).click();
 }
 
 for (const [device, viewport] of Object.entries({
@@ -49,7 +51,7 @@ for (const [device, viewport] of Object.entries({
   test(`a toast shows on the screen without scrolling, on a ${device}`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await runFirstPipeline(page);
-    const toast = page.getByRole("status").filter({ hasText: "Pipeline 0 synced 172,630 records." });
+    const toast = page.getByRole("status").filter({ hasText: `${FIRST_NAME} synced 172,630 records.` });
     await expect(toast).toBeInViewport({ ratio: 1 });
     const close = toast.getByRole("button", { name: "Close" });
     await close.hover();
