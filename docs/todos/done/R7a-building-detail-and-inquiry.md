@@ -10,7 +10,7 @@
 | Branch | `feat/r7a-building-detail-and-inquiry` |
 | PR title | `feat(web): add the building detail drawer and agent inquiry` |
 | Size | M |
-| PR | — |
+| PR | #19 |
 
 ## Goal
 
@@ -98,7 +98,7 @@ make test
 
 Dated 2026-12-31. Renters can open any building, see what is on file, and write to whoever rents out its homes.
 
-- **PR:** #PRNUM (`feat/r7a-building-detail-and-inquiry`)
+- **PR:** #19 (`feat/r7a-building-detail-and-inquiry`)
 - **Options compared:**
   - A page of its own, as on the design canvas, loses the person's place on the map.
   - An overlay hides the pins that the person compares.
