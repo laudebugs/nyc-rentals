@@ -5,6 +5,7 @@
     "includes": [
       "src/**",
       "test/**",
+      "scripts/ingest/**",
       "*.json",
       "*.ts",
       "!**/dist",

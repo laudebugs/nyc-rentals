@@ -12,3 +12,4 @@ One file per hard-to-reverse decision. Agents must not assume a decision that is
 |---|---|---|---|
 | [0001](0001-record-decisions-as-adrs.md) | Record decisions as ADRs | Accepted | n/a |
 | [0002](0002-all-cloudflare-tanstack-start-stack.md) | Run NYC Rentals on Cloudflare Workers with TanStack Start, D1, and R2 | Accepted (owner, 2026-12-31) | [nyc-rentals-app](../plans/nyc-rentals-app.md) |
+| [0003](0003-data-scope-and-privacy.md) | Scope D1 to 3+ unit NYC apartment buildings and omit personal PII | Accepted (owner, 2026-12-31) | [nyc-rentals-app](../plans/nyc-rentals-app.md) |
