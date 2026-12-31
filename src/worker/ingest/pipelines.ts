@@ -11,6 +11,7 @@ import {
   toFiniteNumber,
 } from "./pipeline-helpers";
 
+const NYCHDC_RERENTALS_PAGE_URL = "https://www.nychdc.com/find-re-rentals";
 const NYCHDC_RERENTALS_API = "https://www.nychdc.com/api/re-rentals";
 const NYCHDC_MAX_PAGES = 10;
 const HOUSING_CONNECT_URL = "https://data.cityofnewyork.us/resource/vy5i-a666.json?$limit=250";
@@ -84,18 +85,22 @@ interface NychdcApiResponse {
 
 const runNychdcRerentals: PipelineHandler = async (ctx) => {
   const properties: Array<Record<string, unknown>> = [];
-  let page = 1;
-  let totalPages = 1;
+  let pagesToRead = 1;
 
-  while (page <= totalPages && page <= NYCHDC_MAX_PAGES) {
-    const payload = await fetchJson<NychdcApiResponse>(ctx.fetchImpl, `${NYCHDC_RERENTALS_API}?current-page=${page}`);
-    const pageItems = Array.isArray(payload.json) ? payload.json : [];
+  for (let page = 1; page <= pagesToRead; page += 1) {
+    const payload = await fetchJson<NychdcApiResponse | null>(
+      ctx.fetchImpl,
+      `${NYCHDC_RERENTALS_API}?current-page=${page}`,
+    );
+    const pageItems =
+      payload && typeof payload === "object" && Array.isArray(payload.json)
+        ? payload.json.filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object"))
+        : [];
     properties.push(...pageItems);
-    if (page === 1) {
+    if (page === 1 && payload && typeof payload === "object") {
       const detected = toFiniteNumber(payload.pagination?.["page-count"]);
-      if (detected !== null && detected >= 1) totalPages = Math.min(Math.round(detected), NYCHDC_MAX_PAGES);
+      if (detected !== null && detected >= 1) pagesToRead = Math.min(Math.round(detected), NYCHDC_MAX_PAGES);
     }
-    page += 1;
   }
 
   const retrievedOn = ctx.nowIso.slice(0, 10);
@@ -146,9 +151,9 @@ const runNychdcRerentals: PipelineHandler = async (ctx) => {
           address,
           borough,
           zip,
-          ctaUrl ?? pdfUrl ?? NYCHDC_RERENTALS_API,
+          ctaUrl ?? pdfUrl ?? NYCHDC_RERENTALS_PAGE_URL,
           pdfUrl,
-          NYCHDC_RERENTALS_API,
+          NYCHDC_RERENTALS_PAGE_URL,
           retrievedOn,
         ),
     );
@@ -162,11 +167,11 @@ const runNychdcRerentals: PipelineHandler = async (ctx) => {
     recordsFetched: properties.length,
     recordsUpserted,
     recordsSkipped,
-    nextCursor: { lastCount: seenNids.size, pagesRead: totalPages },
-    summary: `Synced ${seenNids.size} NYCHDC re-rental properties across ${totalPages} page(s).`,
+    nextCursor: { lastCount: seenNids.size, pagesRead: pagesToRead },
+    summary: `Synced ${seenNids.size} NYCHDC re-rental properties across ${pagesToRead} ${pagesToRead === 1 ? "page" : "pages"}.`,
     sourceTable: "affordable_pathways",
     sourceTitle: "NYCHDC Find Re-Rentals",
-    sourceUrl: NYCHDC_RERENTALS_API,
+    sourceUrl: NYCHDC_RERENTALS_PAGE_URL,
   };
 };
 

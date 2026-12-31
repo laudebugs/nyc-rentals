@@ -27,7 +27,8 @@ export type PipelineHandler = (ctx: PipelineExecutionContext) => Promise<Pipelin
 
 const D1_STATEMENT_CHUNK_SIZE = 50;
 const FETCH_TIMEOUT_MS = 15_000;
-const ERROR_SNIPPET_LIMIT = 160;
+const ERROR_SNIPPET_MAX_CHARS = 160;
+const ERROR_SNIPPET_MAX_BYTES = 1024;
 
 export const BOROUGH_BY_CODE: Record<string, string> = {
   "1": "Manhattan",
@@ -76,24 +77,44 @@ export async function runStatementChunks(db: D1Database, statements: D1PreparedS
   }
 }
 
-async function formatHttpError(response: Response, url: string): Promise<Error> {
-  let snippet = "";
-  try {
-    const raw = (await response.text()).replace(/\s+/g, " ").trim();
-    if (raw) snippet = `: ${raw.slice(0, ERROR_SNIPPET_LIMIT)}`;
-  } catch {
-    // Ignore unreadable error bodies; status and URL are still reported.
+function buildHeaders(defaults: Record<string, string>, overrides: Record<string, string> = {}): Headers {
+  const headers = new Headers(defaults);
+  for (const [key, value] of Object.entries(overrides)) {
+    headers.set(key, value);
   }
+  return headers;
+}
+
+async function readBoundedErrorSnippet(response: Response): Promise<string> {
+  try {
+    if (response.body) {
+      const reader = response.body.getReader();
+      const { value } = await reader.read();
+      await reader.cancel().catch(() => undefined);
+      if (value) {
+        return new TextDecoder().decode(value.subarray(0, ERROR_SNIPPET_MAX_BYTES)).replace(/\s+/g, " ").trim();
+      }
+      return "";
+    }
+    return (await response.text()).replace(/\s+/g, " ").trim();
+  } catch {
+    return "";
+  }
+}
+
+async function formatHttpError(response: Response, url: string): Promise<Error> {
+  const raw = await readBoundedErrorSnippet(response);
+  const snippet = raw ? `: ${raw.slice(0, ERROR_SNIPPET_MAX_CHARS)}` : "";
   return new Error(`HTTP ${response.status} from ${url}${snippet}`);
 }
 
-export async function fetchText(
+export async function fetchHtml(
   fetchImpl: StandaloneFetch,
   url: string,
   headers: Record<string, string> = {},
 ): Promise<string> {
   const response = await fetchImpl(url, {
-    headers: { accept: "text/html", "user-agent": "nyc-rentals-ingest/1.0", ...headers },
+    headers: buildHeaders({ accept: "text/html", "user-agent": "nyc-rentals-ingest/1.0" }, headers),
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   });
   if (!response.ok) {
@@ -109,13 +130,13 @@ async function readJsonResponse<T>(response: Response, url: string): Promise<T> 
   try {
     return (await response.json()) as T;
   } catch (err) {
-    throw new Error(`Invalid JSON from ${url}: ${err instanceof Error ? err.message : String(err)}`);
+    throw new Error(`Invalid JSON from ${url}: ${err instanceof Error ? err.message : String(err)}`, { cause: err });
   }
 }
 
 export async function fetchJson<T>(fetchImpl: StandaloneFetch, url: string): Promise<T> {
   const response = await fetchImpl(url, {
-    headers: { accept: "application/json", "user-agent": "nyc-rentals-ingest/1.0" },
+    headers: buildHeaders({ accept: "application/json", "user-agent": "nyc-rentals-ingest/1.0" }),
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   });
   return readJsonResponse<T>(response, url);
@@ -129,7 +150,7 @@ export async function postJson<T>(
 ): Promise<T> {
   const response = await fetchImpl(url, {
     method: "POST",
-    headers: { "content-type": "application/json", "user-agent": "nyc-rentals-ingest/1.0", ...headers },
+    headers: buildHeaders({ "content-type": "application/json", "user-agent": "nyc-rentals-ingest/1.0" }, headers),
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     body: JSON.stringify(body),
   });

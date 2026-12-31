@@ -1,4 +1,4 @@
-import { fetchText, type PipelineHandler, postJson, runStatementChunks, toFiniteNumber } from "./pipeline-helpers";
+import { fetchHtml, type PipelineHandler, postJson, runStatementChunks, toFiniteNumber } from "./pipeline-helpers";
 
 const BOOTSTRAP_URL = "https://housinganywhere.com/s/New-York--United-States";
 // Mirrors HousingAnywhere's live search filters + NYC 5-borough bounding box.
@@ -215,7 +215,7 @@ function buildListingStatement(
 }
 
 export const runHousingAnywhereNyc: PipelineHandler = async (ctx) => {
-  const html = await fetchText(ctx.fetchImpl, BOOTSTRAP_URL);
+  const html = await fetchHtml(ctx.fetchImpl, BOOTSTRAP_URL);
   const config = extractTypesenseConfig(html);
   const rawPage = Number(ctx.cursor?.page);
   const page = Number.isInteger(rawPage) && rawPage >= 1 ? rawPage : 1;

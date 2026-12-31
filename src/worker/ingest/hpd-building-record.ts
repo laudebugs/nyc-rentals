@@ -10,6 +10,7 @@ import {
   type PipelineExecutionResult,
   type PipelineHandler,
   runStatementChunks,
+  type StandaloneFetch,
   toFiniteNumber,
 } from "./pipeline-helpers";
 
@@ -144,7 +145,7 @@ function oneYearBefore(isoDate: string): string {
 
 /** Fails when the answer fills the limit, because rows may be missing and the counts would be too low. */
 async function fetchAllRows<Row>(
-  fetchImpl: typeof fetch,
+  fetchImpl: StandaloneFetch,
   datasetUrl: string,
   query: Record<string, string>,
 ): Promise<Row[]> {
@@ -159,7 +160,7 @@ async function fetchAllRows<Row>(
 }
 
 async function fetchCityRows(
-  fetchImpl: typeof fetch,
+  fetchImpl: StandaloneFetch,
   registered: BatchBuilding[],
   checkedOn: string,
 ): Promise<CityRows> {
