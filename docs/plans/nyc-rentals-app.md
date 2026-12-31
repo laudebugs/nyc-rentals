@@ -2,10 +2,10 @@
 
 - **Status:** Draft
 - **Date:** 2026-12-31
-- **Baseline:** `main` at `1ab6229`, inspected 2026-12-31
+- **Baseline:** `main` at `30f6cfe`, inspected 2026-12-31
 - **Asked for by:** Laurence
-- **Builds on:** [hosted-map.md](../guides/hosted-map.md), research corpus in `~/git/research/nyc-rentals` (2026-12-30)
-- **Todos:** `R1`, `R2`, `R3`, `R4`, `R5`, `R6`, `R7a`, `R7b`, `R8`; `make todos PLAN=nyc-rentals-app` prints their state
+- **Builds on:** [hosted-map.md](../guides/hosted-map.md), research corpus in `~/git/research/nyc-rentals` (2026-12-30), `recipes/nychdc-rerentals/` (2026-12-31)
+- **Todos:** `R1`, `R2`, `R2b`, `R3`, `R4`, `R5`, `R6`, `R7a`, `R7b`, `R8`; `make todos PLAN=nyc-rentals-app` prints their state
 
 ## 1. Goal
 
@@ -13,7 +13,7 @@ Build an open, interactive NYC apartment-building explorer hosted on Cloudflare 
 
 ## 2. What the system does today
 
-As of 2026-12-31, this repository contains only the starter scaffold (`main` at `1ab6229`) with no application code or Cloudflare configuration.
+As of 2026-12-31, this repository contains the starter scaffold plus this merged plan and todo board (`main` at `30f6cfe`) with no application code yet.
 
 The source research corpus lives locally in `~/git/research/nyc-rentals` (collected 2026-12-30):
 
@@ -21,7 +21,8 @@ The source research corpus lives locally in `~/git/research/nyc-rentals` (collec
 - **`data/listings/current.jsonl`** (1,521 listings across 22 sources, 1 snapshot): 679 records match a BBL (44.6%), including 180 condo lots keyed by `billingBbl`. Another 842 records have `bbl: null` because their sources omit house numbers. Across all records, 509 are operator-confirmed, 48 carry tenant `moveOutDate` (35 BBL-matched, 13 area-only, Jan 2027–Jul 2028), and 400+ carry future `availableDate`. Asking rent appears on 1,369 records (median \$4,000), `feesAsStated` on 12, `applyUrl` on 15, and `listerContact` on 272 (tagged by `listerRole`). **Data-quality flags:** 770 lack borough; 45 `uhomes` records carry a London HQ address and must be excluded from NYC map pins; some `availableDate` values are unparsed strings (`"now"`, `"asap"`).
 - **`data/platforms.jsonl`** (312 verified rental platforms): 194 carry published business phone or email; 27 carry a public apply URL. Most rows are portals, classifieds, and community groups; the 21 developer-direct sites and matching property managers can join to HPD managing agents.
 - **`shards/c2b-pilot50.jsonl`** (top 50 HPD managing agents, 10,413 buildings): 48/50 (96%) resolved to a published business phone (47) and/or email (32), plus `website` and `contactPageUrl` (no `applyUrl` column).
-- **`scripts/find_available.py`, `match_bbl.py`, `lifecycle.py`**: Working collection, offline PAD BBL-matching, and episode-lifecycle scripts in the research corpus.
+- **`scripts/find_available.py`, `match_bbl.py`, `lifecycle.py`, `collect_nychdc.py`**: Working collection, offline PAD BBL-matching, and episode-lifecycle scripts in the research corpus.
+- **`recipes/nychdc-rerentals/`** (verified 2026-12-31): Declarative recipe (`recipe.json`, `openapi.json`, offline fixture) for NYCHDC's public Drupal 11 JSON API (`https://www.nychdc.com/api/re-rentals`). Live collection returned **27 active affordable re-rental buildings** (25/27 BBL-matched, 92.6%), all with rent ranges (\$537–\$4,414), transit notes, amenities, and remarketing PDFs.
 
 ## 3. What others do
 
@@ -46,6 +47,14 @@ Hard-to-reverse decisions receive an ADR (architecture decision record) in `docs
 - **D7. Published business contacts only, with strict role attribution and application context.** Surface managing-agent phone, email, website, and contact page from `c2b-pilot50.jsonl` and matching property-manager entries in `platforms.jsonl`. Omit individual owners' HPD home addresses from D1 entirely. Always display `listerRole` (`broker`, `manager`, `lister`, `owner`) on listing contacts, and show building application context (`isCondo`, `bldgClass`, `rgbStabilized`, `applyUrl` when published) so renters know how to apply even off-market.
 - **D8. User-initiated outreach and local-first advance move-in planner in v1.** The "Contact Agent" flow generates a pre-filled inquiry (target move-in month, bedroom count, rent question) that users can copy or send via their own email client (`mailto:`), dialer (`tel:`), or the official leasing portal. The app never sends automated emails on behalf of users. Saved buildings, target move-in months, and upcoming availability dates persist in browser `localStorage` in v1 without requiring sign-up.
 - **D9. Phase 2: public NYC Open Data building signals and scheduled listing refresh.** After the v1 explorer ships (`R1`–`R7b`), `R8` ingests optional public NYC Open Data signals by BBL/BIN (open HPD Class B/C violations `wvxf-dwi5`, HPD litigations `59kj-x8nc`, DOB alteration permits `ipu4-2q9a`, marshal evictions `6z8x-wfk4`). A GitHub Actions scheduled workflow refreshes listing snapshots and runs a vendored episode-lifecycle script into D1 so lease-cycle history grows over time.
+- **D10. Declarative site recipes for repeatable listing collection.** Store each verified public rental source as a declarative JSON bundle under `recipes/<site-id>/` (`recipe.json`, `openapi.json`, and `fixtures/`), mirroring the `oddposition`/`harmattan` pattern. `recipes/nychdc-rerentals/` is the first live bundle. Never ingest email-pattern guessers (LeadIQ, GetProspect) or scraped lead lists (HireRoger, BlueBook); verify every business contact on the operator's own site or an official `.gov` page.
+- **D11. Direct-leasing directory, affordable pathways, building verification, and accessibility context.** Enrich buildings and entities (`R2b`, `R5`–`R7b`) with six renter-focused features:
+  - **Rent Direct (No Broker):** Filter and Management Company Directory (`/managers/:slug`).
+  - **Leasing portals & readiness:** Building-specific leasing portals and curated landlord Application Readiness checklists.
+  - **Affordable pathways:** Official HPD and NYCHDC tags for Mitchell-Lama, Housing Connect, NYCHDC Re-Rentals, and NYCHA.
+  - **Verify Before You Apply:** BBL/BIN deep links to HPD Online, ACRIS, and DOB BIS, ACRIS deed freshness, optional NY DPS submetering notices, and lister-vs-HPD-agent cross-checks.
+  - **Accessibility & amenities:** Elevator/walk-up decoding from PLUTO `bldgClass` alongside operator accessibility links and amenity tags.
+  - **Borough rent trends:** YoY rent-trend and seasonality hints from StreetEasy monthly CSVs in the Move-In Shortlist.
 
 ## 5. Order of work
 
@@ -53,12 +62,13 @@ Hard-to-reverse decisions receive an ADR (architecture decision record) in `docs
 |---|---|---|---|
 | `R1` | Bootstrap Cloudflare Worker + Vite + React 19 + D1 skeleton, `wrangler.jsonc` (`nyc-rentals.laudebugs.me`), CI path updates, ADR `0001`, and `Makefile` gates | None | M |
 | `R2` | Build modular ingestion pipeline (PLUTO lat/lon, `billingBbl` condo join, owner/agent tiers, business contacts, cleaned listings), ADR `0002`, and D1 schema | `R1` | M |
-| `R3` | Ingest full NYC transit layers (Subway, Bus, LIRR/Metro-North/PATH/SIR, Ferry, Citi Bike) and rent benchmarks (ACS rent paid, StreetEasy medians, HUD FMR) | `R2` | M |
+| `R2b` | Build declarative site-recipe runner (`recipes/nychdc-rerentals/`), direct-leasing & application-policy tables, HPD affordable/Mitchell-Lama/PQL pathways, amenities, and ACRIS/DPS freshness | `R2` | M |
+| `R3` | Ingest full NYC transit layers (Subway, Bus, LIRR/Metro-North/PATH/SIR, Ferry, Citi Bike) and rent benchmarks (ACS rent paid, StreetEasy medians + YoY trends, HUD FMR) | `R2b` | M |
 | `R4` | Stand up self-hosted R2 + PMTiles + MapLibre map stack (`/map/*`, `fontnik` glyphs script, styles, transit overlays, `MAP` binding) per `hosted-map.md` | `R1`, `R3` | M |
-| `R5` | Implement D1 REST API (`/api/buildings`, `/api/buildings/:bbl`, `/api/listings/area`, `/api/transit`, `/api/meta`) with bbox, rent, owner-scale, transit, and move-in filters | `R2`, `R3` | M |
-| `R6` | Build interactive Map + Building Explorer UI (split map/list, transit mode toggles, filter bar, clustering, area-level unmatched listings, list fallback) | `R4`, `R5` | M |
-| `R7a` | Build Building Detail Drawer & Agent Inquiry Composer (building/application context, owner/agent scale, observed + benchmark rents, `mailto:`/`tel:`/copy helper) | `R5`, `R6` | M |
-| `R7b` | Build Move-In Shortlist & Advance Planner (`localStorage` target move-in months, forward-dated `availableDate`/`moveOutDate` view, outreach tracking) | `R7a` | S |
+| `R5` | Implement D1 REST API (`/api/buildings`, `/api/buildings/:bbl`, `/api/managers/:slug`, `/api/listings/area`, `/api/transit`, `/api/meta`) with full filter support | `R2b`, `R3` | M |
+| `R6` | Build interactive Map + Building Explorer UI (split map/list, transit mode toggles, Rent Direct / Affordable / owner-scale filters, Management Company map view, list fallback) | `R4`, `R5` | M |
+| `R7a` | Build Building Detail Drawer & Agent Inquiry Composer (application readiness, leasing portals, Verify Before You Apply panel, amenities/accessibility, `mailto:`/`tel:`/copy) | `R5`, `R6` | M |
+| `R7b` | Build Move-In Shortlist & Advance Planner (`localStorage` target move-in months, borough YoY rent trends, forward-dated `availableDate`/`moveOutDate` view, outreach tracking) | `R7a` | S |
 | `R8` | Phase 2: Ingest NYC Open Data building signals (HPD violations/litigations, DOB permits, evictions) and GitHub Actions scheduled listing refresh | `R2`, `R7b` | M |
 
 ## 6. Risks and open questions

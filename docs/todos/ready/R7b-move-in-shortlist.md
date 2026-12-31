@@ -4,7 +4,7 @@
 |---|---|
 | ID | `R7b` |
 | Status | `ready` |
-| Plan | [nyc-rentals-app](../../plans/nyc-rentals-app.md), D8 |
+| Plan | [nyc-rentals-app](../../plans/nyc-rentals-app.md), D8 and D11 |
 | Depends on | R7a |
 | ADRs | None |
 | Branch | `feat/r7b-move-in-shortlist` |
@@ -25,7 +25,7 @@ Add a local-first Move-In Shortlist so renters planning a move months ahead can 
 **In scope:**
 - Typed `localStorage` store (`src/web/state/shortlist.ts`) with schema validation and corrupt-payload recovery.
 - Save/unsave button in `BuildingDrawer` and `BuildingList`.
-- `ShortlistPanel.tsx`: groups saved buildings by target move-in month, shows each building's upcoming `availableDate`/`moveOutDate` count and managing-agent contact status (`Interested`, `Contacted`, `Replied`, `Toured`), and supports personal notes + CSV export.
+- `ShortlistPanel.tsx`: groups saved buildings by target move-in month and shows each building's upcoming `availableDate`/`moveOutDate` count alongside borough YoY rent-trend and seasonality hints (from `/api/meta`). Tracks managing-agent outreach (`Interested`, `Contacted`, `Replied`, `Toured`), personal notes, and CSV export.
 
 **Out of scope:**
 - Cloud sync or user accounts, automated reminders.

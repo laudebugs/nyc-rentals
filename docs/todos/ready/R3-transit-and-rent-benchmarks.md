@@ -4,8 +4,8 @@
 |---|---|
 | ID | `R3` |
 | Status | `ready` |
-| Plan | [nyc-rentals-app](../../plans/nyc-rentals-app.md), D4 and D6 |
-| Depends on | R2 |
+| Plan | [nyc-rentals-app](../../plans/nyc-rentals-app.md), D4, D6, and D11 |
+| Depends on | R2b |
 | ADRs | None |
 | Branch | `feat/r3-transit-and-rent-benchmarks` |
 | PR title | `feat(data): ingest full nyc transit layers and rent benchmarks` |
@@ -23,9 +23,9 @@ Ingest NYC transit geometry (Subway, Bus, commuter rail, Ferry, Citi Bike) for m
 ## Scope
 
 **In scope:**
-- D1 migration `migrations/0002_transit_and_benchmarks.sql`: `transit_stops` (mode: `subway`, `bus`, `rail`, `ferry`, `citibike`), `building_nearest_transit` (nearest subway/rail/ferry stops, walking minutes, and served lines per BBL), and `rent_benchmarks` (by geography, metric type `paid` vs `asking` vs `fmr`, bedroom count, source, and period).
+- D1 migration `migrations/0003_transit_and_benchmarks.sql`: `transit_stops` (mode: `subway`, `bus`, `rail`, `ferry`, `citibike`), `building_nearest_transit` (nearest subway/rail/ferry stops, walking minutes, and served lines per BBL), `rent_benchmarks` (by geography, metric type `paid` vs `asking` vs `fmr`, bedroom count, source, and period), and `borough_rent_trends` (YoY % rent change and seasonality index from StreetEasy monthly series).
 - Script `scripts/ingest/ingest_transit.mjs` building R2-ready GeoJSON files: `transit/subway-lines.geojson`, `transit/subway-stations.geojson`, `transit/bus-routes.geojson`, `transit/commuter-rail.geojson` (LIRR, Metro-North, PATH, SIR), `transit/ferry.geojson`, and `transit/citibike.geojson`, plus D1 nearest-stop rows.
-- Script `scripts/ingest/ingest_rent_benchmarks.mjs` parsing Census ACS median gross rent paid (tract/NTA), StreetEasy public aggregate median asking rent CSVs (neighborhood/bedroom), and HUD Fair Market Rents (ZIP/bedroom) with provenance in `data_sources`.
+- Script `scripts/ingest/ingest_rent_benchmarks.mjs` parsing Census ACS median gross rent paid (tract/NTA), StreetEasy public aggregate median asking rent CSVs (neighborhood/bedroom + borough YoY % trends), and HUD Fair Market Rents (ZIP/bedroom) with provenance in `data_sources`.
 - Unit tests for nearest-stop computation and benchmark parsers.
 
 **Out of scope:**
@@ -35,14 +35,14 @@ Ingest NYC transit geometry (Subway, Bus, commuter rail, Ferry, Citi Bike) for m
 
 | File | Change |
 |---|---|
-| `migrations/0002_transit_and_benchmarks.sql` | (new) transit stops and rent benchmark tables |
+| `migrations/0003_transit_and_benchmarks.sql` | (new) transit stops, rent benchmarks, and borough YoY trend tables |
 | `scripts/ingest/ingest_transit.mjs` | (new) multi-mode NYC transit GeoJSON builder + nearest-stop indexer |
 | `scripts/ingest/ingest_rent_benchmarks.mjs` | (new) ACS rent-paid, StreetEasy CSV, and HUD FMR parser |
 | `test/ingest/transit_and_benchmarks.test.mjs` | (new) parser and proximity unit tests |
 
 ## Steps
 
-- [ ] Add `migrations/0002_transit_and_benchmarks.sql`.
+- [ ] Add `migrations/0003_transit_and_benchmarks.sql`.
 - [ ] Build `ingest_transit.mjs` to output R2-ready GeoJSON files for subway, bus, commuter rail, ferry, and Citi Bike, and compute nearest stops per BBL.
 - [ ] Build `ingest_rent_benchmarks.mjs` to ingest ACS median gross rent paid, StreetEasy medians, and HUD ZIP FMRs with source dates.
 - [ ] Add fixture-based unit tests and verify against local D1.

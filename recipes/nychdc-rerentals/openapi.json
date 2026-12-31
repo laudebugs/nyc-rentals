@@ -1,0 +1,114 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "NYCHDC Re-Rentals Public API",
+    "version": "2026.12.31",
+    "description": "Public JSON endpoint powering https://www.nychdc.com/find-re-rentals."
+  },
+  "servers": [
+    {
+      "url": "https://www.nychdc.com"
+    }
+  ],
+  "paths": {
+    "/api/re-rentals": {
+      "get": {
+        "operationId": "listReRentals",
+        "summary": "List active NYCHDC affordable re-rental buildings",
+        "parameters": [
+          {
+            "name": "current-page",
+            "in": "query",
+            "schema": { "type": "integer", "minimum": 1, "default": 1 }
+          },
+          {
+            "name": "borough",
+            "in": "query",
+            "description": "Taxonomy ID (1231 Brooklyn, 1232 Manhattan, 1233 Queens, 1234 Staten Island, 1235 The Bronx)",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "unit",
+            "in": "query",
+            "description": "Taxonomy ID (1241 Studio, 1237 1BR, 1238 2BR, 1239 3BR, 1240 4+BR)",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "adaptation",
+            "in": "query",
+            "description": "Taxonomy ID (1242 Mobility Adapted, 1243 Vision/Hearing)",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "age",
+            "in": "query",
+            "description": "Taxonomy ID (1244 55+, 1245 62+, 1246 65+)",
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated re-rental buildings with filter metadata",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["json", "pagination", "filters"],
+                  "properties": {
+                    "json": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "nid": { "type": "string" },
+                          "title": { "type": "string" },
+                          "borough": { "type": "string" },
+                          "address": { "type": "string" },
+                          "rent_range": { "type": "string" },
+                          "bedrooms_copy": { "type": "string" },
+                          "age_restriction_copy": { "type": "string" },
+                          "adaptation_copy": { "type": "string" },
+                          "description": { "type": "string" },
+                          "pdf": { "type": "string", "nullable": true },
+                          "cta": { "type": "string", "nullable": true },
+                          "image": {
+                            "type": "object",
+                            "nullable": true,
+                            "properties": {
+                              "url": { "type": "string" },
+                              "re_rental_card": { "type": "string" },
+                              "re_rental_card_2x": { "type": "string" }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "filters": {
+                      "type": "object",
+                      "properties": {
+                        "borough": { "type": "array", "items": { "type": "object" } },
+                        "unit": { "type": "array", "items": { "type": "object" } },
+                        "adaptation": { "type": "array", "items": { "type": "object" } },
+                        "age": { "type": "array", "items": { "type": "object" } }
+                      }
+                    },
+                    "pagination": {
+                      "type": "object",
+                      "properties": {
+                        "current-page": { "type": "integer" },
+                        "per-page": { "type": "integer" },
+                        "offset": { "type": "integer" },
+                        "page-count": { "type": "integer" },
+                        "total-results": { "type": "integer" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
