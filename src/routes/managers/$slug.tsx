@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ManagerPage } from "../../web/pages/ManagersPage";
+import { ManagerPage } from "../../web/pages/ManagerPage";
 
 export const Route = createFileRoute("/managers/$slug")({
   head: () => ({ meta: [{ title: "Manager — NYC Rentals" }] }),
