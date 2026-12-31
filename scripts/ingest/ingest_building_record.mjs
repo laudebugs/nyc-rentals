@@ -5,23 +5,26 @@
  * `entity_violation_rates`.
  *
  * Usage:
- *   node scripts/ingest/ingest_building_record.mjs --research-dir <path> --out-dir <path> [--fetch] [--checked-at YYYY-MM-DD]
+ *   node scripts/ingest/ingest_building_record.mjs --research-dir <path> --out-dir <path> [--fetch] [--checked-at YYYY-MM-DD] [--limit <n>]
  */
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildEntitiesAndAssignTiers } from "./entities_portfolios.mjs";
 import { buildBuildingRow, MIN_RESIDENTIAL_UNITS } from "./pluto_geo.mjs";
 import {
   getDefaultResearchDir,
+  parseIsoDate,
   parseOptionalInt,
   readJsonl,
   readJsonlIfExists,
+  subtractMonthsIso,
   writeSqlChunks,
 } from "./sql-helpers.mjs";
 
 const DEFAULT_CHECKED_AT = "2026-12-31";
 const SOCRATA_PAGE_SIZE = 50_000;
+const DEFAULT_SOCRATA_MAX_PAGES = 100;
 const HEAT_WINDOW_MONTHS = 12;
 
 const SOCRATA_ENDPOINTS = {
@@ -67,25 +70,8 @@ export function composeBblFromParts(boroRaw, blockRaw, lotRaw) {
 export function isHeatOrHotWaterComplaint(row) {
   const major = String(row?.major_category ?? row?.majorcategory ?? "");
   const minor = String(row?.minor_category ?? row?.minorcategory ?? "");
-  const status = String(row?.complaint_type ?? "");
-  return HEAT_CATEGORY_RE.test(major) || HEAT_CATEGORY_RE.test(minor) || HEAT_CATEGORY_RE.test(status);
-}
-
-function parseIsoDate(raw) {
-  if (!raw) return null;
-  const match = String(raw)
-    .trim()
-    .match(/^(\d{4}-\d{2}-\d{2})/);
-  return match ? match[1] : null;
-}
-
-function subtractMonthsIso(referenceDate, months) {
-  const [year, month, day] = referenceDate.split("-").map(Number);
-  const totalMonths = year * 12 + (month - 1) - months;
-  const targetYear = Math.floor(totalMonths / 12);
-  const targetMonth = ((totalMonths % 12) + 12) % 12;
-  const daysInTargetMonth = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
-  return new Date(Date.UTC(targetYear, targetMonth, Math.min(day, daysInTargetMonth))).toISOString().slice(0, 10);
+  const complaintType = String(row?.complaint_type ?? "");
+  return HEAT_CATEGORY_RE.test(major) || HEAT_CATEGORY_RE.test(minor) || HEAT_CATEGORY_RE.test(complaintType);
 }
 
 function parseFilingYear(row) {
@@ -109,22 +95,6 @@ function isBuildingRegistered(building) {
   );
 }
 
-function resolveBblForRecord(row, bblByHpdBuildingId, knownBbls) {
-  const hpdId = String(row.buildingid ?? row.building_id ?? "").trim();
-  if (hpdId && bblByHpdBuildingId.has(hpdId)) {
-    return bblByHpdBuildingId.get(hpdId);
-  }
-  const directBbl = String(row.bbl ?? "").trim();
-  if (directBbl && knownBbls.has(directBbl)) {
-    return directBbl;
-  }
-  const composed = composeBblFromParts(row.boroid ?? row.borough_id ?? row.borough, row.block, row.lot);
-  if (composed && knownBbls.has(composed)) {
-    return composed;
-  }
-  return null;
-}
-
 function buildLookupIndexes(buildings) {
   const bblByHpdBuildingId = new Map();
   const knownBbls = new Set();
@@ -134,8 +104,7 @@ function buildLookupIndexes(buildings) {
     const bbl = String(building.bbl).trim();
     if (!bbl) continue;
     knownBbls.add(bbl);
-    const registered = isBuildingRegistered(building);
-    registeredByBbl.set(bbl, registered);
+    registeredByBbl.set(bbl, isBuildingRegistered(building));
     const hpdId = String(building.hpd_building_id ?? building.hpdRegistration?.buildingId ?? "").trim();
     if (hpdId) bblByHpdBuildingId.set(hpdId, bbl);
   }
@@ -143,32 +112,56 @@ function buildLookupIndexes(buildings) {
   return { bblByHpdBuildingId, knownBbls, registeredByBbl };
 }
 
-function accumulateViolations(violations, bblByHpdBuildingId, knownBbls, registeredByBbl) {
+function resolveBblForRecord(row, indexes) {
+  const hpdId = String(row.buildingid ?? row.building_id ?? "").trim();
+  if (hpdId && indexes.bblByHpdBuildingId.has(hpdId)) {
+    return indexes.bblByHpdBuildingId.get(hpdId);
+  }
+  const directBbl = String(row.bbl ?? "").trim();
+  if (directBbl && indexes.knownBbls.has(directBbl)) {
+    return directBbl;
+  }
+  const composed = composeBblFromParts(row.boroid ?? row.borough_id ?? row.borough, row.block, row.lot);
+  if (composed && indexes.knownBbls.has(composed)) {
+    return composed;
+  }
+  return null;
+}
+
+function isDuplicateForBbl(seenPerBbl, bbl, id) {
+  if (!id) return false;
+  let seen = seenPerBbl.get(bbl);
+  if (!seen) {
+    seen = new Set();
+    seenPerBbl.set(bbl, seen);
+  }
+  if (seen.has(id)) return true;
+  seen.add(id);
+  return false;
+}
+
+function buildViolationKey(row) {
+  const explicitId = String(row.violationid ?? row.violation_id ?? "").trim();
+  if (explicitId) return explicitId;
+  const fallbackParts = [row.novid, row.class, row.inspectiondate, row.novdescription].map((val) =>
+    String(val ?? "").trim(),
+  );
+  return fallbackParts.some(Boolean) ? fallbackParts.join("|") : "";
+}
+
+function accumulateViolations(violations, indexes) {
   const byBbl = new Map();
   const seenPerBbl = new Map();
 
   for (const row of violations) {
-    const status = String(row.violationstatus ?? row.status ?? "Open")
+    const rawStatus = String(row.violationstatus ?? row.status ?? "")
       .trim()
       .toLowerCase();
-    if (status && status !== "open") continue;
+    if (rawStatus !== "" && rawStatus !== "open") continue;
 
-    const bbl = resolveBblForRecord(row, bblByHpdBuildingId, knownBbls);
-    if (!bbl || !registeredByBbl.get(bbl)) continue;
-
-    const violationId = String(
-      row.violationid ??
-        row.violation_id ??
-        `${row.novid ?? ""}|${row.class ?? ""}|${row.inspectiondate ?? ""}|${row.novdescription ?? ""}`,
-    ).trim();
-
-    let seen = seenPerBbl.get(bbl);
-    if (!seen) {
-      seen = new Set();
-      seenPerBbl.set(bbl, seen);
-    }
-    if (violationId && seen.has(violationId)) continue;
-    if (violationId) seen.add(violationId);
+    const bbl = resolveBblForRecord(row, indexes);
+    if (!bbl || !indexes.registeredByBbl.get(bbl)) continue;
+    if (isDuplicateForBbl(seenPerBbl, bbl, buildViolationKey(row))) continue;
 
     const counts = byBbl.get(bbl) ?? { total: 0, a: 0, b: 0, c: 0 };
     counts.total += 1;
@@ -184,7 +177,7 @@ function accumulateViolations(violations, bblByHpdBuildingId, knownBbls, registe
   return byBbl;
 }
 
-function accumulateHeatComplaints(complaints, bblByHpdBuildingId, knownBbls, registeredByBbl, referenceDate) {
+function accumulateHeatComplaints(complaints, indexes, referenceDate) {
   const cutoffDate = subtractMonthsIso(referenceDate, HEAT_WINDOW_MONTHS);
   const countsByBbl = new Map();
   const seenPerBbl = new Map();
@@ -192,21 +185,13 @@ function accumulateHeatComplaints(complaints, bblByHpdBuildingId, knownBbls, reg
   for (const row of complaints) {
     if (!isHeatOrHotWaterComplaint(row)) continue;
     const receivedDate = parseIsoDate(row.received_date ?? row.receiveddate);
-    if (receivedDate && receivedDate < cutoffDate) continue;
+    if (!receivedDate || receivedDate < cutoffDate || receivedDate > referenceDate) continue;
 
-    const bbl = resolveBblForRecord(row, bblByHpdBuildingId, knownBbls);
-    if (!bbl || !registeredByBbl.get(bbl)) continue;
+    const bbl = resolveBblForRecord(row, indexes);
+    if (!bbl || !indexes.registeredByBbl.get(bbl)) continue;
 
     const complaintId = String(row.complaint_id ?? row.complaintid ?? "").trim();
-    if (complaintId) {
-      let seen = seenPerBbl.get(bbl);
-      if (!seen) {
-        seen = new Set();
-        seenPerBbl.set(bbl, seen);
-      }
-      if (seen.has(complaintId)) continue;
-      seen.add(complaintId);
-    }
+    if (isDuplicateForBbl(seenPerBbl, bbl, complaintId)) continue;
 
     countsByBbl.set(bbl, (countsByBbl.get(bbl) ?? 0) + 1);
   }
@@ -214,12 +199,12 @@ function accumulateHeatComplaints(complaints, bblByHpdBuildingId, knownBbls, reg
   return countsByBbl;
 }
 
-function accumulateBedbugReports(bedbugs, bblByHpdBuildingId, knownBbls, registeredByBbl) {
+function accumulateBedbugReports(bedbugs, indexes) {
   const latestByBbl = new Map();
 
   for (const row of bedbugs) {
-    const bbl = resolveBblForRecord(row, bblByHpdBuildingId, knownBbls);
-    if (!bbl || !registeredByBbl.get(bbl)) continue;
+    const bbl = resolveBblForRecord(row, indexes);
+    if (!bbl || !indexes.registeredByBbl.get(bbl)) continue;
 
     const filingYear = parseFilingYear(row);
     const infestedUnits = parseOptionalInt(row.infested_dwelling_unit_count ?? row.infestedUnits);
@@ -241,33 +226,22 @@ function accumulateBedbugReports(bedbugs, bblByHpdBuildingId, knownBbls, registe
 
 /**
  * Aggregates open violations, trailing 12-month heat complaints, and latest bedbug filings
- * per BBL. Registered buildings with no violations/complaints store 0 with checked_at dates;
+ * per BBL. `options.referenceDate` (defaults to `checkedAt`) sets the 12-month heat-complaint cutoff.
+ * Registered buildings with no violations/complaints store 0 with checked_at dates;
  * buildings outside the HPD register store NULL counts so UI never mislabels them as "none".
  */
 export function aggregateBuildingRecords(buildings, options = {}) {
   const checkedAt = options.checkedAt ?? DEFAULT_CHECKED_AT;
   const referenceDate = options.referenceDate ?? checkedAt;
-  const { bblByHpdBuildingId, knownBbls, registeredByBbl } = buildLookupIndexes(buildings);
+  const indexes = buildLookupIndexes(buildings);
 
-  const violationsByBbl = accumulateViolations(
-    options.violations ?? [],
-    bblByHpdBuildingId,
-    knownBbls,
-    registeredByBbl,
-  );
-  const heatByBbl = accumulateHeatComplaints(
-    options.complaints ?? [],
-    bblByHpdBuildingId,
-    knownBbls,
-    registeredByBbl,
-    referenceDate,
-  );
-  const bedbugByBbl = accumulateBedbugReports(options.bedbugs ?? [], bblByHpdBuildingId, knownBbls, registeredByBbl);
+  const violationsByBbl = accumulateViolations(options.violations ?? [], indexes);
+  const heatByBbl = accumulateHeatComplaints(options.complaints ?? [], indexes, referenceDate);
+  const bedbugByBbl = accumulateBedbugReports(options.bedbugs ?? [], indexes);
 
   const records = [];
-  for (const bbl of knownBbls) {
-    const registered = registeredByBbl.get(bbl);
-    if (!registered) {
+  for (const bbl of indexes.knownBbls) {
+    if (!indexes.registeredByBbl.get(bbl)) {
       records.push({
         bbl,
         hpd_registered: 0,
@@ -322,7 +296,7 @@ export function computeManagerViolationRates(links, buildingsByBbl, recordsByBbl
     const bbl = String(link.bbl);
     const record = recordsByBbl.get(bbl);
     const building = buildingsByBbl.get(bbl);
-    if (!record || record.hpd_registered !== 1 || record.open_violations_total === null || !building) {
+    if (record?.hpd_registered !== 1 || record.open_violations_total === null || !building) {
       continue;
     }
 
@@ -365,7 +339,7 @@ export function computeManagerViolationRates(links, buildingsByBbl, recordsByBbl
 export async function fetchSocrataBatches(endpoint, queryParams, options = {}) {
   const fetchImpl = options.fetchImpl ?? fetch;
   const pageSize = options.pageSize ?? SOCRATA_PAGE_SIZE;
-  const maxPages = options.maxPages ?? 100;
+  const maxPages = options.maxPages ?? DEFAULT_SOCRATA_MAX_PAGES;
   const rows = [];
 
   for (let page = 0; page < maxPages; page += 1) {
@@ -373,18 +347,21 @@ export async function fetchSocrataBatches(endpoint, queryParams, options = {}) {
     for (const [key, val] of Object.entries(queryParams)) {
       url.searchParams.set(key, String(val));
     }
+    if (!url.searchParams.has("$order")) {
+      url.searchParams.set("$order", ":id");
+    }
     url.searchParams.set("$limit", String(pageSize));
     url.searchParams.set("$offset", String(page * pageSize));
 
     const res = await fetchImpl(url.toString());
     if (!res.ok) throw new Error(`Socrata HTTP ${res.status} for ${endpoint} (offset ${page * pageSize})`);
     const batch = await res.json();
-    if (!Array.isArray(batch) || batch.length === 0) break;
+    if (!Array.isArray(batch) || batch.length === 0) return rows;
     rows.push(...batch);
-    if (batch.length < pageSize) break;
+    if (batch.length < pageSize) return rows;
   }
 
-  return rows;
+  throw new Error(`Socrata pagination hit maxPages (${maxPages}) for ${endpoint}; raise maxPages to avoid truncation`);
 }
 
 function parseCliArgs(argv) {
@@ -418,10 +395,21 @@ function parseCliArgs(argv) {
 async function loadRecordInputs(opts) {
   const enrichDir = join(opts.researchDir, "data/enrichment");
   if (!opts.fetchLive) {
+    const requiredFiles = [
+      join(enrichDir, "hpd-violations-open.jsonl"),
+      join(enrichDir, "hpd-heat-complaints.jsonl"),
+      join(enrichDir, "hpd-bedbugs.jsonl"),
+    ];
+    const missing = requiredFiles.filter((file) => !existsSync(file));
+    if (missing.length > 0) {
+      throw new Error(
+        `Missing local building-record files (${missing.join(", ")}). Pass --fetch to query NYC Open Data directly.`,
+      );
+    }
     return {
-      violations: await readJsonlIfExists(join(enrichDir, "hpd-violations-open.jsonl")),
-      complaints: await readJsonlIfExists(join(enrichDir, "hpd-heat-complaints.jsonl")),
-      bedbugs: await readJsonlIfExists(join(enrichDir, "hpd-bedbugs.jsonl")),
+      violations: await readJsonlIfExists(requiredFiles[0]),
+      complaints: await readJsonlIfExists(requiredFiles[1]),
+      bedbugs: await readJsonlIfExists(requiredFiles[2]),
     };
   }
   const heatCutoff = subtractMonthsIso(opts.checkedAt, HEAT_WINDOW_MONTHS);

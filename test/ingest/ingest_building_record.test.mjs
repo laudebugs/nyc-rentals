@@ -77,7 +77,7 @@ describe("building record aggregation edge cases", () => {
     expect(records[0].open_violations_a).toBe(0);
   });
 
-  it("filters heat/hot-water complaints to trailing 12 months and excludes non-heat complaints", () => {
+  it("filters heat/hot-water complaints to trailing 12 months and excludes undated or non-heat complaints", () => {
     expect(isHeatOrHotWaterComplaint({ major_category: "HEAT/HOT WATER" })).toBe(true);
     expect(isHeatOrHotWaterComplaint({ major_category: "PLUMBING", minor_category: "LEAK" })).toBe(false);
 
@@ -87,6 +87,7 @@ describe("building record aggregation edge cases", () => {
         { complaint_id: "H1", building_id: "77001", major_category: "HEAT/HOT WATER", received_date: "2026-11-15" },
         { complaint_id: "H1", building_id: "77001", major_category: "HEAT/HOT WATER", received_date: "2026-11-15" },
         { complaint_id: "H-OLD", building_id: "77001", major_category: "HEAT/HOT WATER", received_date: "2025-06-01" },
+        { complaint_id: "H-NODATE", building_id: "77001", major_category: "HEAT/HOT WATER", received_date: null },
         { complaint_id: "P1", building_id: "77001", major_category: "PAINT/PLASTER", received_date: "2026-10-01" },
       ],
       checkedAt: "2026-12-31",
@@ -137,26 +138,43 @@ describe("building record aggregation edge cases", () => {
     });
   });
 
-  it("composes 10-digit BBLs from borough, block, and lot and paginates Socrata batches", async () => {
-    expect(composeBblFromParts("1", "123", "45")).toBe("1001230045");
-    expect(composeBblFromParts("QUEENS", "50", "7")).toBe("4000500007");
-    expect(composeBblFromParts("INVALID", "50", "7")).toBeNull();
+  it.each([
+    ["1", "123", "45", "1001230045"],
+    ["QUEENS", "50", "7", "4000500007"],
+    ["INVALID", "50", "7", null],
+  ])("composes 10-digit BBL for (%s, %s, %s) -> %s", (boro, block, lot, expected) => {
+    expect(composeBblFromParts(boro, block, lot)).toBe(expected);
+  });
 
-    const offsets = [];
+  it("paginates Socrata batches with deterministic $order=:id and throws on maxPages truncation", async () => {
+    const seenUrls = [];
     const rows = await fetchSocrataBatches(
       "https://data.cityofnewyork.us/resource/wvxf-dwi5.json",
       { $where: "violationstatus='Open'" },
       {
         pageSize: 2,
         fetchImpl: async (url) => {
+          seenUrls.push(new URL(url));
           const offset = Number(new URL(url).searchParams.get("$offset"));
-          offsets.push(offset);
           const batch = offset === 0 ? [{ violationid: "1" }, { violationid: "2" }] : [{ violationid: "3" }];
           return { ok: true, status: 200, json: async () => batch };
         },
       },
     );
-    expect(offsets).toEqual([0, 2]);
+    expect(seenUrls.map((u) => u.searchParams.get("$offset"))).toEqual(["0", "2"]);
+    expect(seenUrls[0].searchParams.get("$order")).toBe(":id");
     expect(rows).toHaveLength(3);
+
+    await expect(
+      fetchSocrataBatches(
+        "https://data.cityofnewyork.us/resource/wvxf-dwi5.json",
+        {},
+        {
+          pageSize: 1,
+          maxPages: 1,
+          fetchImpl: async () => ({ ok: true, status: 200, json: async () => [{ violationid: "1" }] }),
+        },
+      ),
+    ).rejects.toThrow(/maxPages/);
   });
 });
