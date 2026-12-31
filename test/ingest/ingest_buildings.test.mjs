@@ -222,6 +222,16 @@ describe("entities_portfolios and privacy guardrails", () => {
     }
   });
 
+  it.each(["UNAVAILABLE OWNER", "Name Not On File"])("gives buildings of %s no owner and tier unknown", (ownerName) => {
+    const bldgs = Array.from({ length: 25 }, (_, i) =>
+      buildBuildingRow({ bbl: `10000200${String(i).padStart(2, "0")}`, borough: "MN", unitsRes: 8, ownerName }, null),
+    );
+    const { entities, links } = buildEntitiesAndAssignTiers(bldgs, new Map());
+    expect(entities).toEqual([]);
+    expect(links).toEqual([]);
+    expect(new Set(bldgs.map((bldg) => bldg.owner_tier))).toEqual(new Set(["unknown"]));
+  });
+
   it("does not double-count portfolio totals when duplicate Agent rows normalize to the same entity", () => {
     const bldg = buildBuildingRow({ bbl: "1002000001", borough: "MN", unitsRes: 20, ownerName: "ACME LLC" }, null);
     const contacts = new Map([
