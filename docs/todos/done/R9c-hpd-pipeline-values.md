@@ -102,7 +102,7 @@ make test
 Dated 2026-12-31.
 
 - **PR:** #24 (`fix/r9c-hpd-pipeline-values`)
-- **Heat complaints:** the query uses `received_date`, keeps heat and hot water only, and counts each complaint once. BBL 1020387501 gives 8.
+- **Heat complaints:** the query uses `received_date`, keeps heat and hot water only, and counts each complaint once. BBL 1020387501 gives 8, the same as the row that `R2d` loaded.
 - **Register:** a building without an HPD ID gets `hpd_registered = 0` and NULL counts.
 - **Bedbugs:** the year comes from `filling_period_end_date`. The old limit of 200 rows cut off reports: the largest batch has 1,892. A run now asks for up to 5,000 rows, and fails if it gets that many.
 - **Matching:** the BBL alone gave a wrong violation count for 3 of 600 sampled buildings. The pipeline now matches as the importer does.
