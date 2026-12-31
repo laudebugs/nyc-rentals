@@ -7,6 +7,7 @@ import * as importer from "../../scripts/ingest/ingest_enrichment.mjs";
 import { buildInsertSql } from "../../scripts/ingest/sql-helpers.mjs";
 import type { IngestionRunItem } from "../../src/shared/types";
 import { runPipelineById } from "../../src/worker/ingest/runner";
+import { createPdf } from "./create-pdf";
 import { type CityRow, createFakeCityFetch } from "./fake-city-data";
 import { createMigratedDb, createSqliteD1Adapter } from "./sqlite-d1";
 
@@ -282,16 +283,40 @@ describe("Housing Connect lotteries", () => {
 });
 
 describe("NYCHDC re-rentals", () => {
-  /** Serves the three pages that the recipe recorded on 2026-12-31. */
-  const fetchRecordedPages: typeof fetch = async (input) => {
-    const url = new URL(input instanceof Request ? input.url : input);
-    if (url.pathname !== "/api/re-rentals") return new Response("Not found", { status: 404 });
-    const page = url.searchParams.get("current-page") ?? "1";
-    return new Response(readFileSync(`recipes/nychdc-rerentals/fixtures/re-rentals-page${page}.json`));
-  };
+  const VACANCIES = "Immediate Vacancies";
+  const WAITING_LIST = "Replenish Waiting List";
+
+  const rerental = (nid: string, notice = `/${nid}.pdf`) => ({
+    nid,
+    title: `Building ${nid}`,
+    address: "1164 RIVER AVENUE, NEW YORK, 10452",
+    borough: "Bronx",
+    pdf: notice,
+  });
+
+  /** Serves one page with these re-rentals, and a PDF for each path in `notices`. */
+  const fetchRerentals =
+    (listed: Array<ReturnType<typeof rerental>>, notices: Record<string, string>): typeof fetch =>
+    async (input) => {
+      const { pathname } = new URL(input instanceof Request ? input.url : input);
+      if (pathname === "/api/re-rentals") {
+        return Response.json({ json: listed, pagination: { "page-count": 1, "total-results": listed.length } });
+      }
+      const notice = notices[pathname];
+      return notice === undefined ? new Response("Not found", { status: 404 }) : new Response(createPdf(notice));
+    };
+
+  const storedOpenings = () =>
+    db.prepare("SELECT project_name, open_now, waiting_list FROM affordable_pathways ORDER BY project_name").all();
 
   it("reads the re-rentals of every page", async () => {
-    const run = await runPipeline("nychdc-rerentals", fetchRecordedPages);
+    // The recipe recorded these three pages on 2026-12-31.
+    const run = await runPipeline("nychdc-rerentals", async (input) => {
+      const url = new URL(input instanceof Request ? input.url : input);
+      if (url.pathname !== "/api/re-rentals") return new Response(createPdf(VACANCIES));
+      const page = url.searchParams.get("current-page") ?? "1";
+      return new Response(readFileSync(`recipes/nychdc-rerentals/fixtures/re-rentals-page${page}.json`));
+    });
 
     expect(run).toMatchObject({ status: "succeeded", recordsUpserted: 27 });
     expect(
@@ -299,47 +324,123 @@ describe("NYCHDC re-rentals", () => {
     ).toEqual([{ project_name: "River Crest Apartments", borough: "Bronx", zip: "10452", open_now: 1 }]);
   });
 
-  it("updates the importer's row, and keeps what the importer read in the notice", async () => {
+  it("reads in the notice whether homes are vacant or only a waiting list is open", async () => {
+    await runPipeline(
+      "nychdc-rerentals",
+      fetchRerentals([rerental("1"), rerental("2"), rerental("3")], {
+        "/1.pdf": VACANCIES,
+        "/2.pdf": WAITING_LIST,
+        "/3.pdf": `${VACANCIES} & ${WAITING_LIST}`,
+      }),
+    );
+
+    expect(storedOpenings()).toEqual([
+      { project_name: "Building 1", open_now: 1, waiting_list: 0 },
+      { project_name: "Building 2", open_now: 0, waiting_list: 1 },
+      { project_name: "Building 3", open_now: 1, waiting_list: 1 },
+    ]);
+  });
+
+  it("closes a re-rental that left the list, and opens it when it comes back with the same notice", async () => {
+    const notices = { "/1.pdf": VACANCIES, "/2.pdf": `${VACANCIES} & ${WAITING_LIST}` };
+    await runPipeline("nychdc-rerentals", fetchRerentals([rerental("1"), rerental("2")], notices));
+
+    await runPipeline("nychdc-rerentals", fetchRerentals([rerental("1")], notices));
+    expect(storedOpenings()).toEqual([
+      { project_name: "Building 1", open_now: 1, waiting_list: 0 },
+      { project_name: "Building 2", open_now: 0, waiting_list: 0 },
+    ]);
+
+    await runPipeline("nychdc-rerentals", fetchRerentals([rerental("1"), rerental("2")], notices));
+    expect(storedOpenings()).toContainEqual({ project_name: "Building 2", open_now: 1, waiting_list: 1 });
+  });
+
+  it("closes nothing in a dry run", async () => {
+    const notices = { "/1.pdf": VACANCIES, "/2.pdf": VACANCIES };
+    await runPipeline("nychdc-rerentals", fetchRerentals([rerental("1"), rerental("2")], notices));
+
+    await runPipelineById(createSqliteD1Adapter(db), "nychdc-rerentals", {
+      trigger: "manual",
+      dryRun: true,
+      fetchImpl: fetchRerentals([rerental("1")], notices),
+      nowMs: NOW_MS,
+    });
+
+    expect(storedOpenings()).toContainEqual({ project_name: "Building 2", open_now: 1, waiting_list: 0 });
+  });
+
+  it.each([
+    ["cannot be downloaded", {}],
+    ["offers neither homes nor a waiting list", { "/2.pdf": "Applicants on the waiting list will hear from us" }],
+  ])("adds no row while the notice %s, and says so", async (_case, notices) => {
+    const run = await runPipeline(
+      "nychdc-rerentals",
+      fetchRerentals([rerental("1"), rerental("2")], { "/1.pdf": VACANCIES, ...notices }),
+    );
+
+    expect(run).toMatchObject({ status: "succeeded", recordsUpserted: 1, recordsSkipped: 1 });
+    expect(run.meta?.summary).toContain("Could not tell what 1 offer: Building 2");
+    expect(storedOpenings()).toEqual([{ project_name: "Building 1", open_now: 1, waiting_list: 0 }]);
+  });
+
+  it("keeps a listed re-rental as it is while its new notice cannot be read", async () => {
+    await runPipeline("nychdc-rerentals", fetchRerentals([rerental("1")], { "/1.pdf": VACANCIES }));
+    const changed = [rerental("1", "/new.pdf")];
+
+    await runPipeline("nychdc-rerentals", fetchRerentals(changed, {}));
+    expect(storedOpenings()).toEqual([{ project_name: "Building 1", open_now: 1, waiting_list: 0 }]);
+
+    await runPipeline("nychdc-rerentals", fetchRerentals(changed, { "/new.pdf": WAITING_LIST }));
+    expect(storedOpenings()).toEqual([{ project_name: "Building 1", open_now: 0, waiting_list: 1 }]);
+  });
+
+  it("updates the importer's row, and keeps what the importer read in the same notice", async () => {
     const importedRerental = importer.transformNychdcRerental({
       listingKey: "nychdc-rerentals:8875",
       displayName: "River Rock",
       openNow: false,
       waitingList: true,
       applyUrl: "https://www.example.com/apply",
-      pdfUrl: "https://www.nychdc.com/old-notice.pdf",
+      pdfUrl: "https://www.nychdc.com/8875.pdf",
     });
     loadImporterRow("affordable_pathways", importedRerental);
 
-    await runPipeline("nychdc-rerentals", fetchRecordedPages);
+    // The notice cannot be downloaded, so the run succeeds only when it does not ask for it.
+    const run = await runPipeline("nychdc-rerentals", fetchRerentals([rerental("8875")], {}));
 
-    expect(db.prepare("SELECT COUNT(*) AS total FROM affordable_pathways").get()).toEqual({ total: 27 });
+    expect(run).toMatchObject({ status: "succeeded", recordsUpserted: 1 });
     expect(
       db
-        .prepare(
-          "SELECT project_name, open_now, waiting_list, lottery_url, notice_pdf_url FROM affordable_pathways WHERE pathway_id = ?",
-        )
-        .get(importedRerental.pathway_id),
-    ).toEqual({
-      project_name: "River Rock",
-      open_now: 0,
-      waiting_list: 1,
-      lottery_url: "https://www.example.com/apply",
-      notice_pdf_url: expect.stringContaining("RIVER%20ROCK%20APARTMENTS"),
-    });
-  });
-
-  it("fails when the site does not say how many pages there are", async () => {
-    const run = await runPipeline("nychdc-rerentals", async () => Response.json({ json: [{ nid: "1" }] }));
-
-    expect(run).toMatchObject({ status: "failed", errorMessage: expect.stringContaining("No page count") });
+        .prepare("SELECT pathway_id, project_name, zip, open_now, waiting_list, lottery_url FROM affordable_pathways")
+        .all(),
+    ).toEqual([
+      {
+        pathway_id: importedRerental.pathway_id,
+        project_name: "River Rock",
+        zip: "10452",
+        open_now: 0,
+        waiting_list: 1,
+        lottery_url: "https://www.example.com/apply",
+      },
+    ]);
   });
 
   it.each([
-    ["an empty list", { json: [], pagination: { "page-count": 0 } }],
-    ["no list", { properties: [] }],
-  ])("fails when the site sends %s", async (_case, payload) => {
+    ["an empty list", { json: [], pagination: { "page-count": 0 } }, "No re-rentals on page 1"],
+    ["no list", { properties: [] }, "No re-rentals on page 1"],
+    ["no page count", { json: [{ nid: "1" }] }, "No page count"],
+    [
+      "fewer re-rentals than it says",
+      { json: [rerental("1")], pagination: { "page-count": 1, "total-results": 2 } },
+      "Read 1 re-rentals, but NYCHDC says that there are 2",
+    ],
+    ["one without an ID", { json: [{}], pagination: { "page-count": 1, "total-results": 1 } }, "without an ID"],
+  ])("fails and closes nothing when the site sends %s", async (_case, payload, message) => {
+    await runPipeline("nychdc-rerentals", fetchRerentals([rerental("7")], { "/7.pdf": VACANCIES }));
+
     const run = await runPipeline("nychdc-rerentals", async () => Response.json(payload));
 
-    expect(run).toMatchObject({ status: "failed", errorMessage: expect.stringContaining("No re-rentals on page 1") });
+    expect(run).toMatchObject({ status: "failed", errorMessage: expect.stringContaining(message) });
+    expect(storedOpenings()).toEqual([{ project_name: "Building 7", open_now: 1, waiting_list: 0 }]);
   });
 });

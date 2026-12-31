@@ -1,6 +1,7 @@
 import { SPATIAL_BUCKET_SCALE } from "../api/query-helpers";
 import { runHousingAnywhereNyc } from "./housinganywhere";
 import { runHpdBuildingRecord } from "./hpd-building-record";
+import { type NoticeOpening, readNoticeOpening } from "./nychdc-notice";
 import {
   BOROUGH_BY_CODE,
   buildSocrataUrl,
@@ -86,13 +87,14 @@ function resolveSafeUrl(raw: unknown, base: string): string | null {
 
 interface RerentalPage {
   json?: Array<Record<string, unknown>>;
-  pagination?: { "page-count"?: number };
+  pagination?: { "page-count"?: number; "total-results"?: number };
 }
 
 /** Reads the list that https://www.nychdc.com/find-re-rentals shows. `recipes/nychdc-rerentals/` describes it. */
 async function fetchRerentals(fetchImpl: StandaloneFetch): Promise<Array<Record<string, unknown>>> {
   const rerentals: Array<Record<string, unknown>> = [];
   let pageCount = 1;
+  let publishedTotal: number | undefined;
   for (let page = 1; page <= pageCount; page += 1) {
     const url = `${NYCHDC_RERENTALS_API_URL}?current-page=${page}`;
     const payload = await fetchJson<RerentalPage | null>(fetchImpl, url);
@@ -106,26 +108,57 @@ async function fetchRerentals(fetchImpl: StandaloneFetch): Promise<Array<Record<
       ...items.filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object")),
     );
     pageCount = pagination["page-count"];
+    publishedTotal = pagination["total-results"];
+  }
+  // The caller closes every home that is not on this list, so a short list must not pass.
+  if (rerentals.length !== publishedTotal) {
+    throw new Error(`Read ${rerentals.length} re-rentals, but NYCHDC says that there are ${publishedTotal}`);
   }
   return rerentals;
+}
+
+interface StoredRerental {
+  pathway_id: string;
+  notice_pdf_url: string | null;
+  open_now: number;
+  waiting_list: number;
+}
+
+/** Null when the notice has to be read: the row is new, has another notice, or was closed. */
+function storedOpening(stored: StoredRerental | undefined, pdfUrl: string | null): NoticeOpening | null {
+  if (!stored || stored.notice_pdf_url !== pdfUrl) return null;
+  const opening = { openNow: stored.open_now === 1, waitingList: stored.waiting_list === 1 };
+  return opening.openNow || opening.waitingList ? opening : null;
 }
 
 const runNychdcRerentals: PipelineHandler = async (ctx) => {
   const rerentals = await fetchRerentals(ctx.fetchImpl);
   const retrievedOn = ctx.nowIso.slice(0, 10);
 
+  const { results: storedRerentals } = await ctx.db
+    .prepare(
+      `SELECT pathway_id, notice_pdf_url, open_now, waiting_list FROM affordable_pathways
+       WHERE pathway_kind = 'nychdc-rerental'`,
+    )
+    .all<StoredRerental>();
+  const storedById = new Map(storedRerentals.map((stored) => [stored.pathway_id, stored]));
+
   const statements: D1PreparedStatement[] = [];
   let recordsUpserted = 0;
   let recordsSkipped = 0;
-  const seenNids = new Set<string>();
+  const listedPathwayIds = new Set<string>();
+  const unreadNotices: string[] = [];
 
   for (const raw of rerentals) {
     const nid = toNonEmptyString(String(raw.nid ?? ""));
-    if (!nid || seenNids.has(nid)) {
+    if (!nid) throw new Error(`NYCHDC sent a re-rental without an ID: ${JSON.stringify(raw).slice(0, 200)}`);
+    // The key is the importer's `listingKey`.
+    const pathwayId = stableId("hdc", `nychdc-rerentals:${nid}`);
+    if (listedPathwayIds.has(pathwayId)) {
       recordsSkipped += 1;
       continue;
     }
-    seenNids.add(nid);
+    listedPathwayIds.add(pathwayId);
 
     const title = toNonEmptyString(raw.title) ?? `NYCHDC Property ${nid}`;
     const address = toNonEmptyString(raw.address);
@@ -134,19 +167,30 @@ const runNychdcRerentals: PipelineHandler = async (ctx) => {
     const pdfUrl = resolveSafeUrl(raw.pdf, "https://www.nychdc.com");
     const ctaUrl = resolveSafeUrl(raw.cta, "https://www.nychdc.com");
 
+    let opening = storedOpening(storedById.get(pathwayId), pdfUrl);
+    if (!opening) {
+      try {
+        opening = await readNoticeOpening(ctx.fetchImpl, pdfUrl);
+      } catch (error) {
+        // The stored row, if any, stays as it is, so the next run tries this notice again.
+        unreadNotices.push(`${title} (${error instanceof Error ? error.message : String(error)})`);
+        recordsSkipped += 1;
+        continue;
+      }
+    }
+
     recordsUpserted += 1;
     if (ctx.dryRun) continue;
 
-    // The list does not say whether homes are open or only a waiting list is. A new row counts as open. An update leaves
-    // both values, the name, and a link to the manager's own site alone, because the importer took them from the notice.
-    // A stored link that equals the notice or the source page is only a fallback, so that one is replaced.
+    // An update leaves the name and a link to the manager's own site alone, because the importer took them from the
+    // notice. A stored link that equals the notice or the source page is only a fallback, so that one is replaced.
     statements.push(
       ctx.db
         .prepare(
           `INSERT INTO affordable_pathways (
              pathway_id, bbl, pathway_kind, project_name, address_raw, borough, zip,
              nychdc_rerental, open_now, waiting_list, lottery_url, notice_pdf_url, source_url, retrieved_on
-           ) VALUES (?, NULL, 'nychdc-rerental', ?, ?, ?, ?, 1, 1, 0, ?, ?, ?, ?)
+           ) VALUES (?, NULL, 'nychdc-rerental', ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)
            ON CONFLICT(pathway_id) DO UPDATE SET
              address_raw = excluded.address_raw,
              borough = excluded.borough,
@@ -156,16 +200,19 @@ const runNychdcRerentals: PipelineHandler = async (ctx) => {
                  IN (affordable_pathways.notice_pdf_url, affordable_pathways.source_url) THEN excluded.lottery_url
                ELSE affordable_pathways.lottery_url
              END,
+             open_now = excluded.open_now,
+             waiting_list = excluded.waiting_list,
              notice_pdf_url = excluded.notice_pdf_url,
              retrieved_on = excluded.retrieved_on`,
         )
         .bind(
-          // The key is the importer's `listingKey`.
-          stableId("hdc", `nychdc-rerentals:${nid}`),
+          pathwayId,
           title,
           address,
           borough,
           zip,
+          opening.openNow ? 1 : 0,
+          opening.waitingList ? 1 : 0,
           ctaUrl ?? pdfUrl ?? NYCHDC_RERENTALS_URL,
           pdfUrl,
           NYCHDC_RERENTALS_URL,
@@ -174,7 +221,17 @@ const runNychdcRerentals: PipelineHandler = async (ctx) => {
     );
   }
 
-  if (!ctx.dryRun && statements.length > 0) {
+  if (!ctx.dryRun) {
+    // The list is complete, so NYCHDC no longer offers any other home, nor a place on its waiting list.
+    statements.push(
+      ctx.db
+        .prepare(
+          `UPDATE affordable_pathways SET open_now = 0, waiting_list = 0
+           WHERE pathway_kind = 'nychdc-rerental' AND (open_now = 1 OR waiting_list = 1)
+             AND pathway_id NOT IN (SELECT value FROM json_each(?))`,
+        )
+        .bind(JSON.stringify([...listedPathwayIds])),
+    );
     await runStatementChunks(ctx.db, statements);
   }
 
@@ -182,8 +239,12 @@ const runNychdcRerentals: PipelineHandler = async (ctx) => {
     recordsFetched: rerentals.length,
     recordsUpserted,
     recordsSkipped,
-    nextCursor: { lastCount: seenNids.size },
-    summary: `Parsed ${rerentals.length} NYCHDC re-rental properties (${seenNids.size} unique).`,
+    nextCursor: { lastCount: listedPathwayIds.size },
+    summary:
+      `NYCHDC lists ${listedPathwayIds.size} re-rentals.` +
+      (unreadNotices.length > 0
+        ? ` Could not tell what ${unreadNotices.length} offer: ${unreadNotices.join("; ")}`
+        : ""),
     sourceTable: "affordable_pathways",
     sourceTitle: "NYCHDC Find Re-Rentals",
     sourceUrl: NYCHDC_RERENTALS_URL,
