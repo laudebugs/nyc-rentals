@@ -14,11 +14,11 @@ import { ChosenBuilding } from "../components/ChosenBuilding";
 import { FilterBar } from "../components/FilterBar";
 import { ManagerMatches } from "../components/ManagerMatches";
 import type { MapFrame } from "../components/PinMap";
-import { PAGE_SIZE } from "../components/ResultState";
 import {
   buildingsQuery,
   type ExplorerSearch,
   type MapView,
+  PAGE_SIZE,
   readBusClasses,
   readMapView,
   readOverlays,

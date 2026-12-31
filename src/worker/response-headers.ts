@@ -7,7 +7,10 @@ const HEADERS_FOR_ALL: Readonly<Record<string, string>> = {
   "permissions-policy": "geolocation=(self), camera=(), microphone=()",
 };
 
-/** Adds what every answer carries. Search engines may read the data to draw a page, but not list it as a result. */
+/**
+ * Adds what every answer carries. Search engines may read the data to draw a page, but not list it as a result.
+ * The headers of some answers cannot be changed, so this makes a new one.
+ */
 export function withCommonHeaders(request: Request, response: Response): Response {
   const headers = new Headers(response.headers);
   for (const [name, value] of Object.entries(HEADERS_FOR_ALL)) headers.set(name, value);

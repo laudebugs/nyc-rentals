@@ -1,5 +1,6 @@
 import { formatUsd } from "../../lib/money";
 import { signsOf } from "../../lib/subway";
+import { MAX_OFFSET } from "../../shared/list-depth";
 import type { Bbox } from "../../shared/types";
 import { flag, knownValue, text, toQuery, wholeNumber, withoutBlanks } from "../lib/search-values";
 import { TRANSIT_MODES, type TransitOverlayMode } from "../map/transit";
@@ -10,8 +11,9 @@ export const SUBWAY_LINES = signsOf([..."1234567ACEBDFMGJZLNQRWS", "SIR"]);
 export const BUS_CLASSES = ["local", "sbs", "express"] as const;
 export type BusClass = (typeof BUS_CLASSES)[number];
 
-/** The API goes no deeper into a list. */
-export const MOST_PAGES = 100;
+export const PAGE_SIZE = 50;
+/** The API refuses a page that starts further down. */
+export const MOST_PAGES = MAX_OFFSET / PAGE_SIZE;
 
 /** A value of the address bar and the words for it on the page. */
 type Labels = Readonly<Record<string, string>>;

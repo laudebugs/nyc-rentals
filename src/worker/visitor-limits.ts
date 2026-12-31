@@ -9,14 +9,27 @@ export interface LimitEnv {
   OUTSIDER_LIMIT?: RateLimit;
 }
 
-/** One page of a list. A request for more rows counts as that many pages. */
-const ROWS_IN_ONE_COUNT = 50;
+/** One page of a list in the app. A request for more rows counts as that many pages. */
+const ROWS_PER_COUNT = 50;
+/** A script reads rows and nothing else, so they weigh more there. */
+const ROWS_PER_OUTSIDER_COUNT = 10;
+/** More than any list gives. The counter fails on a number without end, and a request that it cannot count goes through. */
+const MOST_ROWS = 500;
+const LIST_PATHS = new Set(["/api/buildings", "/api/affordable", "/api/listings/area", "/api/transit"]);
 /** The time each counter covers in `wrangler.jsonc`. */
 const WAIT_SECONDS = 60;
 const DETAIL_PATH = /^\/(api\/)?(buildings|managers)\/./;
 
-/** The app's own pages send this header with every request for data. Most scripts do not. */
-const comesFromOurPages = (request: Request) => request.headers.get("sec-fetch-site") === "same-origin";
+/**
+ * Browsers say by themselves whether one of our own pages asks. A script can claim the same, so this sorts requests and
+ * protects nothing by itself.
+ */
+function comesFromOurPages(request: Request, url: URL): boolean {
+  const site = request.headers.get("sec-fetch-site");
+  if (site !== null) return site === "same-origin";
+  // Safari before 16.4 does not send it.
+  return request.headers.get("referer")?.startsWith(`${url.origin}/`) ?? false;
+}
 
 /** One home holds a whole block of IPv6 addresses, so the first half of the address stands for the visitor. */
 export function visitorOf(address: string): string {
@@ -30,15 +43,23 @@ export function visitorOf(address: string): string {
 
 const isThisComputer = (address: string) => address === "127.0.0.1" || address === "::1";
 
-function counterFor(request: Request, url: URL): { counter: keyof LimitEnv; amount: number } {
-  const { pathname, searchParams } = url;
-  if (pathname.startsWith("/map/")) return { counter: "MAP_LIMIT", amount: 1 };
+/** What a request weighs. Only a list weighs more than one. */
+function weightOf({ pathname, searchParams }: URL, rowsPerCount: number): number {
+  if (!LIST_PATHS.has(pathname)) return 1;
+  const rows = Number(searchParams.get("limit")) || ROWS_PER_COUNT;
+  return Math.max(1, Math.ceil(Math.min(rows, MOST_ROWS) / rowsPerCount));
+}
+
+function counterFor(request: Request, url: URL): { counter: keyof LimitEnv; weight: number } {
+  const { pathname } = url;
+  if (pathname.startsWith("/map/")) return { counter: "MAP_LIMIT", weight: 1 };
   const isData = pathname.startsWith("/api/");
-  const rows = Number(searchParams.get("limit"));
-  const amount = isData && rows > ROWS_IN_ONE_COUNT ? Math.ceil(rows / ROWS_IN_ONE_COUNT) : 1;
-  if (isData && !comesFromOurPages(request)) return { counter: "OUTSIDER_LIMIT", amount };
-  if (DETAIL_PATH.test(pathname)) return { counter: "DETAIL_LIMIT", amount: 1 };
-  return { counter: isData ? "LIST_LIMIT" : "PAGE_LIMIT", amount };
+  if (isData && !comesFromOurPages(request, url)) {
+    return { counter: "OUTSIDER_LIMIT", weight: weightOf(url, ROWS_PER_OUTSIDER_COUNT) };
+  }
+  if (DETAIL_PATH.test(pathname)) return { counter: "DETAIL_LIMIT", weight: 1 };
+  if (isData) return { counter: "LIST_LIMIT", weight: weightOf(url, ROWS_PER_COUNT) };
+  return { counter: "PAGE_LIMIT", weight: 1 };
 }
 
 function tooManyRequests(isData: boolean): Response {
@@ -54,9 +75,9 @@ export async function refuseTooMany(request: Request, env: LimitEnv): Promise<Re
   // Cloudflare sets the header on every request that comes over the internet.
   if (!address || isThisComputer(address)) return null;
   const url = new URL(request.url);
-  const { counter, amount } = counterFor(request, url);
+  const { counter, weight } = counterFor(request, url);
   try {
-    const outcome = await env[counter]?.limit({ key: visitorOf(address), delta: amount });
+    const outcome = await env[counter]?.limit({ key: visitorOf(address), delta: weight });
     if (outcome?.success === false) return tooManyRequests(url.pathname.startsWith("/api/"));
   } catch (error) {
     // The site matters more than the count.

@@ -51,6 +51,32 @@ describe("the limits for one visitor", () => {
     expect(calls.map(({ counter }) => counter)).toEqual(["OUTSIDER_LIMIT", "OUTSIDER_LIMIT"]);
   });
 
+  it("weigh rows more heavily there", async () => {
+    const { env, calls } = counters();
+    await refuseTooMany(visit("/api/buildings?limit=200"), env);
+    await refuseTooMany(visit("/api/buildings"), env);
+    expect(calls.map(({ delta }) => delta)).toEqual([20, 5]);
+  });
+
+  it.each(["1e99", "Infinity", "-5", "abc"])(
+    "count a list of %s rows with a number the counter takes",
+    async (rows) => {
+      const { env, calls } = counters();
+      await refuseTooMany(visit(`/api/buildings?limit=${rows}`, OUR_PAGES), env);
+      await refuseTooMany(visit(`/api/buildings/1000410001?limit=${rows}`, OUR_PAGES), env);
+      expect(calls[0]?.delta).toBeGreaterThanOrEqual(1);
+      expect(calls[0]?.delta).toBeLessThanOrEqual(10);
+      expect(calls[1]?.delta).toBe(1);
+    },
+  );
+
+  it("know our own pages in a browser that does not name the asking site", async () => {
+    const { env, calls } = counters();
+    await refuseTooMany(visit("/api/managers", { referer: `${SITE}/managers` }), env);
+    await refuseTooMany(visit("/api/managers", { referer: `${SITE}.example.com/` }), env);
+    expect(calls.map(({ counter }) => counter)).toEqual(["LIST_LIMIT", "OUTSIDER_LIMIT"]);
+  });
+
   it("answer 429 and say how long to wait", async () => {
     const { env } = counters({ isFull: true });
     const data = await refuseTooMany(visit("/api/buildings"), env);

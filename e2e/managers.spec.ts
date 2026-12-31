@@ -115,3 +115,17 @@ test.describe("on a phone", () => {
     expect(await smallTargets(page)).toEqual([]);
   });
 });
+
+test("a visitor who asks too often is told to wait, and then gets the list", async ({ page }) => {
+  let asked = 0;
+  await page.route("**/api/managers", (route) => {
+    asked += 1;
+    if (asked === 1) return route.fulfill({ status: 429, headers: { "retry-after": "3" }, json: { error: "Busy" } });
+    return route.fulfill({ json: { total: 2, managers: MANAGERS } });
+  });
+  await page.goto("/managers");
+  const notice = page.getByRole("status").filter({ hasText: "The rest loads within a minute" });
+  await expect(notice).toBeVisible();
+  await expect(page.getByText(MANAGERS[0]?.entityName ?? "").first()).toBeVisible();
+  await expect(notice).toBeHidden();
+});

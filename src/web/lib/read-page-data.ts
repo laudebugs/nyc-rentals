@@ -1,5 +1,6 @@
 import { notFound } from "@tanstack/react-router";
 import { createIsomorphicFn } from "@tanstack/react-start";
+import { fetchWhenAllowed } from "./fetch-when-allowed";
 import type { FirstAnswer } from "./useJson";
 
 /** Keeps a list from being read again each time a filter changes the address. The filtered list is another answer. */
@@ -11,7 +12,7 @@ const askApi = createIsomorphicFn()
     const { answerApiForPage } = await import("../../worker/page-api");
     return answerApiForPage(address);
   })
-  .client((address: string) => fetch(address));
+  .client((address: string) => fetchWhenAllowed(address));
 
 /**
  * Reads what a page is about before it is drawn, so that its title and words are in the HTML that search engines read.

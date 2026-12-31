@@ -4,7 +4,7 @@ import { EmptyState } from "../../components/EmptyState";
 import { LoadingRows } from "../../components/LoadingRows";
 import { Notice } from "../../components/Notice";
 import { Pager } from "../../components/Pager";
-import { MOST_PAGES } from "../explorer/search";
+import { MOST_PAGES, PAGE_SIZE } from "../explorer/search";
 
 export interface ResultStateProps {
   isLoading: boolean;
@@ -48,8 +48,6 @@ export function ResultState(props: ResultStateProps) {
     </div>
   );
 }
-
-export const PAGE_SIZE = 50;
 
 /** Pages below a list, once it has more than one. */
 export function ListPager(props: { label: string; total: number; page: number; onChange: (page: number) => void }) {

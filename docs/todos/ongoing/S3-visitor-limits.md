@@ -14,7 +14,7 @@
 
 ## Goal
 
-Copying the whole database takes days instead of minutes, while people and search engines notice nothing.
+A script that copies the data gets slowed down, while people and search engines notice nothing. A script that imitates a browser can still read the short lists within minutes, and the full details of every building in about 32 hours. Stopping that takes Cloudflare's bot settings or accounts.
 
 ## Context
 

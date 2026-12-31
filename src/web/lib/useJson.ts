@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { fetchWhenAllowed } from "./fetch-when-allowed";
 
 interface JsonState<Data> {
   /** The last answer. It stays while the next one is on its way, so the page does not go blank. */
@@ -9,8 +10,6 @@ interface JsonState<Data> {
   /** The API answered that it holds no such thing, so asking again is no use. */
   isMissing: boolean;
 }
-
-import { fetchWhenAllowed } from "./fetch-when-allowed";
 
 /** An answer that came with the page, so the browser does not ask for it again. */
 export interface FirstAnswer<Data> {
