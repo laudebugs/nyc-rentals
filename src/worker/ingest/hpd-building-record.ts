@@ -289,8 +289,8 @@ async function fetchCityFindings(
 }
 
 /**
- * Fails when a total is less than half of what the table holds. The city then sent only part of a dataset, and the
- * buildings without rows would get counts of 0.
+ * Fails when a total is less than half of what the table holds. Then the city sent only part of a dataset, or the
+ * buildings table lost rows. Without this check, buildings without city rows would get counts of 0.
  */
 async function assertNoSharpDrop(db: D1Database, findings: CityFindings): Promise<void> {
   const stored = await db
@@ -314,7 +314,7 @@ async function assertNoSharpDrop(db: D1Database, findings: CityFindings): Promis
   ];
   for (const total of totals) {
     if (total.found < total.stored / 2) {
-      throw new Error(`The city sent ${total.found} ${total.name}, but the table holds ${total.stored}`);
+      throw new Error(`Matched only ${total.found} ${total.name}, but building_record holds ${total.stored}`);
     }
   }
 }

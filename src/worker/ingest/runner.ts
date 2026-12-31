@@ -158,16 +158,14 @@ async function markRunFinished(
 
   // A manual run leaves the schedule alone, or one at noon would make the next morning's cron skip the pipeline.
   const nextDueAt =
-    trigger === "manual"
-      ? pipeline.nextDueAt
-      : new Date(startedMs + pipeline.cadenceHours * HOUR_MS - DUE_EARLY_MS).toISOString();
+    trigger === "manual" ? null : new Date(startedMs + pipeline.cadenceHours * HOUR_MS - DUE_EARLY_MS).toISOString();
   const nextCursorJson = resolveNextCursorJson(false, result.nextCursor, previousCursor);
 
   await db
     .prepare(
       `UPDATE ingestion_pipelines
        SET last_run_id = ?, last_status = 'succeeded', last_run_at = ?, last_success_at = ?,
-           next_due_at = ?, cursor_json = ?
+           next_due_at = COALESCE(?, next_due_at), cursor_json = ?
        WHERE pipeline_id = ?`,
     )
     .bind(runId, finishedIso, finishedIso, nextDueAt, nextCursorJson, pipeline.pipelineId)

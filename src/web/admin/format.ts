@@ -54,7 +54,11 @@ export function classifyPipelineHealth(pipeline: IngestionPipelineItem, nowMs = 
   if (!pipeline.lastRunAt) return { tone: "warn", label: "Never run" };
 
   if (pipeline.nextDueAt) {
-    const dueMs = Date.parse(pipeline.nextDueAt);
+    // A manual run does not move the due time, so a pipeline is on time while its last success is recent enough.
+    const freshUntilMs = pipeline.lastSuccessAt
+      ? Date.parse(pipeline.lastSuccessAt) + pipeline.cadenceHours * MS_PER_HOUR
+      : 0;
+    const dueMs = Math.max(Date.parse(pipeline.nextDueAt), freshUntilMs);
     if (Number.isFinite(dueMs) && dueMs + OVERDUE_GRACE_MS < nowMs) {
       return { tone: "warn", label: "Overdue" };
     }

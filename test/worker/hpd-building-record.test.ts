@@ -301,9 +301,9 @@ describe("daily HPD building record", () => {
   });
 
   it.each([
-    ["wvxf-dwi5", violation, "The city sent 1 open violations, but the table holds 3"],
-    ["ygpa-z7cr", heatProblem, "The city sent 1 heat complaints, but the table holds 3"],
-    ["wz6d-d3jb", datedBedbugReport, "The city sent 1 buildings with a bedbug report, but the table holds 3"],
+    ["wvxf-dwi5", violation, "Matched only 1 open violations, but building_record holds 3"],
+    ["ygpa-z7cr", heatProblem, "Matched only 1 heat complaints, but building_record holds 3"],
+    ["wz6d-d3jb", datedBedbugReport, "Matched only 1 buildings with a bedbug report, but building_record holds 3"],
   ] as const)("keeps the old rows when %s suddenly holds less than half", async (datasetId, cityRow, errorMessage) => {
     const buildings = ["100", "101", "102"].map((id) => registered(`1000010${id}`, id));
     addBuildings(buildings);
