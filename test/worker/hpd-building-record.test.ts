@@ -73,11 +73,15 @@ function addBuildings(buildings: Building[]) {
   }
 }
 
-function runPipeline(cityRows: Partial<Record<CityDatasetId, CityRow[]>>) {
+function runPipeline(
+  cityRows: Partial<Record<CityDatasetId, CityRow[]>>,
+  { now = `${TODAY}T07:00:00Z`, dryRun = false } = {},
+) {
   return runPipelineById(createSqliteD1Adapter(db), "hpd-building-record", {
     trigger: "cron",
+    dryRun,
     fetchImpl: createFakeCityFetch(cityRows),
-    nowMs: Date.parse(`${TODAY}T07:00:00Z`),
+    nowMs: Date.parse(now),
   });
 }
 
@@ -95,6 +99,7 @@ describe("daily HPD building record", () => {
       registered("3011770007", "388918"),
       registered("3017157503", "842965"),
       registered("4000010001", "500"),
+      { bbl: "4000010002", hpd_building_id: null, hpd_registration_id: "R501" },
       unregistered("5000010001"),
     ];
     const violations = [
@@ -105,6 +110,8 @@ describe("daily HPD building record", () => {
       // The city gives this row a BBL that is not in the table, so only its lot leads to the building.
       violation({ buildingid: "809510", bbl: "3011770011", boroid: "3", block: "1177", lot: "7" }),
       violation({ buildingid: "842965", bbl: "0", boroid: "3", block: "1715", lot: "7503" }),
+      // A second HPD building on a lot: its ID is not in the table, but its BBL is.
+      violation({ buildingid: "998", block: "9999" }),
       violation({ buildingid: "999", bbl: "5000010001", boroid: "5", block: "1", lot: "1" }),
     ];
     const complaints = [
@@ -112,6 +119,7 @@ describe("daily HPD building record", () => {
       heatProblem({ complaint_id: "C1" }),
       heatProblem({ received_date: "2025-12-31T00:00:00.000" }),
       heatProblem({ received_date: "2025-12-30T00:00:00.000" }),
+      heatProblem({ received_date: "2027-01-01T00:00:00.000" }),
       heatProblem({ major_category: "PLUMBING" }),
       heatProblem({ building_id: "809510", bbl: "3011770011", borough: "BROOKLYN", block: "1177", lot: "7" }),
     ];
@@ -122,7 +130,7 @@ describe("daily HPD building record", () => {
         filling_period_end_date: "2026-10-31",
         infested_dwelling_unit_count: "2",
       }),
-      bedbugReport({ building_id: "500", bbl: "4000010001", filing_date: "2024-12-01" }),
+      bedbugReport({ building_id: "998", bbl: "4000010001", filing_date: "2024-12-01" }),
     ];
     addBuildings(buildings);
 
@@ -133,7 +141,7 @@ describe("daily HPD building record", () => {
       aggregateBuildingRecords(buildings, { violations, complaints, bedbugs, checkedAt: TODAY }),
     );
     expect(readRecord(BBL)).toMatchObject({
-      open_violations_total: 3,
+      open_violations_total: 4,
       heat_complaints_12m: 2,
       bedbug_infested_units: 2,
       bedbug_filing_year: 2026,
@@ -218,6 +226,36 @@ describe("daily HPD building record", () => {
       "wz6d-d3jb": Array.from({ length: 5000 }, () => bedbugReport({ filing_date: "2025-12-30" })),
     });
     expect(run).toMatchObject({ status: "failed", errorMessage: expect.stringContaining("returned 5000 rows") });
+    expect(readRecords()).toEqual([]);
+  });
+
+  it("dates an evening run with New York's day, and looks back one year from it", async () => {
+    addBuildings([registered(BBL, HPD_ID)]);
+    await runPipeline(
+      { "ygpa-z7cr": [heatProblem({ received_date: "2026-01-15T00:00:00.000" })] },
+      { now: "2027-01-16T01:00:00Z" },
+    );
+    expect(readRecord(BBL)).toMatchObject({ heat_complaints_12m: 1, complaints_checked_at: "2027-01-15" });
+  });
+
+  it("looks back to 28 February from a leap day", async () => {
+    addBuildings([registered(BBL, HPD_ID)]);
+    await runPipeline(
+      {
+        "ygpa-z7cr": [
+          heatProblem({ received_date: "2027-02-28T00:00:00.000" }),
+          heatProblem({ received_date: "2027-02-27T00:00:00.000" }),
+        ],
+      },
+      { now: "2028-02-29T07:00:00Z" },
+    );
+    expect(readRecord(BBL)?.heat_complaints_12m).toBe(1);
+  });
+
+  it("writes nothing in a dry run", async () => {
+    addBuildings([registered(BBL, HPD_ID), unregistered("5000010001")]);
+    const run = await runPipeline({ "wvxf-dwi5": [violation({})] }, { dryRun: true });
+    expect(run).toMatchObject({ status: "dry_run", recordsFetched: 1, recordsUpserted: 2 });
     expect(readRecords()).toEqual([]);
   });
 

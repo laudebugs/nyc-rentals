@@ -20,7 +20,7 @@ const BEDBUGS_URL = "https://data.cityofnewyork.us/resource/wz6d-d3jb.json";
 
 /** Each building adds its ID, BBL and lot to the request URL. 40 buildings give about 4,400 characters. */
 const BUILDINGS_PER_RUN = 40;
-/** 40 buildings gave at most 454 rows in a sample of 600, so a full page means that something is wrong. */
+/** On 2026-12-31 the largest batch of 40 buildings had 1,892 rows, so a full page means that something is wrong. */
 const CITY_ROW_LIMIT = 5_000;
 
 const BOROUGH_CODE_BY_CITY_NAME = new Map(
@@ -116,6 +116,11 @@ function onAnyLot(bbls: string[], boroughColumn: string, toCityBorough: (code: s
       return `(${boroughColumn}='${borough}' AND block='${block}' AND lot='${lot}')`;
     })
     .join(" OR ");
+}
+
+/** The date as YYYY-MM-DD, which is how Canadian English writes it. The importer uses New York's date too. */
+function dateInNewYork(isoTimestamp: string): string {
+  return new Date(isoTimestamp).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 }
 
 /** The same day one year before. 29 February becomes 28 February. */
@@ -366,7 +371,7 @@ export const runHpdBuildingRecord: PipelineHandler = async (ctx) => {
     );
   }
 
-  const checkedOn = ctx.nowIso.slice(0, 10);
+  const checkedOn = dateInNewYork(ctx.nowIso);
   const registered = batch.filter((building) => building.isRegistered);
   const unregistered = batch.filter((building) => !building.isRegistered);
 
