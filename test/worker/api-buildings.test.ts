@@ -10,7 +10,8 @@ import type {
   TransitResponse,
 } from "../../src/shared/types";
 import { type ApiEnv, handleApiRoute } from "../../src/worker/api-router";
-import { createSqliteD1Adapter, seedFixtureDatabase } from "./fixture";
+import { seedFixtureDatabase } from "./fixture";
+import { createSqliteD1Adapter } from "./sqlite-d1";
 
 describe("D1 REST API endpoints (/api/*)", () => {
   let sqlite: DatabaseSync;

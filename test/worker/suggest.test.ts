@@ -2,7 +2,8 @@ import type { DatabaseSync } from "node:sqlite";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { SuggestResponse } from "../../src/shared/types";
 import { handleSuggest } from "../../src/worker/api/suggest";
-import { createSqliteD1Adapter, seedFixtureDatabase } from "./fixture";
+import { seedFixtureDatabase } from "./fixture";
+import { createSqliteD1Adapter } from "./sqlite-d1";
 
 const cityFeature = (housenumber: string, bbl: string) => ({
   geometry: { coordinates: [-73.9575, 40.7185] },

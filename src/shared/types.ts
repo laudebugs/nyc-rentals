@@ -425,3 +425,55 @@ export type Suggestion =
 export interface SuggestResponse {
   suggestions: Suggestion[];
 }
+
+export type IngestionCadence = "daily" | "weekly" | "monthly" | "manual";
+export type IngestionRunStatus = "running" | "succeeded" | "failed" | "dry_run";
+
+export interface IngestionPipelineItem {
+  pipelineId: string;
+  name: string;
+  description: string;
+  cadence: IngestionCadence;
+  cadenceHours: number;
+  enabled: boolean;
+  sourceUrl: string;
+  lastRunId: string | null;
+  lastStatus: IngestionRunStatus | null;
+  lastRunAt: string | null;
+  lastSuccessAt: string | null;
+  nextDueAt: string | null;
+}
+
+export interface IngestionRunItem {
+  runId: string;
+  pipelineId: string;
+  trigger: "cron" | "manual";
+  dryRun: boolean;
+  status: IngestionRunStatus;
+  triggeredBy: string | null;
+  startedAt: string;
+  finishedAt: string | null;
+  durationMs: number | null;
+  recordsFetched: number;
+  recordsUpserted: number;
+  recordsSkipped: number;
+  errorMessage: string | null;
+  meta: Record<string, unknown> | null;
+}
+
+export interface AdminOverviewResponse {
+  operator: {
+    email: string;
+    authMode: "cloudflare-access" | "local-dev";
+  };
+  summary: {
+    totalPipelines: number;
+    enabledPipelines: number;
+    failingPipelines: number;
+    neverRunPipelines: number;
+    totalSourceRecords: number;
+  };
+  pipelines: IngestionPipelineItem[];
+  recentRuns: IngestionRunItem[];
+  sources: MetaResponse["sources"];
+}

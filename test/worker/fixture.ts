@@ -2,29 +2,6 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-export function createSqliteD1Adapter(db: DatabaseSync): D1Database {
-  return {
-    prepare(query: string) {
-      let boundValues: unknown[] = [];
-      const stmt = {
-        bind(...values: unknown[]) {
-          boundValues = values;
-          return stmt;
-        },
-        async first<T = Record<string, unknown>>() {
-          const row = db.prepare(query).get(...(boundValues as never[])) as T | undefined;
-          return row ?? null;
-        },
-        async all<T = Record<string, unknown>>() {
-          const results = db.prepare(query).all(...(boundValues as never[])) as T[];
-          return { results, success: true, meta: {} };
-        },
-      };
-      return stmt;
-    },
-  } as unknown as D1Database;
-}
-
 const SEED_SQL = `
   INSERT INTO buildings (
     bbl, bin, borough, address, zipcode, latitude, longitude, lat_bucket, lon_bucket,
