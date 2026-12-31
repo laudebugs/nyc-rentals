@@ -8,7 +8,7 @@ import {
 } from "../../scripts/ingest/ingest_building_record.mjs";
 import { fetchSocrataBatches } from "../../scripts/ingest/socrata.mjs";
 
-/** The columns that each dataset published on 2026-12-31, of those near what the import asks for. */
+/** Some of the columns that each dataset published on 2026-12-31. */
 const PUBLISHED_COLUMNS = {
   "wvxf-dwi5": "violationid buildingid boroid boro block lot class inspectiondate violationstatus bin bbl",
   "ygpa-z7cr": "received_date complaint_id building_id borough block lot major_category minor_category bin bbl",

@@ -96,7 +96,7 @@ export function benchmarkSources(
       href: hudZipSafmr.sourceUrl,
     },
     acsRentPaid?.rentAll && {
-      words: `People in the few blocks around this building (its census tract) paid ${describeRentPaid(acsRentPaid.rentAll)} in the middle, from the ${acsRentPaid.fiscalYear} census survey. That covers homes of all sizes and long-term tenants, so new leases usually cost more.`,
+      words: `Middle rent paid in the few blocks around this building (its census tract): ${describeRentPaid(acsRentPaid.rentAll)}, from the ${acsRentPaid.fiscalYear} census survey. That covers homes of all sizes and long-term tenants, so new leases usually cost more.`,
       href: acsRentPaid.sourceUrl,
     },
   ];

@@ -201,7 +201,8 @@ async function fetchBuildingDetailRows(db: D1Database, bbl: string, { borough, z
     .prepare("SELECT * FROM building_nearest_transit WHERE bbl = ? ORDER BY walk_minutes ASC")
     .bind(bbl)
     .all<Record<string, unknown>>();
-  // The survey withholds the figure of some tracts. Those get none, because another tract's rent would mislead.
+  // Only the building's own tract counts, because another tract's rent would mislead. rent_all is NULL where the
+  // survey withholds a figure.
   const acsQuery = censusTract
     ? db
         .prepare(

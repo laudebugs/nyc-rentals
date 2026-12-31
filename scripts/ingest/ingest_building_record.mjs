@@ -73,7 +73,6 @@ export function isHeatOrHotWaterComplaint(row) {
   return HEAT_CATEGORY_RE.test(major) || HEAT_CATEGORY_RE.test(minor) || HEAT_CATEGORY_RE.test(complaintType);
 }
 
-// "filling_period_end_date" is how the city spells this column.
 function parseFilingYear(row) {
   const dateStr =
     parseIsoDate(row.filling_period_end_date) ??
@@ -364,7 +363,7 @@ function parseCliArgs(argv) {
   return opts;
 }
 
-/** Downloads the three city datasets side by side. */
+/** Downloads open violations, the heat complaints of the 12 months before `checkedAt`, and every bedbug report. */
 export async function fetchRecordInputs(checkedAt, fetchOptions = {}) {
   const heatCutoff = subtractMonthsIso(checkedAt, HEAT_WINDOW_MONTHS);
   const [violations, complaints, bedbugs] = await Promise.all([
@@ -386,6 +385,7 @@ export async function fetchRecordInputs(checkedAt, fetchOptions = {}) {
     ),
     fetchSocrataBatches(
       SOCRATA_ENDPOINTS.bedbugs,
+      // "filling_period_end_date" is the city's own spelling. "filing_..." fails with HTTP 400.
       { $select: "building_id,bbl,infested_dwelling_unit_count,filing_date,filling_period_end_date" },
       fetchOptions,
     ),

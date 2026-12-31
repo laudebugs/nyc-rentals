@@ -343,8 +343,8 @@ describe("D1 REST API endpoints (/api/*)", () => {
     const { data } = await fetchJson<BuildingDetailResponse>("/api/buildings/4030000020");
     expect(data.building.ownerTier).toBe("unknown");
     expect(data.entities.map(({ displayName }) => displayName)).toEqual(["Rose Associates", "Akam Associates Inc"]);
-    const { data: others } = await fetchJson<BuildingDetailResponse>("/api/buildings/1010007501");
-    expect(others.building.ownerTier).toBe("large");
+    const { data: realLandlord } = await fetchJson<BuildingDetailResponse>("/api/buildings/1010007501");
+    expect(realLandlord.building.ownerTier).toBe("large");
   });
 
   it("returns 404 for unknown BBL and unknown manager slug", async () => {
