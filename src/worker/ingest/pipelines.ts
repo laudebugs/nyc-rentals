@@ -1,49 +1,26 @@
 import { SPATIAL_BUCKET_SCALE } from "../api/query-helpers";
-
-interface PipelineExecutionContext {
-  db: D1Database;
-  fetchImpl: typeof fetch;
-  cursor: Record<string, unknown> | null;
-  dryRun: boolean;
-  nowIso: string;
-}
-
-interface PipelineExecutionResult {
-  recordsFetched: number;
-  recordsUpserted: number;
-  recordsSkipped: number;
-  nextCursor: Record<string, unknown> | null;
-  summary: string;
-  sourceTable: string;
-  sourceTitle: string;
-  sourceUrl: string;
-}
-
-type PipelineHandler = (ctx: PipelineExecutionContext) => Promise<PipelineExecutionResult>;
+import { runHousingAnywhereNyc } from "./housinganywhere";
+import { runHpdBuildingRecord } from "./hpd-building-record";
+import {
+  BOROUGH_BY_CODE,
+  buildSocrataUrl,
+  FETCH_TIMEOUT_MS,
+  fetchJson,
+  makeBbl,
+  type PipelineHandler,
+  runStatementChunks,
+  toFiniteNumber,
+} from "./pipeline-helpers";
 
 const NYCHDC_RERENTALS_URL = "https://www.nychdc.com/find-re-rentals";
 const HOUSING_CONNECT_URL = "https://data.cityofnewyork.us/resource/vy5i-a666.json?$limit=250";
 const CITIBIKE_GBFS_URL = "https://gbfs.citibikenyc.com/gbfs/en/station_information.json";
-const HPD_VIOLATIONS_BASE = "https://data.cityofnewyork.us/resource/wvxf-dwi5.json";
-const HPD_HEAT_BASE = "https://data.cityofnewyork.us/resource/ygpa-z7cr.json";
-const HPD_BEDBUGS_BASE = "https://data.cityofnewyork.us/resource/wz6d-d3jb.json";
 const ACRIS_MASTER_BASE = "https://data.cityofnewyork.us/resource/bnx9-e6tj.json";
 const ACRIS_LEGALS_BASE = "https://data.cityofnewyork.us/resource/8h5j-fqxa.json";
 
 const WORKER_BATCH_LIMIT = 250;
-const D1_STATEMENT_CHUNK_SIZE = 50;
-const HPD_BBL_BATCH_SIZE = 40;
 // Keeps Socrata $where IN(...) query length safely below URL limits and matches master fetch size.
 const MAX_ACRIS_DEEDS_PER_RUN = 50;
-const FETCH_TIMEOUT_MS = 15_000;
-
-const BOROUGH_BY_CODE: Record<string, string> = {
-  "1": "Manhattan",
-  "2": "Bronx",
-  "3": "Brooklyn",
-  "4": "Queens",
-  "5": "Staten Island",
-};
 
 const BOROUGH_ALIASES: Record<string, string> = {
   manhattan: "Manhattan",
@@ -69,15 +46,6 @@ function normalizeBorough(raw: unknown): string | null {
   return BOROUGH_ALIASES[cleaned] ?? BOROUGH_BY_CODE[cleaned] ?? null;
 }
 
-function toFiniteNumber(raw: unknown): number | null {
-  if (typeof raw === "number" && Number.isFinite(raw)) return raw;
-  if (typeof raw === "string" && raw.trim() !== "") {
-    const parsed = Number(raw);
-    if (Number.isFinite(parsed)) return parsed;
-  }
-  return null;
-}
-
 function toNonEmptyString(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
   const trimmed = raw.trim();
@@ -101,23 +69,6 @@ function resolveSafeUrl(raw: unknown, base: string): string | null {
   }
 }
 
-function makeBbl(boroughCode: unknown, block: unknown, lot: unknown): string | null {
-  const boro = String(boroughCode ?? "").trim();
-  const blockNum = Number(block);
-  const lotNum = Number(lot);
-  if (!["1", "2", "3", "4", "5"].includes(boro)) return null;
-  if (!Number.isInteger(blockNum) || blockNum <= 0 || !Number.isInteger(lotNum) || lotNum <= 0) return null;
-  return `${boro}${String(blockNum).padStart(5, "0")}${String(lotNum).padStart(4, "0")}`;
-}
-
-function buildSocrataUrl(base: string, params: Record<string, string>): string {
-  const url = new URL(base);
-  for (const [key, value] of Object.entries(params)) {
-    url.searchParams.set(key, value);
-  }
-  return url.toString();
-}
-
 function isSafeSoqlTimestamp(value: string): boolean {
   return /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}(\.\d+)?)?$/.test(value);
 }
@@ -126,30 +77,12 @@ function isSafeDocId(value: string): boolean {
   return /^[A-Za-z0-9_-]{4,32}$/.test(value);
 }
 
-async function runStatementChunks(db: D1Database, statements: D1PreparedStatement[]): Promise<void> {
-  for (let i = 0; i < statements.length; i += D1_STATEMENT_CHUNK_SIZE) {
-    const chunk = statements.slice(i, i + D1_STATEMENT_CHUNK_SIZE);
-    await db.batch(chunk);
-  }
-}
-
 function parseNychdcRerentalsHtml(html: string): Array<Record<string, unknown>> {
   const match = html.match(/<script[^>]*data-drupal-selector="drupal-settings-json"[^>]*>([\s\S]*?)<\/script>/i);
   if (!match?.[1]) return [];
   const parsed = JSON.parse(match[1]) as { properties?: unknown };
   if (!Array.isArray(parsed.properties)) return [];
   return parsed.properties.filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object"));
-}
-
-async function fetchJson<T>(fetchImpl: typeof fetch, url: string): Promise<T> {
-  const response = await fetchImpl(url, {
-    headers: { accept: "application/json", "user-agent": "nyc-rentals-ingest/1.0" },
-    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-  });
-  if (!response.ok) {
-    throw new Error(`HTTP ${response.status} from ${url}`);
-  }
-  return (await response.json()) as T;
 }
 
 const runNychdcRerentals: PipelineHandler = async (ctx) => {
@@ -258,17 +191,18 @@ const runHousingConnectLotteries: PipelineHandler = async (ctx) => {
     recordsUpserted += 1;
     if (ctx.dryRun) continue;
 
+    // The city publishes no address or BBL here, so an update leaves the stored ones alone.
+    // A missing unit count stays NULL, because 0 would claim that there are none.
     statements.push(
       ctx.db
         .prepare(
           `INSERT INTO affordable_pathways (
-             pathway_id, bbl, pathway_kind, project_name, address_raw, borough, zip,
+             pathway_id, pathway_kind, project_name, borough, zip,
              eli_units, vli_units, li_units, mi_units, mid_units, total_affordable_units,
              lottery_url, lottery_end_date, open_now, waiting_list, source_url, retrieved_on
-           ) VALUES (?, ?, 'open-lottery', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
+           ) VALUES (?, 'open-lottery', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
            ON CONFLICT(pathway_id) DO UPDATE SET
              project_name = excluded.project_name,
-             address_raw = excluded.address_raw,
              borough = excluded.borough,
              zip = excluded.zip,
              eli_units = excluded.eli_units,
@@ -284,16 +218,14 @@ const runHousingConnectLotteries: PipelineHandler = async (ctx) => {
         )
         .bind(
           `hc:${lotteryId}`,
-          toNonEmptyString(row.bbl),
           projectName,
-          toNonEmptyString(row.address),
           borough,
           zip,
-          toFiniteNumber(row.extremely_low_income_units) ?? 0,
-          toFiniteNumber(row.very_low_income_units) ?? 0,
-          toFiniteNumber(row.low_income_units) ?? 0,
-          toFiniteNumber(row.moderate_income_units) ?? 0,
-          toFiniteNumber(row.middle_income_units) ?? 0,
+          toFiniteNumber(row.applied_income_ami_ext_low),
+          toFiniteNumber(row.applied_income_ami_very_low),
+          toFiniteNumber(row.applied_income_ami_low),
+          toFiniteNumber(row.applied_income_ami_moderate),
+          toFiniteNumber(row.applied_income_ami_middle),
           totalUnits,
           `https://housingconnect.nyc.gov/PublicWeb/details/${lotteryId}`,
           endDate,
@@ -397,173 +329,6 @@ const runCitibikeStations: PipelineHandler = async (ctx) => {
     sourceTable: "transit_stops",
     sourceTitle: "Citi Bike GBFS Station Information",
     sourceUrl: CITIBIKE_GBFS_URL,
-  };
-};
-
-interface HpdBuildingCounts {
-  total: number;
-  a: number;
-  b: number;
-  c: number;
-  heat12m: number;
-  bedbugsLatest: number | null;
-  bedbugYear: number | null;
-}
-
-const runHpdBuildingRecord: PipelineHandler = async (ctx) => {
-  const lastBbl = typeof ctx.cursor?.lastBbl === "string" ? ctx.cursor.lastBbl : "";
-  const bblQuery = await ctx.db
-    .prepare("SELECT bbl FROM buildings WHERE bbl > ? ORDER BY bbl ASC LIMIT ?")
-    .bind(lastBbl, HPD_BBL_BATCH_SIZE)
-    .all<{ bbl: string }>();
-
-  let bbls = (bblQuery.results ?? []).map((row) => row.bbl).filter((b) => /^\d{10}$/.test(b));
-  let wrapped = false;
-  if (bbls.length === 0 && lastBbl !== "") {
-    const restartQuery = await ctx.db
-      .prepare("SELECT bbl FROM buildings ORDER BY bbl ASC LIMIT ?")
-      .bind(HPD_BBL_BATCH_SIZE)
-      .all<{ bbl: string }>();
-    bbls = (restartQuery.results ?? []).map((row) => row.bbl).filter((b) => /^\d{10}$/.test(b));
-    wrapped = true;
-  }
-
-  if (bbls.length === 0) {
-    return {
-      recordsFetched: 0,
-      recordsUpserted: 0,
-      recordsSkipped: 0,
-      nextCursor: { lastBbl: "" },
-      summary: "No buildings available in D1 for HPD building record sync.",
-      sourceTable: "building_record",
-      sourceTitle: "NYC HPD Violations, Heat & Bedbugs (Socrata)",
-      sourceUrl: HPD_VIOLATIONS_BASE,
-    };
-  }
-
-  const inClause = bbls.map((b) => `'${b}'`).join(",");
-  const oneYearAgo = new Date(Date.parse(ctx.nowIso) - 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-
-  const violationsUrl = buildSocrataUrl(HPD_VIOLATIONS_BASE, {
-    $select: "bbl,class,count(*) as cnt",
-    $where: `violationstatus='Open' AND bbl in(${inClause})`,
-    $group: "bbl,class",
-    $limit: "500",
-  });
-  const heatUrl = buildSocrataUrl(HPD_HEAT_BASE, {
-    $select: "bbl,count(*) as cnt",
-    $where: `receiveddate >= '${oneYearAgo}' AND bbl in(${inClause})`,
-    $group: "bbl",
-    $limit: "200",
-  });
-  const bedbugsUrl = buildSocrataUrl(HPD_BEDBUGS_BASE, {
-    $select: "bbl,infested_dwelling_unit_count,filing_date",
-    $where: `bbl in(${inClause})`,
-    $order: "filing_date DESC",
-    $limit: "200",
-  });
-
-  const [violations, heatRows, bedbugRows] = await Promise.all([
-    fetchJson<Array<{ bbl?: string; class?: string; cnt?: string }>>(ctx.fetchImpl, violationsUrl),
-    fetchJson<Array<{ bbl?: string; cnt?: string }>>(ctx.fetchImpl, heatUrl),
-    fetchJson<Array<{ bbl?: string; infested_dwelling_unit_count?: string; filing_date?: string }>>(
-      ctx.fetchImpl,
-      bedbugsUrl,
-    ),
-  ]);
-
-  const byBbl = new Map<string, HpdBuildingCounts>();
-  for (const bbl of bbls) {
-    byBbl.set(bbl, { total: 0, a: 0, b: 0, c: 0, heat12m: 0, bedbugsLatest: null, bedbugYear: null });
-  }
-
-  for (const row of violations) {
-    const entry = row.bbl ? byBbl.get(row.bbl) : undefined;
-    const count = toFiniteNumber(row.cnt) ?? 0;
-    if (!entry || count <= 0) continue;
-    const cls = String(row.class ?? "").toUpperCase();
-    entry.total += count;
-    if (cls === "A") entry.a += count;
-    else if (cls === "B") entry.b += count;
-    else if (cls === "C") entry.c += count;
-  }
-
-  for (const row of heatRows) {
-    const entry = row.bbl ? byBbl.get(row.bbl) : undefined;
-    const count = toFiniteNumber(row.cnt) ?? 0;
-    if (entry && count > 0) entry.heat12m = count;
-  }
-
-  for (const row of bedbugRows) {
-    const entry = row.bbl ? byBbl.get(row.bbl) : undefined;
-    if (!entry || entry.bedbugsLatest !== null) continue;
-    const infested = toFiniteNumber(row.infested_dwelling_unit_count);
-    if (infested !== null) {
-      entry.bedbugsLatest = infested;
-      const year = row.filing_date ? Number(String(row.filing_date).slice(0, 4)) : Number.NaN;
-      entry.bedbugYear = Number.isInteger(year) && year >= 2000 ? year : null;
-    }
-  }
-
-  const retrievedOn = ctx.nowIso.slice(0, 10);
-  const statements: D1PreparedStatement[] = [];
-  let recordsUpserted = 0;
-
-  for (const [bbl, counts] of byBbl.entries()) {
-    recordsUpserted += 1;
-    if (ctx.dryRun) continue;
-    statements.push(
-      ctx.db
-        .prepare(
-          `INSERT INTO building_record (
-             bbl, hpd_registered, open_violations_total, open_violations_a, open_violations_b, open_violations_c,
-             heat_complaints_12m, bedbug_infested_units, bedbug_filing_year,
-             violations_checked_at, complaints_checked_at, bedbug_checked_at
-           ) VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-           ON CONFLICT(bbl) DO UPDATE SET
-             open_violations_total = excluded.open_violations_total,
-             open_violations_a = excluded.open_violations_a,
-             open_violations_b = excluded.open_violations_b,
-             open_violations_c = excluded.open_violations_c,
-             heat_complaints_12m = excluded.heat_complaints_12m,
-             bedbug_infested_units = COALESCE(excluded.bedbug_infested_units, building_record.bedbug_infested_units),
-             bedbug_filing_year = COALESCE(excluded.bedbug_filing_year, building_record.bedbug_filing_year),
-             violations_checked_at = excluded.violations_checked_at,
-             complaints_checked_at = excluded.complaints_checked_at,
-             bedbug_checked_at = excluded.bedbug_checked_at`,
-        )
-        .bind(
-          bbl,
-          counts.total,
-          counts.a,
-          counts.b,
-          counts.c,
-          counts.heat12m,
-          counts.bedbugsLatest,
-          counts.bedbugYear,
-          retrievedOn,
-          retrievedOn,
-          retrievedOn,
-        ),
-    );
-  }
-
-  if (!ctx.dryRun && statements.length > 0) {
-    await runStatementChunks(ctx.db, statements);
-  }
-
-  const nextLastBbl = bbls.length < HPD_BBL_BATCH_SIZE && !wrapped ? "" : (bbls[bbls.length - 1] ?? "");
-  const totalFetched = violations.length + heatRows.length + bedbugRows.length;
-
-  return {
-    recordsFetched: totalFetched,
-    recordsUpserted,
-    recordsSkipped: 0,
-    nextCursor: { lastBbl: nextLastBbl },
-    summary: `Synced HPD violations, heat, and bedbugs for ${recordsUpserted} BBLs (cursor=${nextLastBbl || "wrapped"}).`,
-    sourceTable: "building_record",
-    sourceTitle: "NYC HPD Violations, Heat & Bedbugs (Socrata)",
-    sourceUrl: HPD_VIOLATIONS_BASE,
   };
 };
 
@@ -684,4 +449,5 @@ export const PIPELINE_HANDLERS: Record<string, PipelineHandler> = {
   "citibike-stations": runCitibikeStations,
   "hpd-building-record": runHpdBuildingRecord,
   "acris-recent-deeds": runAcrisRecentDeeds,
+  "housinganywhere-nyc": runHousingAnywhereNyc,
 };
