@@ -208,7 +208,7 @@ function AddressSearch({ search, onChange, onPickSuggestion }: FieldsProps & Pic
     <SearchField
       label="Address, ZIP code or manager"
       isLabelHidden
-      placeholder="Address, ZIP code or manager"
+      placeholder="Address, ZIP or manager"
       frameClass="address-search"
       words={draft}
       onWordsChange={(words) => {

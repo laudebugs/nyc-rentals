@@ -53,7 +53,7 @@ export function SuggestField({ suggestions, onChange, onBlur, after, ...rest }: 
               type="button"
               className="clear"
               tabIndex={-1}
-              aria-label={`Suggestions for ${rest.label}`}
+              aria-label="Show suggestions"
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => {
                 if (isShown) {
