@@ -1,8 +1,8 @@
 {
   "schemaVersion": "1.0.0",
   "id": "housinganywhere-nyc",
-  "name": "HousingAnywhere New York City Rentals",
-  "description": "Public Typesense multi_search index of NYC furnished apartments, studios, and rooms with forward-dated move-in availability and USD pricing.",
+  "name": "HousingAnywhere NYC Rentals",
+  "description": "Public Typesense multi_search index returning furnished NYC apartments, studios, and rooms with forward-dated availability and USD pricing.",
   "domain": "rentals",
   "origin": "https://housinganywhere.com",
   "browserEntryUrl": "https://housinganywhere.com/s/New-York--United-States",

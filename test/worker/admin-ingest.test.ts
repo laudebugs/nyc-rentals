@@ -493,6 +493,14 @@ describe("Ingestion runner & /api/admin endpoints", () => {
       lister_role: "owner",
       availability_tier: "claimed",
     });
+    const haCursor = db
+      .prepare("SELECT cursor_json FROM ingestion_pipelines WHERE pipeline_id = 'housinganywhere-nyc'")
+      .get() as { cursor_json: string };
+    expect(JSON.parse(haCursor.cursor_json)).toEqual({ page: 1, totalFound: 2, totalPages: 1 });
+    const haSource = db
+      .prepare("SELECT record_count FROM data_sources WHERE source_id = 'pipeline:housinganywhere-nyc'")
+      .get() as { record_count: number };
+    expect(haSource.record_count).toBe(2);
 
     // Running Cron 1 hour later must skip all 6 pipelines (next_due_at > now)
     const secondTick = await runDuePipelines(env.DB as D1Database, {
@@ -557,5 +565,19 @@ describe("Ingestion runner & /api/admin endpoints", () => {
     expect(toggleRes.status).toBe(200);
     const toggled = (await toggleRes.json()) as { pipeline: IngestionPipelineItem };
     expect(toggled.pipeline.enabled).toBe(false);
+
+    // Missing __PRELOADED_CONFIG__ in HousingAnywhere bootstrap fails cleanly with 502 and stores error_message
+    const badHaReq = new Request("http://localhost:3000/api/admin/pipelines/housinganywhere-nyc/run", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ dryRun: false }),
+    });
+    const badHaRes = await handleAdminRoute(badHaReq, env, {
+      fetchImpl: async () => new Response("<html>No config</html>", { status: 200 }),
+    });
+    expect(badHaRes.status).toBe(502);
+    const badHaBody = (await badHaRes.json()) as { run: IngestionRunItem };
+    expect(badHaBody.run.status).toBe("failed");
+    expect(badHaBody.run.errorMessage).toContain("__PRELOADED_CONFIG__");
   });
 });

@@ -1,6 +1,6 @@
 import { SPATIAL_BUCKET_SCALE } from "../api/query-helpers";
 import { runHousingAnywhereNyc } from "./housinganywhere";
-import type { PipelineHandler } from "./types";
+import { type PipelineHandler, runStatementChunks, toFiniteNumber } from "./types";
 
 const NYCHDC_RERENTALS_URL = "https://www.nychdc.com/find-re-rentals";
 const HOUSING_CONNECT_URL = "https://data.cityofnewyork.us/resource/vy5i-a666.json?$limit=250";
@@ -12,7 +12,6 @@ const ACRIS_MASTER_BASE = "https://data.cityofnewyork.us/resource/bnx9-e6tj.json
 const ACRIS_LEGALS_BASE = "https://data.cityofnewyork.us/resource/8h5j-fqxa.json";
 
 const WORKER_BATCH_LIMIT = 250;
-const D1_STATEMENT_CHUNK_SIZE = 50;
 const HPD_BBL_BATCH_SIZE = 40;
 // Keeps Socrata $where IN(...) query length safely below URL limits and matches master fetch size.
 const MAX_ACRIS_DEEDS_PER_RUN = 50;
@@ -48,15 +47,6 @@ function normalizeBorough(raw: unknown): string | null {
   const cleaned = raw.trim().toLowerCase();
   if (!cleaned) return null;
   return BOROUGH_ALIASES[cleaned] ?? BOROUGH_BY_CODE[cleaned] ?? null;
-}
-
-function toFiniteNumber(raw: unknown): number | null {
-  if (typeof raw === "number" && Number.isFinite(raw)) return raw;
-  if (typeof raw === "string" && raw.trim() !== "") {
-    const parsed = Number(raw);
-    if (Number.isFinite(parsed)) return parsed;
-  }
-  return null;
 }
 
 function toNonEmptyString(raw: unknown): string | null {
@@ -105,13 +95,6 @@ function isSafeSoqlTimestamp(value: string): boolean {
 
 function isSafeDocId(value: string): boolean {
   return /^[A-Za-z0-9_-]{4,32}$/.test(value);
-}
-
-async function runStatementChunks(db: D1Database, statements: D1PreparedStatement[]): Promise<void> {
-  for (let i = 0; i < statements.length; i += D1_STATEMENT_CHUNK_SIZE) {
-    const chunk = statements.slice(i, i + D1_STATEMENT_CHUNK_SIZE);
-    await db.batch(chunk);
-  }
 }
 
 function parseNychdcRerentalsHtml(html: string): Array<Record<string, unknown>> {

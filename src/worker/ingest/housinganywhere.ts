@@ -1,13 +1,15 @@
-import type { PipelineHandler } from "./types";
+import { type PipelineHandler, runStatementChunks, toFiniteNumber } from "./types";
 
 const BOOTSTRAP_URL = "https://housinganywhere.com/s/New-York--United-States";
+// Mirrors HousingAnywhere's live search filters + NYC 5-borough bounding box.
 const NYC_FILTER_BY =
   "(isSearchable:=true && isSyncedFromStudapart:!=true && exclusivityPartnerIDs:=0) && (_geoloc:(40.9176, -74.2591, 40.9176, -73.7004, 40.4774, -73.7004, 40.4774, -74.2591))";
 const PER_PAGE = 100;
-const D1_CHUNK_SIZE = 50;
 const FETCH_TIMEOUT_MS = 15_000;
 const MIN_VALID_SQFT = 100;
 const MAX_VALID_SQFT = 5000;
+// HousingAnywhere encodes "available now" using Go's zero-time sentinel.
+const IMMEDIATE_AVAILABILITY_SENTINEL = "0001-01-01";
 
 const BOROUGH_ALIASES: Record<string, string> = {
   manhattan: "Manhattan",
@@ -27,7 +29,7 @@ const UTILITY_LABELS: Record<string, string> = {
 };
 
 interface TypesenseBootstrap {
-  host: string;
+  origin: string;
   collection: string;
   apiKey: string;
 }
@@ -50,6 +52,13 @@ interface HousingAnywhereDocument {
   successfulMoveInsCount?: number;
 }
 
+function isAllowedTypesenseHost(hostname: string): boolean {
+  const lower = hostname.toLowerCase();
+  return (
+    lower === "typesense.hainternal.dev" || lower.endsWith(".hainternal.dev") || lower.endsWith(".housinganywhere.com")
+  );
+}
+
 function extractTypesenseConfig(html: string): TypesenseBootstrap {
   const match = html.match(/__PRELOADED_CONFIG__\s*=\s*(\{[\s\S]*?\});/);
   if (!match?.[1]) {
@@ -58,23 +67,47 @@ function extractTypesenseConfig(html: string): TypesenseBootstrap {
   const parsed = JSON.parse(match[1]) as {
     typesense?: { host?: string; collection?: string; apiKey?: string };
   };
-  const host = parsed.typesense?.host?.trim().replace(/\/+$/, "");
+  const rawHost = parsed.typesense?.host?.trim();
   const collection = parsed.typesense?.collection?.trim();
   const apiKey = parsed.typesense?.apiKey?.trim();
-  if (!host || !collection || !apiKey) {
+  if (!rawHost || !collection || !apiKey) {
     throw new Error("HousingAnywhere __PRELOADED_CONFIG__ missing typesense host, collection, or apiKey");
   }
-  return { host, collection, apiKey };
+
+  let parsedHost: URL;
+  try {
+    parsedHost = new URL(rawHost);
+  } catch {
+    throw new Error("HousingAnywhere bootstrap returned an invalid Typesense host URL");
+  }
+  if (parsedHost.protocol !== "https:" || !isAllowedTypesenseHost(parsedHost.hostname)) {
+    throw new Error(`HousingAnywhere bootstrap returned an untrusted Typesense host: ${parsedHost.hostname}`);
+  }
+  return { origin: parsedHost.origin, collection, apiKey };
+}
+
+function resolveHousingAnywhereUrl(unitPath: string | undefined): string | null {
+  const trimmed = unitPath?.trim();
+  if (!trimmed || trimmed.startsWith("//")) return null;
+  try {
+    const resolved = new URL(trimmed, "https://housinganywhere.com");
+    if (resolved.protocol !== "https:" || resolved.hostname !== "housinganywhere.com") {
+      return null;
+    }
+    return resolved.toString();
+  } catch {
+    return null;
+  }
 }
 
 function extractUsdRent(pricing: HousingAnywhereDocument["pricingValues"]): number | null {
   if (!pricing || typeof pricing !== "object") return null;
-  const flat = Number(pricing.flat);
-  if (Number.isFinite(flat) && flat > 0) return Math.round(flat);
+  const flat = toFiniteNumber(pricing.flat);
+  if (flat !== null && flat > 0) return Math.round(flat);
   if (pricing.monthly && typeof pricing.monthly === "object") {
     const values = Object.values(pricing.monthly)
-      .map(Number)
-      .filter((n) => Number.isFinite(n) && n > 0);
+      .map(toFiniteNumber)
+      .filter((n): n is number => n !== null && n > 0);
     if (values.length > 0) return Math.round(Math.min(...values));
   }
   return null;
@@ -85,13 +118,10 @@ function normalizeBorough(city: string | undefined): string | null {
   return BOROUGH_ALIASES[city.trim().toLowerCase()] ?? null;
 }
 
-function parseAvailability(
-  rawIso: string | undefined,
-  retrievedOn: string,
-): { date: string | null; immediate: number } {
+function parseAvailability(rawIso: string | undefined, retrievedOn: string): { date: string | null; immediate: 0 | 1 } {
   if (!rawIso) return { date: null, immediate: 0 };
   const datePart = rawIso.slice(0, 10);
-  if (datePart === "0001-01-01") return { date: null, immediate: 1 };
+  if (datePart === IMMEDIATE_AVAILABILITY_SENTINEL) return { date: null, immediate: 1 };
   if (/^\d{4}-\d{2}-\d{2}$/.test(datePart)) {
     return { date: datePart, immediate: datePart <= retrievedOn ? 1 : 0 };
   }
@@ -99,15 +129,16 @@ function parseAvailability(
 }
 
 function parseSqft(raw: string | number | undefined): number | null {
-  const num = Number(raw);
-  if (!Number.isFinite(num) || num < MIN_VALID_SQFT || num > MAX_VALID_SQFT) return null;
+  const num = toFiniteNumber(raw);
+  if (num === null || num < MIN_VALID_SQFT || num > MAX_VALID_SQFT) return null;
   return Math.round(num);
 }
 
 function formatFeesNote(doc: HousingAnywhereDocument): string | null {
   const parts: string[] = [];
   if (doc.propertyType) parts.push(doc.propertyType.toLowerCase().replace(/_/g, " "));
-  if (doc.utilities && UTILITY_LABELS[doc.utilities]) parts.push(UTILITY_LABELS[doc.utilities] as string);
+  const utilityLabel = doc.utilities ? UTILITY_LABELS[doc.utilities] : undefined;
+  if (utilityLabel) parts.push(utilityLabel);
   if (typeof doc.minimumStayMonths === "number" && doc.minimumStayMonths > 0) {
     parts.push(`${doc.minimumStayMonths}mo min stay`);
   }
@@ -120,16 +151,16 @@ function buildListingStatement(
   retrievedOn: string,
 ): D1PreparedStatement | null {
   const internalId = doc.internalID != null ? String(doc.internalID).trim() : "";
-  const unitPath = doc.unitTypePath?.trim();
+  const listingUrl = resolveHousingAnywhereUrl(doc.unitTypePath);
   const rent = extractUsdRent(doc.pricingValues);
-  if (!internalId || !unitPath || rent === null) return null;
+  if (!internalId || !listingUrl || rent === null) return null;
 
-  const listingUrl = new URL(unitPath, "https://housinganywhere.com").toString();
   const addressParts = [doc.street?.trim(), doc.neighborhood?.trim(), doc.city?.trim()].filter(Boolean);
   const addressRaw = addressParts.join(", ") || null;
+  const addressNormalised = addressRaw ? addressRaw.replace(/\s+/g, " ").trim() : null;
   const borough = normalizeBorough(doc.city);
-  const bedsRaw = Number(doc.facility_bedroom_count);
-  const beds = Number.isFinite(bedsRaw) && bedsRaw >= 0 ? bedsRaw : null;
+  const bedsRaw = toFiniteNumber(doc.facility_bedroom_count);
+  const beds = bedsRaw !== null && bedsRaw >= 0 ? bedsRaw : null;
   const availability = parseAvailability(doc.bookableDateFromStart, retrievedOn);
   const listerRole = doc.landlordType === "private-landlord" ? "owner" : "manager";
   const tier =
@@ -159,6 +190,7 @@ function buildListingStatement(
          fees_as_stated = excluded.fees_as_stated,
          availability_tier = excluded.availability_tier,
          status = 'active',
+         off_market_date = NULL,
          last_seen = excluded.last_seen`,
     )
     .bind(
@@ -166,7 +198,7 @@ function buildListingStatement(
       internalId,
       listingUrl,
       addressRaw,
-      addressRaw,
+      addressNormalised,
       borough,
       rent,
       beds,
@@ -194,8 +226,10 @@ export const runHousingAnywhereNyc: PipelineHandler = async (ctx) => {
   const config = extractTypesenseConfig(await htmlRes.text());
   const rawPage = Number(ctx.cursor?.page);
   const page = Number.isInteger(rawPage) && rawPage >= 1 ? rawPage : 1;
+  const searchUrl = new URL("/multi_search?use_cache=true", config.origin).toString();
 
-  const tsRes = await ctx.fetchImpl(`${config.host}/multi_search?use_cache=true`, {
+  // Typesense /multi_search accepts JSON with text/plain (matching the browser client to avoid CORS preflight).
+  const tsRes = await ctx.fetchImpl(searchUrl, {
     method: "POST",
     headers: { "content-type": "text/plain", "x-typesense-api-key": config.apiKey },
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
@@ -226,7 +260,8 @@ export const runHousingAnywhereNyc: PipelineHandler = async (ctx) => {
   };
   const first = payload.results?.[0];
   const groups = first?.grouped_hits ?? [];
-  const totalFound = Number(first?.found ?? groups.length);
+  const rawFound = toFiniteNumber(first?.found);
+  const totalFound = rawFound !== null && rawFound >= 0 ? rawFound : groups.length;
   const totalPages = Math.max(1, Math.ceil(totalFound / PER_PAGE));
   const retrievedOn = ctx.nowIso.slice(0, 10);
 
@@ -250,9 +285,7 @@ export const runHousingAnywhereNyc: PipelineHandler = async (ctx) => {
   }
 
   if (!ctx.dryRun && statements.length > 0) {
-    for (let i = 0; i < statements.length; i += D1_CHUNK_SIZE) {
-      await ctx.db.batch(statements.slice(i, i + D1_CHUNK_SIZE));
-    }
+    await runStatementChunks(ctx.db, statements);
   }
 
   // Wrap cursor back to page 1 once the final page of NYC listings is reached.

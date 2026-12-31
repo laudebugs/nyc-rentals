@@ -388,55 +388,83 @@ describe("housinganywhere-nyc declarative recipe (Typesense bootstrap + multi_se
     expect(future?.sqft).toBeNull();
   });
 
-  it("bootstraps Typesense config from HTML and executes multi_search in live mode", async () => {
+  it("bootstraps Typesense config, paginates across multiple pages, and rejects missing config or untrusted hosts", async () => {
     const bootstrapHtml = `<html><script>window.__PRELOADED_CONFIG__ = {"typesense":{"host":"https://typesense.hainternal.dev","collection":"prod_test","apiKey":"test-key"}};</script></html>`;
     expect(extractPreloadedJson(bootstrapHtml)?.typesense?.apiKey).toBe("test-key");
+    expect(extractPreloadedJson("<html>no config</html>")).toBeNull();
 
     const calls = [];
     const mockFetch = async (url, init) => {
-      calls.push({ url, method: init?.method ?? "GET", headers: init?.headers });
+      calls.push({ url, method: init?.method ?? "GET", headers: init?.headers, body: init?.body });
       if (String(url).includes("New-York--United-States")) {
         return new Response(bootstrapHtml, { status: 200 });
       }
+      const reqBody = JSON.parse(String(init?.body ?? "{}"));
+      const page = reqBody.searches?.[0]?.page ?? 1;
+      const doc =
+        page === 1
+          ? {
+              internalID: 55001,
+              street: "Bedford Ave",
+              neighborhood: "Williamsburg",
+              city: "Brooklyn",
+              propertyType: "APARTMENT",
+              unitTypePath: "/room/ut55001/us/Brooklyn/bedford-ave",
+              pricingValues: { flat: 3100, monthly: null },
+              bookableDateFromStart: "2027-03-01T00:00:00Z",
+              facility_bedroom_count: "1",
+              facility_total_size: "75",
+            }
+          : {
+              internalID: 55002,
+              street: "Kent Ave",
+              neighborhood: "Williamsburg",
+              city: "Brooklyn",
+              propertyType: "STUDIO",
+              unitTypePath: "/room/ut55002/us/Brooklyn/kent-ave",
+              pricingValues: { flat: 2800, monthly: null },
+              bookableDateFromStart: "0001-01-01T00:00:00Z",
+              facility_bedroom_count: "0",
+              facility_total_size: "520",
+            };
       return new Response(
         JSON.stringify({
-          results: [
-            {
-              found: 1,
-              page: 1,
-              grouped_hits: [
-                {
-                  hits: [
-                    {
-                      document: {
-                        internalID: 55001,
-                        street: "Bedford Ave",
-                        neighborhood: "Williamsburg",
-                        city: "Brooklyn",
-                        propertyType: "APARTMENT",
-                        unitTypePath: "/room/ut55001/us/Brooklyn/bedford-ave",
-                        pricingValues: { flat: 3100, monthly: null },
-                        bookableDateFromStart: "2027-03-01T00:00:00Z",
-                        facility_bedroom_count: "1",
-                        facility_total_size: "720",
-                      },
-                    },
-                  ],
-                },
-              ],
-            },
-          ],
+          results: [{ found: 150, page, grouped_hits: [{ hits: [{ document: doc }] }] }],
         }),
         { status: 200, headers: { "content-type": "application/json" } },
       );
     };
 
     const result = await runRecipeLive("housinganywhere-nyc", { fetchImpl: mockFetch, sleepImpl: async () => {} });
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(3);
     expect(calls[1].url).toBe("https://typesense.hainternal.dev/multi_search?use_cache=true");
     expect(calls[1].method).toBe("POST");
-    expect(result.items).toHaveLength(1);
+    expect(calls[1].headers?.["x-typesense-api-key"]).toBe("test-key");
+    expect(result.pagesRead).toBe(2);
+    expect(result.items).toHaveLength(2);
     expect(result.items[0].rentMin).toBe(3100);
     expect(result.items[0].availableDate).toBe("2027-03-01");
+    expect(result.items[0].sqft).toBeNull();
+    expect(result.items[1].sqft).toBe(520);
+
+    // Missing __PRELOADED_CONFIG__ throws cleanly
+    await expect(
+      runRecipeLive("housinganywhere-nyc", {
+        fetchImpl: async () => new Response("<html><body>No config</body></html>", { status: 200 }),
+        sleepImpl: async () => {},
+      }),
+    ).rejects.toThrow("missing Typesense host");
+
+    // Untrusted bootstrap host is rejected (SSRF protection)
+    await expect(
+      runRecipeLive("housinganywhere-nyc", {
+        fetchImpl: async () =>
+          new Response(
+            `<html><script>window.__PRELOADED_CONFIG__ = {"typesense":{"host":"https://evil.example","collection":"prod","apiKey":"k"}};</script></html>`,
+            { status: 200 },
+          ),
+        sleepImpl: async () => {},
+      }),
+    ).rejects.toThrow("untrusted Typesense host");
   });
 });

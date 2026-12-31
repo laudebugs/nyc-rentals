@@ -3,7 +3,7 @@
   "info": {
     "title": "HousingAnywhere NYC Typesense Search API (Observed)",
     "version": "1.0.0",
-    "description": "Public read-only Typesense multi_search endpoint discovered from https://housinganywhere.com/s/New-York--United-States (__PRELOADED_CONFIG__.typesense)."
+    "description": "Public read-only Typesense multi_search endpoint backing https://housinganywhere.com/s/New-York--United-States (via __PRELOADED_CONFIG__.typesense)."
   },
   "servers": [
     {
@@ -26,7 +26,7 @@
             "name": "X-TYPESENSE-API-KEY",
             "in": "header",
             "required": true,
-            "description": "Public read-only search key extracted at runtime from window.__PRELOADED_CONFIG__.typesense.apiKey.",
+            "description": "Public read-only search key extracted at runtime from window.__PRELOADED_CONFIG__.typesense.apiKey",
             "schema": { "type": "string" }
           }
         ],
