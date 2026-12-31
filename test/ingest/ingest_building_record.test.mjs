@@ -1,0 +1,162 @@
+import { describe, expect, it } from "vitest";
+import {
+  aggregateBuildingRecords,
+  composeBblFromParts,
+  computeManagerViolationRates,
+  fetchSocrataBatches,
+  isHeatOrHotWaterComplaint,
+} from "../../scripts/ingest/ingest_building_record.mjs";
+
+describe("building record aggregation edge cases", () => {
+  it("stores 0 with checked_at dates for registered buildings with no violations or complaints", () => {
+    const buildings = [{ bbl: "1000050010", hpd_registration_id: "12345", hpd_building_id: "99001", units_res: 40 }];
+    const records = aggregateBuildingRecords(buildings, {
+      violations: [],
+      complaints: [],
+      bedbugs: [],
+      checkedAt: "2026-12-31",
+    });
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({
+      bbl: "1000050010",
+      hpd_registered: 1,
+      open_violations_total: 0,
+      open_violations_a: 0,
+      open_violations_b: 0,
+      open_violations_c: 0,
+      heat_complaints_12m: 0,
+      bedbug_infested_units: null,
+      bedbug_filing_year: null,
+      violations_checked_at: "2026-12-31",
+      complaints_checked_at: "2026-12-31",
+      bedbug_checked_at: "2026-12-31",
+    });
+  });
+
+  it("stores null counts for buildings outside the HPD register so screens say no record, never none", () => {
+    const buildings = [{ bbl: "3001000001", hpd_registration_id: null, hpd_building_id: null, units_res: 6 }];
+    const records = aggregateBuildingRecords(buildings, {
+      violations: [{ violationid: "V1", bbl: "3001000001", class: "C", violationstatus: "Open" }],
+      complaints: [
+        { complaint_id: "C1", bbl: "3001000001", major_category: "HEAT/HOT WATER", received_date: "2026-11-01" },
+      ],
+      bedbugs: [{ bbl: "3001000001", infested_dwelling_unit_count: 2, filing_period_end_date: "2025-11-01" }],
+      checkedAt: "2026-12-31",
+    });
+    expect(records[0]).toMatchObject({
+      bbl: "3001000001",
+      hpd_registered: 0,
+      open_violations_total: null,
+      open_violations_a: null,
+      open_violations_b: null,
+      open_violations_c: null,
+      heat_complaints_12m: null,
+      bedbug_infested_units: null,
+      bedbug_filing_year: null,
+    });
+  });
+
+  it("counts violations once when found by both HPD building ID and borough/block/lot, and falls back to lot when ID misses", () => {
+    const buildings = [{ bbl: "1001230045", hpd_registration_id: "R1", hpd_building_id: "55001", units_res: 20 }];
+    const records = aggregateBuildingRecords(buildings, {
+      violations: [
+        // Matches via HPD building ID
+        { violationid: "V-DUP", buildingid: "55001", boroid: "1", block: "123", lot: "45", class: "C" },
+        // Same violation ID arriving via lot only -> must be counted once
+        { violationid: "V-DUP", buildingid: "99999", boroid: "1", block: "123", lot: "45", class: "C" },
+        // Unknown building ID -> falls back to borough/block/lot
+        { violationid: "V-LOT", buildingid: "88888", boroid: "1", block: "123", lot: "45", class: "B" },
+        // Closed violation -> ignored
+        { violationid: "V-CLOSED", buildingid: "55001", class: "A", violationstatus: "Close" },
+      ],
+      checkedAt: "2026-12-31",
+    });
+    expect(records[0].open_violations_total).toBe(2);
+    expect(records[0].open_violations_c).toBe(1);
+    expect(records[0].open_violations_b).toBe(1);
+    expect(records[0].open_violations_a).toBe(0);
+  });
+
+  it("filters heat/hot-water complaints to trailing 12 months and excludes non-heat complaints", () => {
+    expect(isHeatOrHotWaterComplaint({ major_category: "HEAT/HOT WATER" })).toBe(true);
+    expect(isHeatOrHotWaterComplaint({ major_category: "PLUMBING", minor_category: "LEAK" })).toBe(false);
+
+    const buildings = [{ bbl: "2001000010", hpd_registration_id: "R2", hpd_building_id: "77001", units_res: 30 }];
+    const records = aggregateBuildingRecords(buildings, {
+      complaints: [
+        { complaint_id: "H1", building_id: "77001", major_category: "HEAT/HOT WATER", received_date: "2026-11-15" },
+        { complaint_id: "H1", building_id: "77001", major_category: "HEAT/HOT WATER", received_date: "2026-11-15" },
+        { complaint_id: "H-OLD", building_id: "77001", major_category: "HEAT/HOT WATER", received_date: "2025-06-01" },
+        { complaint_id: "P1", building_id: "77001", major_category: "PAINT/PLASTER", received_date: "2026-10-01" },
+      ],
+      checkedAt: "2026-12-31",
+    });
+    expect(records[0].heat_complaints_12m).toBe(1);
+  });
+
+  it("keeps bedbug_filing_year from an earlier year and picks the newest filing when multiple exist", () => {
+    const buildings = [{ bbl: "4002000005", hpd_registration_id: "R3", hpd_building_id: "88001", units_res: 50 }];
+    const records = aggregateBuildingRecords(buildings, {
+      bedbugs: [
+        { building_id: "88001", infested_dwelling_unit_count: "3", filing_period_end_date: "2023-11-01" },
+        { building_id: "88001", infested_dwelling_unit_count: "1", filing_period_end_date: "2024-11-01" },
+      ],
+      checkedAt: "2026-12-31",
+    });
+    expect(records[0].bedbug_infested_units).toBe(1);
+    expect(records[0].bedbug_filing_year).toBe(2024);
+  });
+
+  it("computes managing-agent open violations per 100 units using registered buildings only", () => {
+    const buildingsByBbl = new Map([
+      ["1000010001", { bbl: "1000010001", units_res: 50 }],
+      ["1000010002", { bbl: "1000010002", units_res: 50 }],
+      ["1000010003", { bbl: "1000010003", units_res: 100 }], // unregistered -> must be excluded
+    ]);
+    const recordsByBbl = new Map([
+      ["1000010001", { bbl: "1000010001", hpd_registered: 1, open_violations_total: 10, open_violations_c: 2 }],
+      ["1000010002", { bbl: "1000010002", hpd_registered: 1, open_violations_total: 5, open_violations_c: 1 }],
+      ["1000010003", { bbl: "1000010003", hpd_registered: 0, open_violations_total: null, open_violations_c: null }],
+    ]);
+    const links = [
+      { bbl: "1000010001", entity_id: "ent_mgr1", role: "Agent" },
+      { bbl: "1000010002", entity_id: "ent_mgr1", role: "Agent" },
+      { bbl: "1000010003", entity_id: "ent_mgr1", role: "Agent" },
+      { bbl: "1000010001", entity_id: "ent_owner1", role: "Owner" },
+    ];
+    const rates = computeManagerViolationRates(links, buildingsByBbl, recordsByBbl, "2026-12-31");
+    expect(rates).toHaveLength(1);
+    expect(rates[0]).toEqual({
+      entity_id: "ent_mgr1",
+      registered_buildings_count: 2,
+      registered_units_count: 100,
+      open_violations_total: 15,
+      open_violations_c: 3,
+      open_violations_per_100_units: 15,
+      computed_at: "2026-12-31",
+    });
+  });
+
+  it("composes 10-digit BBLs from borough, block, and lot and paginates Socrata batches", async () => {
+    expect(composeBblFromParts("1", "123", "45")).toBe("1001230045");
+    expect(composeBblFromParts("QUEENS", "50", "7")).toBe("4000500007");
+    expect(composeBblFromParts("INVALID", "50", "7")).toBeNull();
+
+    const offsets = [];
+    const rows = await fetchSocrataBatches(
+      "https://data.cityofnewyork.us/resource/wvxf-dwi5.json",
+      { $where: "violationstatus='Open'" },
+      {
+        pageSize: 2,
+        fetchImpl: async (url) => {
+          const offset = Number(new URL(url).searchParams.get("$offset"));
+          offsets.push(offset);
+          const batch = offset === 0 ? [{ violationid: "1" }, { violationid: "2" }] : [{ violationid: "3" }];
+          return { ok: true, status: 200, json: async () => batch };
+        },
+      },
+    );
+    expect(offsets).toEqual([0, 2]);
+    expect(rows).toHaveLength(3);
+  });
+});
