@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | ID | `R5` |
-| Status | `ready` |
+| Status | `ongoing` |
 | Plan | [nyc-rentals-app](../../plans/nyc-rentals-app.md), D5, D6, D7, D11 |
 | Depends on | R2b, R2c, R3 |
 | ADRs | None |
