@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { fetchWhenAllowed } from "./fetch-when-allowed";
 
 interface JsonState<Data> {
   /** The last answer. It stays while the next one is on its way, so the page does not go blank. */
@@ -10,28 +11,40 @@ interface JsonState<Data> {
   isMissing: boolean;
 }
 
+/** An answer that came with the page, so the browser does not ask for it again. */
+export interface FirstAnswer<Data> {
+  /** The same text as the address given to `useJson`. With any other, the browser asks again. */
+  address: string;
+  data: Data;
+}
+
 /**
  * Reads JSON from the app's own API. A new address drops the request before it, so a slow old answer never replaces a
  * newer one. `null` reads nothing yet. While `isLoading` is false, `data` belongs to `address`.
  */
-export function useJson<Data>(address: string | null) {
+export function useJson<Data>(address: string | null, firstAnswer: FirstAnswer<Data> | null = null) {
+  const usableFirst = firstAnswer?.address === address ? firstAnswer : null;
   const [state, setState] = useState<JsonState<Data>>({
-    data: null,
-    settledAddress: null,
+    data: usableFirst?.data ?? null,
+    settledAddress: usableFirst?.address ?? null,
     hasFailed: false,
     isMissing: false,
   });
   const [attempt, setAttempt] = useState(0);
+  // The address whose answer came with the page. It is not asked for until it changes or the person retries.
+  const firstAddressRef = useRef(usableFirst?.address ?? null);
   const retry = useCallback(() => {
+    firstAddressRef.current = null;
     setState((last) => ({ ...last, settledAddress: null }));
     setAttempt((count) => count + 1);
   }, []);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new attempt reads the same address again.
   useEffect(() => {
-    if (address === null) return undefined;
+    if (address === null || address === firstAddressRef.current) return undefined;
+    firstAddressRef.current = null;
     const request = new AbortController();
-    fetch(address, { signal: request.signal })
+    fetchWhenAllowed(address, request.signal)
       .then(async (response) => {
         if (response.status === 404) {
           setState((last) => ({ ...last, settledAddress: address, hasFailed: true, isMissing: true }));

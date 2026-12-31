@@ -5,6 +5,7 @@ import { Link } from "../../components/Link";
 import { LoadingRows } from "../../components/LoadingRows";
 import { Notice } from "../../components/Notice";
 import type { ManagerDetailResponse, ManagerSummary } from "../../shared/types";
+import { managerApiAddress } from "../lib/api-addresses";
 import { useJson } from "../lib/useJson";
 import { DEFAULT_SORT, type ManagerInArea, type ManagerSortKey, type ManagersSearch } from "../managers/search";
 import { ManagerDetails } from "./ManagerDetails";
@@ -52,7 +53,7 @@ function SortHeader({ column: { key, label, isNumber }, search, onChange }: Sort
 
 function ManagerPreview({ manager, borough }: { manager: ManagerSummary; borough?: string }) {
   const { slug, entityName } = manager;
-  const { data, hasFailed, retry } = useJson<ManagerDetailResponse>(`/api/managers/${encodeURIComponent(slug)}`);
+  const { data, hasFailed, retry } = useJson<ManagerDetailResponse>(managerApiAddress(slug));
   return (
     <>
       <header className="preview-head">

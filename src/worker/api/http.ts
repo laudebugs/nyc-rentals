@@ -1,3 +1,4 @@
+import { MAX_OFFSET } from "../../shared/list-depth";
 import type { Bbox } from "../../shared/types";
 
 export interface JsonResponseOptions {
@@ -77,6 +78,9 @@ export function parseOptionalIntParam(
 ): { ok: true; value: number | null } | { ok: false; error: string } {
   return parseOptionalNumberParam(params, name, { integer: true, ...bounds });
 }
+
+export const parseOffsetParam = (params: URLSearchParams) =>
+  parseOptionalIntParam(params, "offset", { min: 0, max: MAX_OFFSET });
 
 export function parseOptionalFloatParam(
   params: URLSearchParams,

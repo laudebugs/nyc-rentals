@@ -12,6 +12,7 @@ import {
   badRequest,
   jsonResponse,
   parseBboxParam,
+  parseOffsetParam,
   parseOptionalBoolParam,
   parseOptionalEnumListParam,
   parseOptionalEnumParam,
@@ -109,7 +110,7 @@ function parseNumericRanges(params: URLSearchParams) {
   if (!maxWalkMin.ok) return maxWalkMin;
   const limit = parseOptionalIntParam(params, "limit", { min: 1, max: MAX_LIMIT });
   if (!limit.ok) return limit;
-  const offset = parseOptionalIntParam(params, "offset", { min: 0 });
+  const offset = parseOffsetParam(params);
   if (!offset.ok) return offset;
 
   return {

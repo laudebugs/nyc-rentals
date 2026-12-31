@@ -1,12 +1,25 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useMemo } from "react";
+import { MANAGERS_API_ADDRESS } from "../../web/lib/api-addresses";
+import { LIST_KEPT_MS, readPageData } from "../../web/lib/read-page-data";
 import { useWriteSearch } from "../../web/lib/useWriteSearch";
 import { type ManagersSearch, opensManager, readManagersSearch } from "../../web/managers/search";
-import { ManagersPage } from "../../web/pages/ManagersPage";
+import { ManagersPage, type ManagersResponse } from "../../web/pages/ManagersPage";
+import { WaitingPage } from "../../web/pages/WaitingPage";
+import { pageHead } from "../../web/seo/page-head";
 
 export const Route = createFileRoute("/managers/")({
   validateSearch: readManagersSearch,
-  head: () => ({ meta: [{ title: "Managers that rent direct — NYC Rentals" }] }),
+  loader: () => readPageData<ManagersResponse>(MANAGERS_API_ADDRESS),
+  staleTime: LIST_KEPT_MS,
+  pendingComponent: () => <WaitingPage currentHref="/managers" label="Looking for managers" />,
+  head: () =>
+    pageHead({
+      title: "No-broker apartments: managers that rent direct",
+      description:
+        "New York building managers that lease their own apartments, with leasing contacts, application rules and a map of their buildings. Write or call without a broker.",
+      path: "/managers",
+    }),
   component: ManagersRoute,
 });
 
@@ -19,5 +32,5 @@ function ManagersRoute() {
     (changes: ManagersSearch) => writeSearch((last) => ({ ...last, ...changes })),
     [writeSearch],
   );
-  return <ManagersPage search={search} onChange={change} />;
+  return <ManagersPage firstAnswer={Route.useLoaderData()} search={search} onChange={change} />;
 }

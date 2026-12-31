@@ -6,7 +6,8 @@ import { PageHead } from "../../components/PageHead";
 import type { ManagerDetailResponse } from "../../shared/types";
 import { AppPage } from "../components/AppPage";
 import { ManagerDetails } from "../components/ManagerDetails";
-import { useJson } from "../lib/useJson";
+import { managerApiAddress } from "../lib/api-addresses";
+import { type FirstAnswer, useJson } from "../lib/useJson";
 
 const buildingCount = (count: number) => `${count.toLocaleString("en-US")} ${count === 1 ? "building" : "buildings"}`;
 
@@ -16,9 +17,14 @@ function managerSummary({ manager, total, buildings }: ManagerDetailResponse): s
   return `${manager.directLeasing ? "Rents direct. " : ""}${found}${shown}`;
 }
 
+interface ManagerPageProps {
+  slug: string;
+  firstAnswer: FirstAnswer<ManagerDetailResponse> | null;
+}
+
 /** One manager: how to reach them, what they ask for, and all their buildings on the map. */
-export function ManagerPage({ slug }: { slug: string }) {
-  const { data, hasFailed, retry } = useJson<ManagerDetailResponse>(`/api/managers/${encodeURIComponent(slug)}`);
+export function ManagerPage({ slug, firstAnswer }: ManagerPageProps) {
+  const { data, hasFailed, retry } = useJson<ManagerDetailResponse>(managerApiAddress(slug), firstAnswer);
   return (
     <AppPage currentHref="/managers" className="managers">
       <PageHead
