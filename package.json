@@ -29,6 +29,8 @@
     "@tiptap/pm": "3.35.3",
     "@tiptap/react": "3.35.3",
     "@tiptap/starter-kit": "3.35.3",
+    "maplibre-gl": "6.23.1",
+    "pmtiles": "4.5.0",
     "react": "19.1.10",
     "react-dom": "19.1.10"
   },
