@@ -16,6 +16,7 @@ const PUBLISHED_COLUMNS = {
   "6z8x-wfk4":
     "court_index_number docket_number executed_date residential_commercial_ind borough ejectment eviction_possession bin bbl",
   "rbx6-tga4": "job_filing_number work_permit work_type issued_date permit_status borough block lot bin bbl",
+  "w9ak-ipjd": "job_filing_number job_type filing_date bin bbl",
   "ipu4-2q9a": "borough bin__ job__ job_type block lot permit_type permit_status filing_date issuance_date",
   "vy5i-a666":
     "lottery_id lottery_name lottery_status development_type lottery_start_date lottery_end_date building_count unit_count unit_distribution_studio unit_distribution_1bed unit_distribution_2bed unit_distribution_3bed unit_distribution_4bed applied_income_ami_ext_low applied_income_ami_very_low applied_income_ami_low applied_income_ami_moderate applied_income_ami_middle applied_income_ami_above borough postcode community_board latitude longitude",

@@ -182,7 +182,7 @@ describe("signalFacts", () => {
   it("shows a zero with the day of the check", () => {
     const facts = signalFacts(signals);
     expect(facts.map(({ value }) => value)).toEqual(["0", "0", "0"]);
-    expect(facts.map(({ note }) => note)).toEqual(Array(3).fill("Checked 31 December 2026"));
+    for (const { note } of facts) expect(note).toContain("Checked 31 December 2026");
   });
 
   it("says how many court cases are still open", () => {

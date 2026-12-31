@@ -6,7 +6,7 @@
  *
  * The run then refreshes the managers' violation rates, which follow from these counts.
  */
-import { refreshManagerViolationRates } from "./manager-violation-rates";
+
 import {
   type Building,
   type BuildingReference,
@@ -15,6 +15,7 @@ import {
   fetchCityRows,
   loadBuildings,
 } from "./city-buildings";
+import { refreshManagerViolationRates } from "./manager-violation-rates";
 import {
   BOROUGH_CODE_BY_CITY_NAME,
   dateInNewYork,

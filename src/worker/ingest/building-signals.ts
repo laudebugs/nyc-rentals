@@ -18,6 +18,8 @@ const COURT_CASES_URL = "https://data.cityofnewyork.us/resource/59kj-x8nc.csv";
 const EVICTIONS_URL = "https://data.cityofnewyork.us/resource/6z8x-wfk4.csv";
 /** The city moved permits to DOB NOW. In 2026 the older system still gave out about 5,000. */
 const DOB_NOW_PERMITS_URL = "https://data.cityofnewyork.us/resource/rbx6-tga4.csv";
+/** What each DOB NOW job is for. The permits do not say. */
+const DOB_NOW_JOBS_URL = "https://data.cityofnewyork.us/resource/w9ak-ipjd.csv";
 const OLDER_PERMITS_URL = "https://data.cityofnewyork.us/resource/ipu4-2q9a.csv";
 
 /** Work inside a building. Sheds, scaffolds, fences, signs and the like are left out. */
@@ -31,6 +33,8 @@ const RENOVATION_WORK = [
   "Foundation",
   "Boiler Equipment",
 ];
+/** These jobs get the same permits for plumbing and structure as a renovation does. */
+const OTHER_JOB_TYPES = ["New Building", "ALT-CO - New Building with Existing Elements to Remain", "Full Demolition"];
 /** Travels as one JSON parameter of about 1 MB. D1 allows 2 MB. */
 const SIGNALS_PER_WRITE = 10_000;
 
@@ -50,6 +54,10 @@ interface EvictionRow {
 interface DobNowPermitRow {
   bin?: string;
   bbl?: string;
+  job_filing_number?: string;
+}
+
+interface DobNowJobRow {
   job_filing_number?: string;
 }
 
@@ -75,6 +83,11 @@ interface BuildingSignals {
 const isBetween = (column: string, from: string, to: string) =>
   `${column} >= '${from}' AND ${column} <= '${to}T23:59:59'`;
 
+const quoteList = (values: string[]) => values.map((value) => `'${value}'`).join(",");
+
+/** "M08021228-I1" is the first filing of job M08021228. */
+const jobOfFiling = (filingNumber: string | undefined) => filingNumber?.split("-")[0];
+
 /** The older permits write a day as "06/17/2026". */
 function parseUsDate(text: string): string {
   const [month, day, year] = text.split("/");
@@ -84,6 +97,8 @@ function parseUsDate(text: string): string {
 class CitySignals {
   readonly byBbl = new Map<string, BuildingSignals>();
   rowsFetched = 0;
+  /** Rows about a building that is not in our table, or that name no building. */
+  rowsWithoutBuilding = 0;
   /** A job often has several permits, and an owner may file one job in parts, so each job counts once. */
   private readonly countedJobs = new Set<string>();
 
@@ -91,7 +106,10 @@ class CitySignals {
 
   private of(reference: BuildingReference): BuildingSignals | null {
     const bbl = this.findBbl(reference);
-    if (!bbl) return null;
+    if (!bbl) {
+      this.rowsWithoutBuilding += 1;
+      return null;
+    }
     let signals = this.byBbl.get(bbl);
     if (!signals) {
       signals = { bbl, courtCases: 0, openCourtCases: 0, renovationJobs: 0, evictions: 0 };
@@ -150,17 +168,27 @@ async function readCourtCasesAndEvictions(fetchImpl: StandaloneFetch, signals: C
 
 async function readPermits(fetchImpl: StandaloneFetch, signals: CitySignals, today: string) {
   const oneYearAgo = yearsBefore(today, 1);
-  const work = RENOVATION_WORK.map((type) => `'${type}'`).join(",");
+
+  const otherJobs = new Set<string | undefined>();
+  const otherJobRows = fetchCityRows<DobNowJobRow>(fetchImpl, DOB_NOW_JOBS_URL, {
+    $select: "job_filing_number",
+    $where: `job_type IN (${quoteList(OTHER_JOB_TYPES)})`,
+  });
+  for await (const rows of otherJobRows) {
+    for (const row of rows) otherJobs.add(jobOfFiling(row.job_filing_number));
+    signals.rowsFetched += rows.length;
+  }
+
   const permitGroup = "bin,bbl,job_filing_number";
   const dobNowPermits = fetchCityRows<DobNowPermitRow>(fetchImpl, DOB_NOW_PERMITS_URL, {
     $select: permitGroup,
-    $where: `${isBetween("issued_date", oneYearAgo, today)} AND work_type IN (${work})`,
+    $where: `${isBetween("issued_date", oneYearAgo, today)} AND work_type IN (${quoteList(RENOVATION_WORK)})`,
     $group: permitGroup,
   });
   for await (const rows of dobNowPermits) {
     for (const row of rows) {
-      // "M08021228-I1" is the first filing of job M08021228.
-      signals.addJob(row.job_filing_number?.split("-")[0], { bin: row.bin, bbl: row.bbl });
+      const job = jobOfFiling(row.job_filing_number);
+      if (!otherJobs.has(job)) signals.addJob(job, { bin: row.bin, bbl: row.bbl });
     }
     signals.rowsFetched += rows.length;
   }
@@ -229,7 +257,7 @@ export const runBuildingSignals: PipelineHandler = async (ctx) => {
   return {
     recordsFetched: city.rowsFetched,
     recordsUpserted: signals.length,
-    recordsSkipped: 0,
+    recordsSkipped: city.rowsWithoutBuilding,
     // Every run covers all buildings, so there is no cursor.
     nextCursor: null,
     summary: `Found court cases, permits or evictions for ${signals.length} of ${buildings.length} buildings.`,

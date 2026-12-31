@@ -68,6 +68,7 @@ function createCityFetch(cityRows: Partial<Record<CityDatasetId, CityRow[]>>): t
     "59kj-x8nc": [courtCase({ buildingid: "0", bbl: elsewhere.bbl }), ...(cityRows["59kj-x8nc"] ?? [])],
     "6z8x-wfk4": [eviction(elsewhere), ...(cityRows["6z8x-wfk4"] ?? [])],
     "rbx6-tga4": [dobNowPermit(elsewhere), ...(cityRows["rbx6-tga4"] ?? [])],
+    "w9ak-ipjd": [{ job_filing_number: "Z1-I1", job_type: "New Building" }, ...(cityRows["w9ak-ipjd"] ?? [])],
     "ipu4-2q9a": [olderPermit({ bin__: elsewhere.bin, block: "99999" }), ...(cityRows["ipu4-2q9a"] ?? [])],
   });
 }
@@ -102,6 +103,7 @@ describe("daily court cases, permits and evictions", () => {
       ],
     });
     expect(run).toMatchObject({ status: "succeeded", errorMessage: null });
+    expect(run?.recordsSkipped).toBe(4);
     expect(readSignals()).toMatchObject({ court_cases_24m: 2, court_cases_open: 1 });
   });
 
@@ -118,14 +120,21 @@ describe("daily court cases, permits and evictions", () => {
     expect(readSignals()?.evictions_24m).toBe(1);
   });
 
-  it("counts a renovation job once, from both permit systems of the city", async () => {
+  it("counts a renovation job once, from both permit systems, and no new building or demolition", async () => {
     await runPipeline({
       "rbx6-tga4": [
         dobNowPermit({ job_filing_number: "M100-I1" }),
         dobNowPermit({ job_filing_number: "M100-S2", work_type: "Structural" }),
         dobNowPermit({ job_filing_number: "M200-I1" }),
+        dobNowPermit({ job_filing_number: "M300-I1" }),
+        dobNowPermit({ job_filing_number: "M400-I1" }),
         dobNowPermit({ work_type: "Sidewalk Shed" }),
         dobNowPermit({ issued_date: "2025-12-30T00:00:00.000" }),
+      ],
+      "w9ak-ipjd": [
+        { job_filing_number: "M200-I1", job_type: "Alteration" },
+        { job_filing_number: "M300-I1", job_type: "New Building" },
+        { job_filing_number: "M400-I1", job_type: "Full Demolition" },
       ],
       "ipu4-2q9a": [
         olderPermit({ job__: "J1" }),

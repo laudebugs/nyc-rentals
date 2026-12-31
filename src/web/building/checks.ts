@@ -110,7 +110,8 @@ export function signalFacts(signals: BuildingSignals): Fact[] {
     {
       label: "Evictions by a city marshal, last 2 years",
       value: evictions24m.toLocaleString("en-US"),
-      note: checkedOn(checkedAt),
+      // 3,408 of 34,501 on 2026-12-31.
+      note: `The city’s list names no building for 1 in 10, so there may be more. ${checkedOn(checkedAt)}`,
     },
     {
       label: "Renovation jobs with a permit, last 12 months",
