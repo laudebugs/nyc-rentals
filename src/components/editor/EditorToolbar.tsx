@@ -152,7 +152,16 @@ export function EditorToolbar({ editor, facts, isOff, isLinkOpen, onLinkOpenChan
       .run();
 
   return (
-    <div className="ed-bar" role="toolbar" aria-label="Writing tools" onKeyDown={moveByKey}>
+    <div
+      className="ed-bar"
+      role="toolbar"
+      aria-label="Writing tools"
+      onKeyDown={moveByKey}
+      // The letter keeps the keyboard through a click on a tool, or it would lose the letters typed right after.
+      onMouseDown={(event) => {
+        if (event.target instanceof Element && event.target.closest("[data-tool]")) event.preventDefault();
+      }}
+    >
       <Select
         label="Kind of paragraph"
         choices={PARAGRAPH_KINDS}
