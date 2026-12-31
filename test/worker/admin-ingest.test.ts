@@ -223,24 +223,31 @@ const CITY_ROWS = {
 
 function createMockUpstreamFetch(options: { failAcris?: boolean } = {}): typeof fetch {
   const cityFetch = createFakeCityFetch(CITY_ROWS);
-  return async (input) => {
+  // Mirrors Cloudflare Workers' native `fetch`, which throws Illegal invocation if called as a method on a context object.
+  return async function strictWorkerFetch(this: unknown, input) {
+    if (this !== undefined && this !== globalThis) {
+      throw new TypeError("Illegal invocation: function called with incorrect `this` reference.");
+    }
     const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
-    if (url.includes("nychdc.com/find-re-rentals")) {
-      const html = `<html><body><script data-drupal-selector="drupal-settings-json">${JSON.stringify({
-        properties: [
-          {
-            nid: "9001",
-            title: "Harlem River Towers",
-            address: "100 W 145th St, New York, NY 10039",
-            borough: "Manhattan",
-            lat: "40.8211",
-            lng: "-73.9389",
-            size: ["1BR", "2BR"],
-            pdf: "/sites/default/files/9001.pdf",
-          },
-        ],
-      })}</script></body></html>`;
-      return new Response(html, { status: 200, headers: { "content-type": "text/html" } });
+    if (url.includes("nychdc.com/api/re-rentals")) {
+      return new Response(
+        JSON.stringify({
+          pagination: { "page-count": 1, "total-results": 1 },
+          json: [
+            {
+              nid: "9001",
+              title: "Harlem River Towers",
+              address: "100 W 145th St, New York, NY 10039",
+              borough: "Manhattan",
+              lat: "40.8211",
+              lng: "-73.9389",
+              size: ["1BR", "2BR"],
+              pdf: "/sites/default/files/9001.pdf",
+            },
+          ],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
     }
     if (url.includes("station_information.json")) {
       return new Response(

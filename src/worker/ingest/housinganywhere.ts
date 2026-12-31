@@ -1,4 +1,4 @@
-import { FETCH_TIMEOUT_MS, type PipelineHandler, runStatementChunks, toFiniteNumber } from "./pipeline-helpers";
+import { fetchText, type PipelineHandler, postJson, runStatementChunks, toFiniteNumber } from "./pipeline-helpers";
 
 const BOOTSTRAP_URL = "https://housinganywhere.com/s/New-York--United-States";
 // Mirrors HousingAnywhere's live search filters + NYC 5-borough bounding box.
@@ -215,24 +215,22 @@ function buildListingStatement(
 }
 
 export const runHousingAnywhereNyc: PipelineHandler = async (ctx) => {
-  const htmlRes = await ctx.fetchImpl(BOOTSTRAP_URL, {
-    headers: { accept: "text/html", "user-agent": "nyc-rentals-ingest/1.0" },
-    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-  });
-  if (!htmlRes.ok) {
-    throw new Error(`HTTP ${htmlRes.status} from ${BOOTSTRAP_URL}`);
-  }
-  const config = extractTypesenseConfig(await htmlRes.text());
+  const html = await fetchText(ctx.fetchImpl, BOOTSTRAP_URL);
+  const config = extractTypesenseConfig(html);
   const rawPage = Number(ctx.cursor?.page);
   const page = Number.isInteger(rawPage) && rawPage >= 1 ? rawPage : 1;
   const searchUrl = new URL("/multi_search?use_cache=true", config.origin).toString();
 
   // Typesense /multi_search accepts JSON with text/plain (matching the browser client to avoid CORS preflight).
-  const tsRes = await ctx.fetchImpl(searchUrl, {
-    method: "POST",
-    headers: { "content-type": "text/plain", "x-typesense-api-key": config.apiKey },
-    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    body: JSON.stringify({
+  const payload = await postJson<{
+    results?: Array<{
+      found?: number;
+      grouped_hits?: Array<{ hits?: Array<{ document?: HousingAnywhereDocument }> }>;
+    }>;
+  }>(
+    ctx.fetchImpl,
+    searchUrl,
+    {
       searches: [
         {
           collection: config.collection,
@@ -245,18 +243,9 @@ export const runHousingAnywhereNyc: PipelineHandler = async (ctx) => {
           sort_by: "isPartner:asc,dateFromTS:asc",
         },
       ],
-    }),
-  });
-  if (!tsRes.ok) {
-    throw new Error(`Typesense HTTP ${tsRes.status} on page ${page}`);
-  }
-
-  const payload = (await tsRes.json()) as {
-    results?: Array<{
-      found?: number;
-      grouped_hits?: Array<{ hits?: Array<{ document?: HousingAnywhereDocument }> }>;
-    }>;
-  };
+    },
+    { "content-type": "text/plain", "x-typesense-api-key": config.apiKey },
+  );
   const first = payload.results?.[0];
   const groups = first?.grouped_hits ?? [];
   const rawFound = toFiniteNumber(first?.found);

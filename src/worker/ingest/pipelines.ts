@@ -4,7 +4,6 @@ import { runHpdBuildingRecord } from "./hpd-building-record";
 import {
   BOROUGH_BY_CODE,
   buildSocrataUrl,
-  FETCH_TIMEOUT_MS,
   fetchJson,
   makeBbl,
   type PipelineHandler,
@@ -12,7 +11,8 @@ import {
   toFiniteNumber,
 } from "./pipeline-helpers";
 
-const NYCHDC_RERENTALS_URL = "https://www.nychdc.com/find-re-rentals";
+const NYCHDC_RERENTALS_API = "https://www.nychdc.com/api/re-rentals";
+const NYCHDC_MAX_PAGES = 10;
 const HOUSING_CONNECT_URL = "https://data.cityofnewyork.us/resource/vy5i-a666.json?$limit=250";
 const CITIBIKE_GBFS_URL = "https://gbfs.citibikenyc.com/gbfs/en/station_information.json";
 const ACRIS_MASTER_BASE = "https://data.cityofnewyork.us/resource/bnx9-e6tj.json";
@@ -77,24 +77,27 @@ function isSafeDocId(value: string): boolean {
   return /^[A-Za-z0-9_-]{4,32}$/.test(value);
 }
 
-function parseNychdcRerentalsHtml(html: string): Array<Record<string, unknown>> {
-  const match = html.match(/<script[^>]*data-drupal-selector="drupal-settings-json"[^>]*>([\s\S]*?)<\/script>/i);
-  if (!match?.[1]) return [];
-  const parsed = JSON.parse(match[1]) as { properties?: unknown };
-  if (!Array.isArray(parsed.properties)) return [];
-  return parsed.properties.filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object"));
+interface NychdcApiResponse {
+  json?: Array<Record<string, unknown>>;
+  pagination?: { "page-count"?: number; "total-results"?: number };
 }
 
 const runNychdcRerentals: PipelineHandler = async (ctx) => {
-  const response = await ctx.fetchImpl(NYCHDC_RERENTALS_URL, {
-    headers: { accept: "text/html", "user-agent": "nyc-rentals-ingest/1.0" },
-    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-  });
-  if (!response.ok) {
-    throw new Error(`HTTP ${response.status} from ${NYCHDC_RERENTALS_URL}`);
+  const properties: Array<Record<string, unknown>> = [];
+  let page = 1;
+  let totalPages = 1;
+
+  while (page <= totalPages && page <= NYCHDC_MAX_PAGES) {
+    const payload = await fetchJson<NychdcApiResponse>(ctx.fetchImpl, `${NYCHDC_RERENTALS_API}?current-page=${page}`);
+    const pageItems = Array.isArray(payload.json) ? payload.json : [];
+    properties.push(...pageItems);
+    if (page === 1) {
+      const detected = toFiniteNumber(payload.pagination?.["page-count"]);
+      if (detected !== null && detected >= 1) totalPages = Math.min(Math.round(detected), NYCHDC_MAX_PAGES);
+    }
+    page += 1;
   }
-  const html = await response.text();
-  const properties = parseNychdcRerentalsHtml(html);
+
   const retrievedOn = ctx.nowIso.slice(0, 10);
 
   const statements: D1PreparedStatement[] = [];
@@ -143,9 +146,9 @@ const runNychdcRerentals: PipelineHandler = async (ctx) => {
           address,
           borough,
           zip,
-          ctaUrl ?? pdfUrl ?? NYCHDC_RERENTALS_URL,
+          ctaUrl ?? pdfUrl ?? NYCHDC_RERENTALS_API,
           pdfUrl,
-          NYCHDC_RERENTALS_URL,
+          NYCHDC_RERENTALS_API,
           retrievedOn,
         ),
     );
@@ -159,11 +162,11 @@ const runNychdcRerentals: PipelineHandler = async (ctx) => {
     recordsFetched: properties.length,
     recordsUpserted,
     recordsSkipped,
-    nextCursor: { lastCount: seenNids.size },
-    summary: `Parsed ${properties.length} NYCHDC re-rental properties (${seenNids.size} unique).`,
+    nextCursor: { lastCount: seenNids.size, pagesRead: totalPages },
+    summary: `Synced ${seenNids.size} NYCHDC re-rental properties across ${totalPages} page(s).`,
     sourceTable: "affordable_pathways",
     sourceTitle: "NYCHDC Find Re-Rentals",
-    sourceUrl: NYCHDC_RERENTALS_URL,
+    sourceUrl: NYCHDC_RERENTALS_API,
   };
 };
 

@@ -145,7 +145,8 @@ export async function verifyAdminAccess(
     .replace(/\/+$/, "");
   const expectedAud = env.CF_ACCESS_AUD?.trim();
   const nowMs = options.nowMs ?? Date.now();
-  const fetchImpl = options.fetchImpl ?? fetch;
+  const rawFetch = options.fetchImpl ?? fetch;
+  const fetchImpl: typeof fetch = (input, init) => rawFetch(input, init);
 
   if (!teamDomain || !expectedAud) {
     if (isLocalhostRequest(request)) {

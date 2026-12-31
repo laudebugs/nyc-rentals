@@ -1,6 +1,12 @@
+/**
+ * Standalone fetch signature with `this: void` so TypeScript rejects method calls like `ctx.fetchImpl(...)`,
+ * which throw `TypeError: Illegal invocation` against Cloudflare Workers' native `fetch`.
+ */
+export type StandaloneFetch = (this: void, input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+
 interface PipelineExecutionContext {
   db: D1Database;
-  fetchImpl: typeof fetch;
+  fetchImpl: StandaloneFetch;
   cursor: Record<string, unknown> | null;
   dryRun: boolean;
   nowIso: string;
@@ -20,7 +26,8 @@ export interface PipelineExecutionResult {
 export type PipelineHandler = (ctx: PipelineExecutionContext) => Promise<PipelineExecutionResult>;
 
 const D1_STATEMENT_CHUNK_SIZE = 50;
-export const FETCH_TIMEOUT_MS = 15_000;
+const FETCH_TIMEOUT_MS = 15_000;
+const ERROR_SNIPPET_LIMIT = 160;
 
 export const BOROUGH_BY_CODE: Record<string, string> = {
   "1": "Manhattan",
@@ -29,6 +36,12 @@ export const BOROUGH_BY_CODE: Record<string, string> = {
   "4": "Queens",
   "5": "Staten Island",
 };
+
+/** Wraps native or injected `fetch` in an arrow function so `this` is never bound to a context object. */
+export function bindSafeFetch(raw?: typeof fetch): StandaloneFetch {
+  const fn = raw ?? fetch;
+  return (input, init) => fn(input, init);
+}
 
 export function toFiniteNumber(raw: unknown): number | null {
   if (typeof raw === "number" && Number.isFinite(raw)) return raw;
@@ -63,13 +76,62 @@ export async function runStatementChunks(db: D1Database, statements: D1PreparedS
   }
 }
 
-export async function fetchJson<T>(fetchImpl: typeof fetch, url: string): Promise<T> {
+async function formatHttpError(response: Response, url: string): Promise<Error> {
+  let snippet = "";
+  try {
+    const raw = (await response.text()).replace(/\s+/g, " ").trim();
+    if (raw) snippet = `: ${raw.slice(0, ERROR_SNIPPET_LIMIT)}`;
+  } catch {
+    // Ignore unreadable error bodies; status and URL are still reported.
+  }
+  return new Error(`HTTP ${response.status} from ${url}${snippet}`);
+}
+
+export async function fetchText(
+  fetchImpl: StandaloneFetch,
+  url: string,
+  headers: Record<string, string> = {},
+): Promise<string> {
+  const response = await fetchImpl(url, {
+    headers: { accept: "text/html", "user-agent": "nyc-rentals-ingest/1.0", ...headers },
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  });
+  if (!response.ok) {
+    throw await formatHttpError(response, url);
+  }
+  return response.text();
+}
+
+async function readJsonResponse<T>(response: Response, url: string): Promise<T> {
+  if (!response.ok) {
+    throw await formatHttpError(response, url);
+  }
+  try {
+    return (await response.json()) as T;
+  } catch (err) {
+    throw new Error(`Invalid JSON from ${url}: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
+export async function fetchJson<T>(fetchImpl: StandaloneFetch, url: string): Promise<T> {
   const response = await fetchImpl(url, {
     headers: { accept: "application/json", "user-agent": "nyc-rentals-ingest/1.0" },
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   });
-  if (!response.ok) {
-    throw new Error(`HTTP ${response.status} from ${url}`);
-  }
-  return (await response.json()) as T;
+  return readJsonResponse<T>(response, url);
+}
+
+export async function postJson<T>(
+  fetchImpl: StandaloneFetch,
+  url: string,
+  body: unknown,
+  headers: Record<string, string> = {},
+): Promise<T> {
+  const response = await fetchImpl(url, {
+    method: "POST",
+    headers: { "content-type": "application/json", "user-agent": "nyc-rentals-ingest/1.0", ...headers },
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    body: JSON.stringify(body),
+  });
+  return readJsonResponse<T>(response, url);
 }

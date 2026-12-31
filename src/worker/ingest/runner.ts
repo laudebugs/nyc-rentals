@@ -1,4 +1,5 @@
 import type { IngestionCadence, IngestionPipelineItem, IngestionRunItem, IngestionRunStatus } from "../../shared/types";
+import { bindSafeFetch } from "./pipeline-helpers";
 import { PIPELINE_HANDLERS } from "./pipelines";
 
 export function parseJsonObject(raw: string | null): Record<string, unknown> | null {
@@ -246,7 +247,7 @@ export async function runPipelineById(
   try {
     const result = await handler({
       db,
-      fetchImpl: options.fetchImpl ?? fetch,
+      fetchImpl: bindSafeFetch(options.fetchImpl),
       cursor: previousCursor,
       dryRun,
       nowIso: startedIso,
