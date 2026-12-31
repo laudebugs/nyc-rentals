@@ -3,12 +3,12 @@
 | Field | Value |
 |---|---|
 | ID | `R7a` |
-| Status | `ready` |
+| Status | `ongoing` |
 | Plan | [nyc-rentals-app](../../plans/nyc-rentals-app.md), D6, D7, D8, D11 |
 | Depends on | R5, R6 |
 | ADRs | None |
 | Branch | `feat/r7a-building-detail-and-inquiry` |
-| PR title | `feat(web): add building detail drawer and user-initiated agent inquiry helper` |
+| PR title | `feat(web): add the building detail drawer and agent inquiry` |
 | Size | M |
 | PR | — |
 
