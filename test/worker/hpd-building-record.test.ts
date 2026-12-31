@@ -418,11 +418,12 @@ describe("daily HPD building record", () => {
 
   it("writes nothing in a dry run", async () => {
     addBuildings([registered(BBL, HPD_ID), unregistered("5000010001")]);
-    addEntities([{ entity_id: "manager", bbl: BBL, role: "agent" }]);
+    // A real run would delete this row, because the manager has no building.
+    db.exec("INSERT INTO entity_violation_rates (entity_id, computed_at) VALUES ('manager', '2026-12-01')");
     const run = await runPipeline({ "wvxf-dwi5": [violation({})] }, { dryRun: true });
     expect(run).toMatchObject({ status: "dry_run", recordsFetched: 1 + ROWS_OF_OTHERS, recordsUpserted: 2 });
     expect(readRecords()).toEqual([]);
-    expect(db.prepare("SELECT COUNT(*) AS count FROM entity_violation_rates").get()).toEqual({ count: 0 });
+    expect(db.prepare("SELECT entity_id FROM entity_violation_rates").all()).toHaveLength(1);
   });
 
   it("covers every building in one run, across several writes", async () => {
