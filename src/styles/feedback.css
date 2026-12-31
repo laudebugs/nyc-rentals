@@ -68,7 +68,27 @@
 .notice > div {
   min-width: 0;
 }
+/* The bottom of the screen, wherever the page is scrolled to. A phone's bar of pages stays clear. */
+.toast-place {
+  position: fixed;
+  z-index: 40;
+  inset: auto 16px 24px;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+.toast-place > * {
+  pointer-events: auto;
+}
+@media (max-width: 600px) {
+  .toast-place {
+    bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+}
 .toast {
+  /* The usual hover color would hide the words of a button on ink. */
+  --hover: var(--soft);
   display: flex;
   align-items: center;
   gap: 12px;
@@ -82,8 +102,10 @@
   color: inherit;
   border-color: transparent;
 }
-.ui .toast .btn:hover {
-  background: var(--soft);
+/* Above the button, because the bottom of the screen is right below it. */
+.toast .tip {
+  top: auto;
+  bottom: calc(100% + 8px);
 }
 .ui .toast :focus-visible {
   outline-color: var(--paper);
