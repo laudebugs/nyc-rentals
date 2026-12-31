@@ -535,6 +535,19 @@ describe("Ingestion runner & /api/admin endpoints", () => {
     expect(secondTick).toHaveLength(0);
   });
 
+  it("runs a daily pipeline on the next day's Cron, even when that starts a few seconds earlier", async () => {
+    await runDuePipelines(env.DB as D1Database, {
+      fetchImpl: createMockUpstreamFetch(),
+      nowMs: Date.parse("2026-12-31T07:00:30Z"),
+    });
+    const nextDay = await runDuePipelines(env.DB as D1Database, {
+      fetchImpl: createMockUpstreamFetch(),
+      nowMs: Date.parse("2027-01-01T07:00:00Z"),
+    });
+    expect(nextDay.map((run) => run.pipelineId)).toContain("hpd-building-record");
+    expect(nextDay.map((run) => run.pipelineId)).not.toContain("citibike-stations");
+  });
+
   it("isolates upstream failures during Cron so remaining due pipelines still succeed and surfaces them in /api/admin endpoints", async () => {
     const runs = await runDuePipelines(env.DB as D1Database, {
       fetchImpl: createMockUpstreamFetch({ failAcris: true }),
