@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Count } from "./Count";
 import type { IconName } from "./Icon";
 import { Link } from "./Link";
+import { Logo } from "./Logo";
 
 export interface NavPage {
   label: string;
@@ -23,7 +24,10 @@ interface TopNavProps {
 export function TopNav({ label, pages, currentHref, children }: TopNavProps) {
   return (
     <nav aria-label={label} className="top-nav">
-      <strong>NYC Rentals</strong>
+      <strong>
+        <Logo />
+        NYC Rentals
+      </strong>
       <div className="tabs">
         {pages.map((page) => (
           <Link key={page.href} href={page.href} aria-current={page.href === currentHref ? "page" : undefined}>

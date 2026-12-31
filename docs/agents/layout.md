@@ -9,6 +9,7 @@
 | `src/web/` | Browser-only MapLibre and PMTiles loader and React 19 map lifecycle hook (`src/web/map/`) |
 | `src/shared/` | TypeScript contracts for API requests and responses (`src/shared/types.ts`) |
 | `src/components/` | Shared components, one per file, with the letter editor in `editor/` and the data table in `table/` |
+| `public/` | The tab icon, home-screen icons and web app manifest, served from `/` |
 | `src/styles/` | Color roles, type and the look of each component |
 | `src/catalogue/` | Samples of every component, drawn at `/components` for the owner and the tests |
 | `src/lib/` | Reading and writing money, days, links and the theme cookie |

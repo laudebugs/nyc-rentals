@@ -17,8 +17,9 @@ export const Route = createRootRoute({
     ],
     links: [
       { rel: "stylesheet", href: appCss },
-      // No icon is drawn yet. Without this line every page asks for one and gets a 404.
-      { rel: "icon", href: "data:," },
+      { rel: "icon", href: "/icon.svg", type: "image/svg+xml" },
+      { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
+      { rel: "manifest", href: "/manifest.webmanifest" },
     ],
   }),
   loader: () => loadTheme(),

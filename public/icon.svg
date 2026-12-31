@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <!-- Wider gaps than the logo in the pages, so that every edge is sharp at 16 px. -->
+  <style>
+    .dark { fill: #111111 }
+    .lit { fill: #c93f0a }
+    @media (prefers-color-scheme: dark) {
+      .dark { fill: #edece6 }
+      .lit { fill: #d4450c }
+    }
+  </style>
+  <path class="dark" d="M6 0h4v4h-4zM12 0h4v4h-4zM0 6h4v4h-4zM6 6h4v4h-4zM0 12h4v4h-4zM6 12h4v4h-4zM12 12h4v4h-4z"/>
+  <path class="lit" d="M12 6h4v4h-4z"/>
+</svg>

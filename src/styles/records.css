@@ -249,8 +249,22 @@
   flex: 1;
 }
 .top-nav > strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  white-space: nowrap;
   font-size: var(--t-row);
   letter-spacing: -0.02em;
+}
+.logo {
+  /* 22 px puts every edge of the windows on a whole pixel. */
+  width: 22px;
+  height: 22px;
+  flex: none;
+  fill: currentColor;
+}
+.logo > .lit {
+  fill: var(--accent);
 }
 .pager {
   display: flex;

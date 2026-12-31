@@ -23,6 +23,7 @@
 | `make ci` | `check` + `test` + `test-browser`: the whole fast lane |
 | `python3 scripts/map/build-styles.py` | Generates light, dark, and high-contrast MapLibre JSON styles into `.wrangler/r2/styles` |
 | `MAP_ORIGIN=http://localhost:5173/map node scripts/map/upload-styles.mjs --local` | Rewrites `{origin}` and uploads MapLibre styles into the local R2 bucket (`--dry-run` previews without writing) |
+| `node scripts/draw-icons.mjs` | Redraws the home-screen icons in `public/` from the logo component; `public/icon.svg` is edited by hand |
 | `scripts/map/extract.sh <YYYYMMDD>` | Extracts NYC Protomaps PMTiles (`-74.30,40.48,-73.68,40.93`) via the `pmtiles` CLI |
 | `node scripts/map/build-glyphs.mjs --font "Name:/path/to/font.ttf"` | Generates 256 SDF glyph ranges (PBF) with `fontnik` for self-hosted map labels |
 
