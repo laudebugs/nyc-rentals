@@ -5,11 +5,19 @@ const BOROUGH_LABELS = {
   BX: "Bronx",
   SI: "Staten Island",
   MANHATTAN: "Manhattan",
+  "NEW YORK": "Manhattan",
+  "NEW YORK COUNTY": "Manhattan",
   BROOKLYN: "Brooklyn",
+  KINGS: "Brooklyn",
+  "KINGS COUNTY": "Brooklyn",
   QUEENS: "Queens",
+  "QUEENS COUNTY": "Queens",
   BRONX: "Bronx",
+  "BRONX COUNTY": "Bronx",
   "THE BRONX": "Bronx",
   "STATEN ISLAND": "Staten Island",
+  RICHMOND: "Staten Island",
+  "RICHMOND COUNTY": "Staten Island",
 };
 
 export const MIN_RESIDENTIAL_UNITS = 3;
