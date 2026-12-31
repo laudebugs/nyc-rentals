@@ -4,7 +4,7 @@ import type { NavPage } from "./TopNav";
 
 interface BottomBarProps {
   label: string;
-  /** Four at most, so each one stays wide enough for a thumb. */
+  /** Five at most, so each one stays wide enough for a thumb. */
   pages: readonly NavPage[];
   currentHref: string;
 }

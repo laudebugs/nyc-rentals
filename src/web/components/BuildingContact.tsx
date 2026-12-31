@@ -11,12 +11,10 @@ import {
   findRecipient,
   type Recipient,
 } from "../building/contact";
-import { isPublicHousing } from "../building/facts";
+import { HOUSING_AUTHORITY_PAGE, isPublicHousing } from "../building/facts";
 import { formatAddress, formatCapitals } from "../lib/address";
 import { ContactLinks } from "./ContactLinks";
 import { InquiryComposer } from "./InquiryComposer";
-
-const HOUSING_AUTHORITY_PAGE = "https://www.nyc.gov/site/nycha/eligibility/apply.page";
 
 const searchFor = (agent: BuildingEntityItem) =>
   `https://www.google.com/search?${new URLSearchParams({ q: `${agent.displayName} New York apartments` })}`;

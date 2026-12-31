@@ -6,6 +6,7 @@ import { countOf } from "../lib/count";
 import { TermTag } from "../terms/TermTag";
 import { PROGRAM_TERMS } from "../terms/terms";
 import { ListPager, ResultState, type ResultStateProps } from "./ResultState";
+import { SaveIconButton } from "./SaveBuilding";
 
 /** The row to give the keyboard back to when the building's panel closes. */
 export const rowIdOf = (bbl: string) => `building-${bbl}`;
@@ -26,7 +27,7 @@ function homesWords(building: BuildingSearchItem): string {
 function BuildingRow({ building, onChoose }: BuildingRowProps) {
   const rent = rentWords(building);
   return (
-    <li className="building-row">
+    <li className="building-row can-save">
       <button type="button" id={rowIdOf(building.bbl)} onClick={() => onChoose(building.bbl)}>
         <span>
           <span className="name">{formatAddress(building.address)}</span>
@@ -48,6 +49,7 @@ function BuildingRow({ building, onChoose }: BuildingRowProps) {
           )}
         </span>
       </button>
+      <SaveIconButton building={{ ...building, address: formatAddress(building.address) }} />
     </li>
   );
 }

@@ -97,6 +97,16 @@ describe("D1 REST API endpoints (/api/*)", () => {
     expect(data.lowSeason?.startMonth).toBe(11);
   });
 
+  it("leaves out a home that is no longer for rent", async () => {
+    sqlite.exec(
+      `INSERT INTO listings (listing_key, platform_id, listing_url, billing_bbl, geo_valid, rent, status, first_seen, last_seen)
+       VALUES ('test:gone', 'test', 'https://example.org/gone', '1010007501', 1, 1000, 'inactive', '2026-12-01', '2026-12-02')`,
+    );
+    const { data } = await fetchJson<BuildingDetailResponse>("/api/buildings/1010007501");
+    expect(data.listings.map(({ listingKey }) => listingKey)).toEqual(["se:101"]);
+    sqlite.exec("DELETE FROM listings WHERE platform_id = 'test'");
+  });
+
   it("returns benchmarks and redacts contacts for both person and NULL entity_class on off-market buildings", async () => {
     const { status, data } = await fetchJson<BuildingDetailResponse>("/api/buildings/3020000010");
     expect(status).toBe(200);

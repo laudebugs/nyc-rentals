@@ -5,9 +5,7 @@ import { Tag } from "../../components/Tag";
 import { formatUsd } from "../../lib/money";
 import type { BuildingDetailResponse, BuildingListingItem, RentBenchmarkItem } from "../../shared/types";
 import { canAskManager } from "../building/contact";
-import { compareWithLimit, describeOpening } from "../building/rents";
-import { formatBeds } from "../explorer/search";
-import { countOf } from "../lib/count";
+import { compareWithLimit, describeOpening, describeSize } from "../building/rents";
 import { todayInNewYork } from "../lib/today";
 import { TermNote } from "../terms/TermNote";
 import { TermTag } from "../terms/TermTag";
@@ -18,15 +16,6 @@ const LISTERS: Readonly<Record<string, Term>> = {
   manager: RENTING_TERMS.manager,
   owner: RENTING_TERMS.owner,
 };
-
-function describeSize({ beds, baths, sqft }: BuildingListingItem): string {
-  const parts = [
-    beds === null ? "Size not stated" : formatBeds(beds),
-    baths !== null && countOf(baths, "bath", "baths"),
-    sqft !== null && countOf(sqft, "sq ft", "sq ft"),
-  ];
-  return parts.filter(Boolean).join(", ");
-}
 
 interface HomeProps {
   home: BuildingListingItem;
