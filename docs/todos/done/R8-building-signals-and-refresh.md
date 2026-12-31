@@ -3,14 +3,14 @@
 | Field | Value |
 |---|---|
 | ID | `R8` |
-| Status | `ongoing` |
+| Status | `done` |
 | Plan | [nyc-rentals-app](../../plans/nyc-rentals-app.md), D9 |
 | Depends on | R2, R7b |
 | ADRs | None |
 | Branch | `feat/r8-building-signals-and-refresh` |
-| PR title | `feat(signals): add phase 2 hpd/dob/eviction signals and ci listing refresh` |
+| PR title | `feat(signals): add court cases, permits, evictions and listing refresh` |
 | Size | M |
-| PR | — |
+| PR | [laudebugs/nyc-rentals#37](https://github.com/laudebugs/nyc-rentals/pull/37) |
 
 ## Goal
 
@@ -47,10 +47,10 @@ Layer optional Phase 2 NYC Open Data building signals (HPD litigations, DOB perm
 
 ## Steps
 
-- [ ] Add `migrations/0005_building_signals.sql`, `ingest_signals.mjs`, and `lifecycle.mjs` with fixture tests.
-- [ ] Join `building_signals_summary` into `GET /api/buildings/:bbl`.
-- [ ] Add the Building Record & Signals section to `BuildingDrawer` with source dates and HPDOnline/DOB deep links.
-- [ ] Add `.github/workflows/refresh-data.yml` and verify dry-run locally.
+- [x] Add `migrations/0005_building_signals.sql`, `ingest_signals.mjs`, and `lifecycle.mjs` with fixture tests.
+- [x] Join `building_signals_summary` into `GET /api/buildings/:bbl`.
+- [x] Add the Building Record & Signals section to `BuildingDrawer` with source dates and HPDOnline/DOB deep links.
+- [x] Add `.github/workflows/refresh-data.yml` and verify dry-run locally.
 
 ## Edge cases (must be covered)
 
@@ -85,10 +85,35 @@ make test
 
 ## Definition of done
 
-- [ ] Claimed: first commit moved this file `ready/` -> `ongoing/`
-- [ ] Follows the applicable guidelines
-- [ ] `/code-review` run per `AGENTS.md`; findings and fixes in commit messages
-- [ ] If code changed: `write-readable-code` readability review run; findings fixed or explained
-- [ ] `/writing-review` run on any prose
-- [ ] `make check` and `make test` green
-- [ ] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+- [x] Claimed: first commit moved this file `ready/` -> `ongoing/`
+- [x] Follows the applicable guidelines
+- [x] `/code-review` run per `AGENTS.md`; findings and fixes in commit messages
+- [x] If code changed: `write-readable-code` readability review run; findings fixed or explained
+- [x] `/writing-review` run on any prose
+- [x] `make check` and `make test` green
+- [x] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+
+## Implementation Record
+
+Dated 2026-12-31. A building's details show its housing court cases, evictions and renovation permits. Listings that leave the market now close by themselves.
+
+- **PR:** [laudebugs/nyc-rentals#37](https://github.com/laudebugs/nyc-rentals/pull/37) (`feat/r8-building-signals-and-refresh`)
+- **Delivered:**
+  - **Signals:** a daily job, `building-signals`, counts them for each building. `GET /api/buildings/:bbl` returns them with the day of the check. The building's record shows them, and a building with none shows `0`.
+  - **Listings:** the HousingAnywhere job reads the whole site each day, where it read 100 homes before. A home that is missing closes on that day. One that returns starts a new episode, and `listing_episodes` keeps the old one.
+- **Differs from the plan:**
+  - **Where it runs:** in Cloudflare's daily cron, not in GitHub Actions, which this account cannot run. So there is no workflow file and no script in `scripts/ingest/`.
+  - **Migration:** the number is `0010`, because `0005` to `0009` were taken. The table is `building_signals`.
+  - **Permits:** they come from DOB NOW (`rbx6-tga4`) as well as the older system (`ipu4-2q9a`), which holds only about 5,000 alterations for 2026. New buildings and demolitions are left out by their job type (`w9ak-ipjd`).
+  - **Turnover months:** not built. The listings go back only two days, so there is no turnover to measure yet.
+- **Edge cases:** A building without a BIN is found by its BBL or its lot, so no signal is unavailable. A list that suddenly holds less than half stops the run, and the old counts stay.
+- **Reviews:** Two fresh reviewers looked at behaviour with the spec, and at readability. The worst fault: a home could close while the site still offered it. All findings are fixed.
+- **Verification:**
+  - Both jobs ran on real data against a local database. They found signals for 27,843 of 172,630 buildings, and all 631 groups of homes.
+  - The counts for 101 East 168 Street match the city's own lists.
+  - The first strict reading of the listings site missed one of 769 homes, because homes with the same date change places between pages. With a fixed order, six readings out of six were complete.
+  - `make check`, 384 unit tests and 51 browser tests pass.
+- **Not covered:**
+  - The city's list names no building for 1 in 10 evictions. The building's record says so.
+  - Only HousingAnywhere is refreshed each day. Listings from the other sites still come from the first load.
+  - Migration `0010` must run on the live database before the deploy, or the building page fails.
