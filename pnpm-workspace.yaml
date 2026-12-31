@@ -6,3 +6,8 @@ allowBuilds:
 # Exact versions only, and only releases at least a week old (matches project-policy.json).
 saveExact: true
 minimumReleaseAge: 10080
+
+# miniflare pins ws 8.23.1, which two high-severity denial-of-service advisories cover.
+# Remove this once the miniflare that wrangler and @cloudflare/vite-plugin use asks for 8.23.4 or later.
+overrides:
+  "ws@>=8.0.0 <8.23.4": 8.23.4
