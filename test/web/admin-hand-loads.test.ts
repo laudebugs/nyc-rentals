@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { HAND_LOADS, REPLACED_SOURCE_IDS, sortSources } from "../../src/web/admin/hand-loads";
+import { HAND_LOADS, REPLACED_SOURCE_IDS, splitSources } from "../../src/web/admin/hand-loads";
 
 const INGEST_FOLDER = "scripts/ingest";
 /** A daily job took over what this script loaded first. */
@@ -29,7 +29,7 @@ describe("data loaded by hand", () => {
 
   it("hides the records that a daily job replaced, and shows one that it does not know", () => {
     expect([...REPLACED_SOURCE_IDS].sort()).toEqual(readRecordedIds(REPLACED_SCRIPT).sort());
-    const { byJobs } = sortSources([...REPLACED_SOURCE_IDS, "new-dataset"].map(source));
+    const { byJobs } = splitSources([...REPLACED_SOURCE_IDS, "new-dataset"].map(source));
     expect(byJobs.map(({ sourceId }) => sourceId)).toEqual(["new-dataset"]);
   });
 
@@ -43,7 +43,7 @@ describe("data loaded by hand", () => {
   });
 
   it("puts each source in one table, and keeps a load that has no record", () => {
-    const { byHand, byJobs } = sortSources([source("pluto-geo"), source("pipeline:citibike-stations")]);
+    const { byHand, byJobs } = splitSources([source("pluto-geo"), source("pipeline:citibike-stations")]);
     expect(byJobs.map(({ sourceId }) => sourceId)).toEqual(["pipeline:citibike-stations"]);
     expect(byHand).toHaveLength(HAND_LOADS.length);
     expect(byHand.filter(({ source: found }) => found).map(({ load }) => load.name)).toEqual(["Buildings"]);

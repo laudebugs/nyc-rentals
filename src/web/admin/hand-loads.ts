@@ -102,15 +102,15 @@ export const REPLACED_SOURCE_IDS: readonly string[] = [
   "hpd-bedbug-reports",
 ];
 
-export interface SortedSources {
+export interface SplitSources {
   /** Each load by hand, with its record when there is one. */
   byHand: { load: HandLoad; source: DataSource | null }[];
   /** What the scheduled jobs recorded, and any record that this file does not know. */
   byJobs: DataSource[];
 }
 
-export function sortSources(sources: readonly DataSource[]): SortedSources {
-  const handLoadIds = new Set(HAND_LOADS.map(({ sourceId }) => sourceId));
+export function splitSources(sources: readonly DataSource[]): SplitSources {
+  const handLoadIds = new Set(HAND_LOADS.flatMap(({ sourceId }) => sourceId ?? []));
   return {
     byHand: HAND_LOADS.map((load) => ({
       load,

@@ -22,7 +22,7 @@ import {
   type HealthTone,
   type RunStatusFilter,
 } from "../admin/format";
-import { type SortedSources, sortSources } from "../admin/hand-loads";
+import { type SplitSources, splitSources } from "../admin/hand-loads";
 import { type BusyAction, useAdminOverview } from "../admin/useAdminOverview";
 import { AppPage } from "../components/AppPage";
 
@@ -249,7 +249,7 @@ function FreshnessTable({ sources }: { sources: readonly MetaResponse["sources"]
   );
 }
 
-function HandLoadTable({ loads }: { loads: SortedSources["byHand"] }) {
+function HandLoadTable({ loads }: { loads: SplitSources["byHand"] }) {
   return (
     <div className="admin-table-wrap">
       <table className="admin-table">
@@ -314,7 +314,7 @@ function AdminDashboard({
   const runsById = useMemo(() => new Map(data.recentRuns.map((run) => [run.runId, run] as const)), [data.recentRuns]);
   const filteredRuns = useMemo(() => filterRunsByStatus(data.recentRuns, runFilter), [data.recentRuns, runFilter]);
 
-  const { byHand, byJobs } = useMemo(() => sortSources(data.sources), [data.sources]);
+  const { byHand, byJobs } = useMemo(() => splitSources(data.sources), [data.sources]);
 
   return (
     <>
