@@ -41,14 +41,21 @@ export interface BuildingClusterItem {
   maxRent: number | null;
 }
 
-export interface BuildingSearchResponse {
-  mode: "clusters" | "buildings";
-  total: number;
-  limit: number;
-  offset: number;
-  clusters?: BuildingClusterItem[];
-  buildings?: BuildingSearchItem[];
-}
+export type BuildingSearchResponse =
+  | {
+      mode: "clusters";
+      total: number;
+      limit: number;
+      offset: number;
+      clusters: BuildingClusterItem[];
+    }
+  | {
+      mode: "buildings";
+      total: number;
+      limit: number;
+      offset: number;
+      buildings: BuildingSearchItem[];
+    };
 
 export interface BuildingEntityItem {
   entityId: string;
@@ -229,6 +236,8 @@ export interface BuildingDetailResponse {
   building: BuildingSearchItem & {
     condoNo: string | null;
     ownerNameRaw: string | null;
+    hpdBuildingId: string | null;
+    hpdRegistrationId: string | null;
     hpdLastRegistrationDate: string | null;
     hpdRegistrationEndDate: string | null;
     isMortgageServicer: boolean;
@@ -336,6 +345,13 @@ export interface MetaResponse {
   }>;
   boroughRentTrends: Array<{
     borough: string;
+    month: string;
+    medianAskingRent: number | null;
+    yoyChangePct: number | null;
+  }>;
+  neighborhoodRentTrends: Array<{
+    areaName: string;
+    borough: string | null;
     month: string;
     medianAskingRent: number | null;
     yoyChangePct: number | null;

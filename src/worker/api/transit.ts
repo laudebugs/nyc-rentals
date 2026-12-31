@@ -1,50 +1,47 @@
-import type { LowSeasonWindow, MetaResponse, TransitResponse, TransitStopItem } from "../../shared/types";
-import { badRequest, jsonResponse, parseBboxParam, parseJsonStringArray, parseOptionalIntParam } from "./http";
+import type { MetaResponse, TransitResponse, TransitStopItem } from "../../shared/types";
+import {
+  badRequest,
+  jsonResponse,
+  parseBboxParam,
+  parseJsonStringArray,
+  parseOptionalEnumParam,
+  parseOptionalIntParam,
+} from "./http";
+import {
+  appendBboxClauses,
+  BUS_CLASSES,
+  mapLowSeasonRow,
+  nullableNumber,
+  nullableString,
+  TRANSIT_MODES,
+} from "./query-helpers";
 
-const TRANSIT_MODES = new Set(["subway", "bus", "rail", "ferry", "citibike"]);
-const BUS_CLASSES = new Set(["local", "sbs", "express"]);
-const SPATIAL_BUCKET_SCALE = 100;
 const DEFAULT_LIMIT = 200;
 const MAX_LIMIT = 500;
 
 export async function handleTransit(request: Request, db: D1Database, omitBody = false): Promise<Response> {
   const params = new URL(request.url).searchParams;
   const bbox = parseBboxParam(params.get("bbox"));
-  if (!bbox.ok) return badRequest(bbox.error);
+  if (!bbox.ok) return badRequest(bbox.error, omitBody);
   const limit = parseOptionalIntParam(params, "limit", { min: 1, max: MAX_LIMIT });
-  if (!limit.ok) return badRequest(limit.error);
-
-  const mode = params.get("mode")?.trim().toLowerCase() || null;
-  if (mode && !TRANSIT_MODES.has(mode)) {
-    return badRequest(`Invalid mode: ${mode}`);
-  }
-  const busClass = params.get("busClass")?.trim().toLowerCase() || null;
-  if (busClass && !BUS_CLASSES.has(busClass)) {
-    return badRequest(`Invalid busClass: ${busClass}`);
-  }
+  if (!limit.ok) return badRequest(limit.error, omitBody);
+  const mode = parseOptionalEnumParam(params, "mode", TRANSIT_MODES);
+  if (!mode.ok) return badRequest(mode.error, omitBody);
+  const busClass = parseOptionalEnumParam(params, "busClass", BUS_CLASSES);
+  if (!busClass.ok) return badRequest(busClass.error, omitBody);
   const line = params.get("line")?.trim().toUpperCase() || null;
 
   const clauses: string[] = [];
   const binds: unknown[] = [];
 
-  if (bbox.value) {
-    clauses.push("lat_bucket BETWEEN ? AND ? AND lon_bucket BETWEEN ? AND ?");
-    binds.push(
-      Math.floor(bbox.value.south * SPATIAL_BUCKET_SCALE),
-      Math.floor(bbox.value.north * SPATIAL_BUCKET_SCALE),
-      Math.floor(bbox.value.west * SPATIAL_BUCKET_SCALE),
-      Math.floor(bbox.value.east * SPATIAL_BUCKET_SCALE),
-    );
-    clauses.push("latitude BETWEEN ? AND ? AND longitude BETWEEN ? AND ?");
-    binds.push(bbox.value.south, bbox.value.north, bbox.value.west, bbox.value.east);
-  }
-  if (mode) {
+  appendBboxClauses("", bbox.value, clauses, binds);
+  if (mode.value) {
     clauses.push("mode = ?");
-    binds.push(mode);
+    binds.push(mode.value);
   }
-  if (busClass) {
+  if (busClass.value) {
     clauses.push("service_class = ?");
-    binds.push(busClass);
+    binds.push(busClass.value);
   }
   if (line) {
     clauses.push("lines_search LIKE ?");
@@ -54,36 +51,42 @@ export async function handleTransit(request: Request, db: D1Database, omitBody =
   const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : "";
   const effectiveLimit = limit.value ?? DEFAULT_LIMIT;
 
-  const rows = await db
-    .prepare(
-      `SELECT stop_id, mode, name, agency, service_class, capacity, lines_json, color, latitude, longitude
-       FROM transit_stops
-       ${whereSql}
-       ORDER BY mode ASC, name ASC
-       LIMIT ?`,
-    )
-    .bind(...binds, effectiveLimit)
-    .all<Record<string, unknown>>();
+  const [countRow, rows] = await Promise.all([
+    db
+      .prepare(`SELECT COUNT(*) AS total FROM transit_stops ${whereSql}`)
+      .bind(...binds)
+      .first<{ total: number }>(),
+    db
+      .prepare(
+        `SELECT stop_id, mode, name, agency, service_class, capacity, lines_json, color, latitude, longitude
+         FROM transit_stops
+         ${whereSql}
+         ORDER BY mode ASC, name ASC
+         LIMIT ?`,
+      )
+      .bind(...binds, effectiveLimit)
+      .all<Record<string, unknown>>(),
+  ]);
 
   const stops: TransitStopItem[] = (rows.results ?? []).map((row) => ({
     stopId: String(row.stop_id),
     mode: String(row.mode),
     name: String(row.name),
-    agency: row.agency == null ? null : String(row.agency),
-    serviceClass: row.service_class == null ? null : String(row.service_class),
-    capacity: row.capacity == null ? null : Number(row.capacity),
-    lines: parseJsonStringArray(row.lines_json as string | null),
-    color: row.color == null ? null : String(row.color),
+    agency: nullableString(row.agency),
+    serviceClass: nullableString(row.service_class),
+    capacity: nullableNumber(row.capacity),
+    lines: parseJsonStringArray(nullableString(row.lines_json)),
+    color: nullableString(row.color),
     latitude: Number(row.latitude),
     longitude: Number(row.longitude),
   }));
 
-  const payload: TransitResponse = { total: stops.length, stops };
+  const payload: TransitResponse = { total: countRow?.total ?? 0, stops };
   return jsonResponse(payload, { omitBody, cacheControl: "public, max-age=300" });
 }
 
 export async function handleMeta(db: D1Database, omitBody = false): Promise<Response> {
-  const [sourceRows, trendRows, seasonRows] = await Promise.all([
+  const [sourceRows, boroughTrendRows, neighborhoodTrendRows, seasonRows] = await Promise.all([
     db.prepare("SELECT * FROM data_sources ORDER BY source_id ASC").all<Record<string, unknown>>(),
     db
       .prepare(
@@ -99,32 +102,45 @@ export async function handleMeta(db: D1Database, omitBody = false): Promise<Resp
          ORDER BY t.borough ASC`,
       )
       .all<Record<string, unknown>>(),
+    db
+      .prepare(
+        `SELECT t.area_name, t.borough, t.month, t.median_asking_rent, t.yoy_change_pct
+         FROM neighborhood_rent_trends t
+         INNER JOIN (
+           SELECT area_name, MAX(month) AS latest_month
+           FROM neighborhood_rent_trends
+           WHERE area_type = 'neighborhood' AND bedroom_tier = 'all' AND median_asking_rent IS NOT NULL
+           GROUP BY area_name
+         ) latest ON latest.area_name = t.area_name AND latest.latest_month = t.month
+         WHERE t.area_type = 'neighborhood' AND t.bedroom_tier = 'all'
+         ORDER BY t.borough ASC, t.area_name ASC`,
+      )
+      .all<Record<string, unknown>>(),
     db.prepare("SELECT * FROM borough_rent_seasonality ORDER BY borough ASC").all<Record<string, unknown>>(),
   ]);
-
-  const lowSeasons: LowSeasonWindow[] = (seasonRows.results ?? []).map((row) => ({
-    borough: String(row.borough),
-    startMonth: Number(row.low_season_start_month),
-    endMonth: Number(row.low_season_end_month),
-    months: parseJsonStringArray(row.low_season_months_json as string | null).map(Number),
-    sampleYears: Number(row.sample_years),
-  }));
 
   const payload: MetaResponse = {
     sources: (sourceRows.results ?? []).map((row) => ({
       sourceId: String(row.source_id),
       name: String(row.name),
-      sourceUrl: row.source_url == null ? null : String(row.source_url),
+      sourceUrl: nullableString(row.source_url),
       recordCount: Number(row.record_count ?? 0),
       retrievedOn: String(row.retrieved_on),
     })),
-    boroughRentTrends: (trendRows.results ?? []).map((row) => ({
+    boroughRentTrends: (boroughTrendRows.results ?? []).map((row) => ({
       borough: String(row.borough),
       month: String(row.month),
-      medianAskingRent: row.median_asking_rent == null ? null : Number(row.median_asking_rent),
-      yoyChangePct: row.yoy_change_pct == null ? null : Number(row.yoy_change_pct),
+      medianAskingRent: nullableNumber(row.median_asking_rent),
+      yoyChangePct: nullableNumber(row.yoy_change_pct),
     })),
-    lowSeasons,
+    neighborhoodRentTrends: (neighborhoodTrendRows.results ?? []).map((row) => ({
+      areaName: String(row.area_name),
+      borough: nullableString(row.borough),
+      month: String(row.month),
+      medianAskingRent: nullableNumber(row.median_asking_rent),
+      yoyChangePct: nullableNumber(row.yoy_change_pct),
+    })),
+    lowSeasons: (seasonRows.results ?? []).map(mapLowSeasonRow),
   };
 
   return jsonResponse(payload, { omitBody, cacheControl: "public, max-age=300" });

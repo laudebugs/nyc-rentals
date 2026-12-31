@@ -4,16 +4,20 @@ import {
   jsonResponse,
   parseBboxParam,
   parseOptionalBoolParam,
+  parseOptionalEnumParam,
   parseOptionalFloatParam,
   parseOptionalIntParam,
   parseOptionalMonthParam,
 } from "./http";
+import { AMI_COLUMNS, appendBboxClauses, BUS_CLASSES, TRANSIT_MODES } from "./query-helpers";
 
 const CLUSTER_ZOOM_THRESHOLD = 14;
-const SPATIAL_BUCKET_SCALE = 100;
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 200;
 
+const OWNER_TIERS = new Set(["single-building", "small", "mid-size", "large", "unknown"]);
+const AGENT_TIERS = new Set(["self-managed", "small", "mid-size", "large", "institutional"]);
+const AMI_TIER_KEYS = new Set(Object.keys(AMI_COLUMNS));
 const AFFORDABLE_TYPES = new Set([
   "stabilized",
   "mitchell-lama",
@@ -22,17 +26,6 @@ const AFFORDABLE_TYPES = new Set([
   "nycha",
   "nycha-private",
 ]);
-
-const AMI_COLUMNS: Record<string, string> = {
-  eli: "eli_units",
-  vli: "vli_units",
-  li: "li_units",
-  mi: "mi_units",
-  mid: "mid_units",
-};
-
-const TRANSIT_MODES = new Set(["subway", "bus", "rail", "ferry", "citibike"]);
-const BUS_CLASSES = new Set(["local", "sbs", "express"]);
 
 interface BuildingQueryFilters {
   bbox: Bbox | null;
@@ -65,11 +58,7 @@ interface BuildingQueryFilters {
   offset: number;
 }
 
-function parseSearchFilters(
-  params: URLSearchParams,
-): { ok: true; filters: BuildingQueryFilters } | { ok: false; error: string } {
-  const bbox = parseBboxParam(params.get("bbox"));
-  if (!bbox.ok) return bbox;
+function parseNumericRanges(params: URLSearchParams) {
   const zoom = parseOptionalFloatParam(params, "zoom", { min: 0, max: 22 });
   if (!zoom.ok) return zoom;
   const minRent = parseOptionalIntParam(params, "minRent", { min: 0 });
@@ -77,24 +66,24 @@ function parseSearchFilters(
   const maxRent = parseOptionalIntParam(params, "maxRent", { min: 0 });
   if (!maxRent.ok) return maxRent;
   if (minRent.value !== null && maxRent.value !== null && minRent.value > maxRent.value) {
-    return { ok: false, error: "Invalid rent range: minRent cannot exceed maxRent" };
+    return { ok: false as const, error: "Invalid rent range: minRent cannot exceed maxRent" };
   }
-  const beds = parseOptionalIntParam(params, "beds", { min: 0, max: 6 });
-  if (!beds.ok) return beds;
   const minFloors = parseOptionalFloatParam(params, "minFloors", { min: 0 });
   if (!minFloors.ok) return minFloors;
   const maxFloors = parseOptionalFloatParam(params, "maxFloors", { min: 0 });
   if (!maxFloors.ok) return maxFloors;
   if (minFloors.value !== null && maxFloors.value !== null && minFloors.value > maxFloors.value) {
-    return { ok: false, error: "Invalid floor range: minFloors cannot exceed maxFloors" };
+    return { ok: false as const, error: "Invalid floor range: minFloors cannot exceed maxFloors" };
   }
   const minUnits = parseOptionalIntParam(params, "minUnits", { min: 0 });
   if (!minUnits.ok) return minUnits;
   const maxUnits = parseOptionalIntParam(params, "maxUnits", { min: 0 });
   if (!maxUnits.ok) return maxUnits;
   if (minUnits.value !== null && maxUnits.value !== null && minUnits.value > maxUnits.value) {
-    return { ok: false, error: "Invalid unit range: minUnits cannot exceed maxUnits" };
+    return { ok: false as const, error: "Invalid unit range: minUnits cannot exceed maxUnits" };
   }
+  const beds = parseOptionalIntParam(params, "beds", { min: 0, max: 6 });
+  if (!beds.ok) return beds;
   const maxWalkMin = parseOptionalIntParam(params, "maxWalkMin", { min: 1, max: 60 });
   if (!maxWalkMin.ok) return maxWalkMin;
   const limit = parseOptionalIntParam(params, "limit", { min: 1, max: MAX_LIMIT });
@@ -102,76 +91,17 @@ function parseSearchFilters(
   const offset = parseOptionalIntParam(params, "offset", { min: 0 });
   if (!offset.ok) return offset;
 
-  const boolFields = [
-    "underVoucherLimit",
-    "directLeasing",
-    "elevator",
-    "newDeed",
-    "hasListings",
-    "hasContact",
-  ] as const;
-  const bools: Record<(typeof boolFields)[number], boolean | null> = {
-    underVoucherLimit: null,
-    directLeasing: null,
-    elevator: null,
-    newDeed: null,
-    hasListings: null,
-    hasContact: null,
-  };
-  for (const field of boolFields) {
-    const parsed = parseOptionalBoolParam(params, field);
-    if (!parsed.ok) return parsed;
-    bools[field] = parsed.value;
-  }
-
-  const moveInMonth = parseOptionalMonthParam(params, "moveInMonth");
-  if (!moveInMonth.ok) return moveInMonth;
-
-  const affordableType = params.get("affordableType")?.trim().toLowerCase() || null;
-  if (affordableType && !AFFORDABLE_TYPES.has(affordableType)) {
-    return { ok: false, error: `Invalid affordableType: ${affordableType}` };
-  }
-  const amiTier = params.get("amiTier")?.trim().toLowerCase() || null;
-  if (amiTier && !AMI_COLUMNS[amiTier]) {
-    return { ok: false, error: `Invalid amiTier: ${amiTier}` };
-  }
-  const transitMode = params.get("transitMode")?.trim().toLowerCase() || null;
-  if (transitMode && !TRANSIT_MODES.has(transitMode)) {
-    return { ok: false, error: `Invalid transitMode: ${transitMode}` };
-  }
-  const busClass = params.get("busClass")?.trim().toLowerCase() || null;
-  if (busClass && !BUS_CLASSES.has(busClass)) {
-    return { ok: false, error: `Invalid busClass: ${busClass}` };
-  }
-
   return {
-    ok: true,
-    filters: {
-      bbox: bbox.value,
+    ok: true as const,
+    value: {
       zoom: zoom.value,
-      borough: params.get("borough")?.trim() || null,
-      q: params.get("q")?.trim() || null,
       minRent: minRent.value,
       maxRent: maxRent.value,
       beds: beds.value,
-      underVoucherLimit: bools.underVoucherLimit,
-      ownerTier: params.get("ownerTier")?.trim() || null,
-      agentTier: params.get("agentTier")?.trim() || null,
-      directLeasing: bools.directLeasing,
-      affordableType,
-      amiTier,
-      elevator: bools.elevator,
       minFloors: minFloors.value,
       maxFloors: maxFloors.value,
-      newDeed: bools.newDeed,
       minUnits: minUnits.value,
       maxUnits: maxUnits.value,
-      hasListings: bools.hasListings,
-      hasContact: bools.hasContact,
-      moveInMonth: moveInMonth.value,
-      transitLine: params.get("transitLine")?.trim().toUpperCase() || null,
-      transitMode,
-      busClass,
       maxWalkMin: maxWalkMin.value,
       limit: limit.value ?? DEFAULT_LIMIT,
       offset: offset.value ?? 0,
@@ -179,161 +109,222 @@ function parseSearchFilters(
   };
 }
 
+function parseSearchFilters(
+  params: URLSearchParams,
+): { ok: true; filters: BuildingQueryFilters } | { ok: false; error: string } {
+  const bbox = parseBboxParam(params.get("bbox"));
+  if (!bbox.ok) return bbox;
+  const nums = parseNumericRanges(params);
+  if (!nums.ok) return nums;
+  const moveInMonth = parseOptionalMonthParam(params, "moveInMonth");
+  if (!moveInMonth.ok) return moveInMonth;
+
+  const ownerTier = parseOptionalEnumParam(params, "ownerTier", OWNER_TIERS);
+  if (!ownerTier.ok) return ownerTier;
+  const agentTier = parseOptionalEnumParam(params, "agentTier", AGENT_TIERS);
+  if (!agentTier.ok) return agentTier;
+  const affordableType = parseOptionalEnumParam(params, "affordableType", AFFORDABLE_TYPES);
+  if (!affordableType.ok) return affordableType;
+  const amiTier = parseOptionalEnumParam(params, "amiTier", AMI_TIER_KEYS);
+  if (!amiTier.ok) return amiTier;
+  const transitMode = parseOptionalEnumParam(params, "transitMode", TRANSIT_MODES);
+  if (!transitMode.ok) return transitMode;
+  const busClass = parseOptionalEnumParam(params, "busClass", BUS_CLASSES);
+  if (!busClass.ok) return busClass;
+
+  const underVoucherLimit = parseOptionalBoolParam(params, "underVoucherLimit");
+  if (!underVoucherLimit.ok) return underVoucherLimit;
+  const directLeasing = parseOptionalBoolParam(params, "directLeasing");
+  if (!directLeasing.ok) return directLeasing;
+  const elevator = parseOptionalBoolParam(params, "elevator");
+  if (!elevator.ok) return elevator;
+  const newDeed = parseOptionalBoolParam(params, "newDeed");
+  if (!newDeed.ok) return newDeed;
+  const hasListings = parseOptionalBoolParam(params, "hasListings");
+  if (!hasListings.ok) return hasListings;
+  const hasContact = parseOptionalBoolParam(params, "hasContact");
+  if (!hasContact.ok) return hasContact;
+
+  return {
+    ok: true,
+    filters: {
+      bbox: bbox.value,
+      ...nums.value,
+      borough: params.get("borough")?.trim() || null,
+      q: params.get("q")?.trim() || null,
+      ownerTier: ownerTier.value,
+      agentTier: agentTier.value,
+      affordableType: affordableType.value,
+      amiTier: amiTier.value,
+      transitMode: transitMode.value,
+      busClass: busClass.value,
+      transitLine: params.get("transitLine")?.trim().toUpperCase() || null,
+      moveInMonth: moveInMonth.value,
+      underVoucherLimit: underVoucherLimit.value,
+      directLeasing: directLeasing.value,
+      elevator: elevator.value,
+      newDeed: newDeed.value,
+      hasListings: hasListings.value,
+      hasContact: hasContact.value,
+    },
+  };
+}
+
 function voucherColumnForBeds(beds: number | null): string {
+  // 1BR is the default HUD SAFMR benchmark when beds is omitted.
+  if (beds === 1 || beds === null) return "rent_1br";
   if (beds === 0) return "rent_studio";
   if (beds === 2) return "rent_2br";
   if (beds === 3) return "rent_3br";
-  if (beds !== null && beds >= 4) return "rent_4br";
-  return "rent_1br";
+  return "rent_4br";
 }
 
-function appendAffordabilityClauses(f: BuildingQueryFilters, clauses: string[]) {
-  if (f.affordableType === "stabilized") {
+function clusterBucketStep(zoom: number): number {
+  // Each spatial bucket is 0.01° (~1 km); combine buckets at lower zooms to keep clusters coarse.
+  if (zoom <= 11) return 3;
+  if (zoom <= 12) return 2;
+  return 1;
+}
+
+function appendAffordabilityClauses(filters: BuildingQueryFilters, clauses: string[]) {
+  if (filters.affordableType === "stabilized") {
     clauses.push("b.rgb_stabilized = 1");
-  } else if (f.affordableType === "mitchell-lama") {
+  } else if (filters.affordableType === "mitchell-lama") {
     clauses.push("EXISTS (SELECT 1 FROM affordable_pathways ap WHERE ap.bbl = b.bbl AND ap.is_mitchell_lama = 1)");
-  } else if (f.affordableType === "housing-connect") {
+  } else if (filters.affordableType === "housing-connect") {
     clauses.push(
-      "EXISTS (SELECT 1 FROM affordable_pathways ap WHERE ap.bbl = b.bbl AND ap.pathway_kind = 'open-lottery' AND ap.open_now = 1)",
+      "EXISTS (SELECT 1 FROM affordable_pathways ap WHERE ap.bbl = b.bbl AND ap.pathway_kind = 'open-lottery' AND ap.open_now = 1 AND (ap.lottery_end_date IS NULL OR ap.lottery_end_date >= date('now')))",
     );
-  } else if (f.affordableType === "nychdc") {
+  } else if (filters.affordableType === "nychdc") {
     clauses.push("EXISTS (SELECT 1 FROM affordable_pathways ap WHERE ap.bbl = b.bbl AND ap.nychdc_rerental = 1)");
-  } else if (f.affordableType === "nycha") {
+  } else if (filters.affordableType === "nycha") {
     clauses.push("EXISTS (SELECT 1 FROM affordable_pathways ap WHERE ap.bbl = b.bbl AND ap.is_nycha = 1)");
-  } else if (f.affordableType === "nycha-private") {
+  } else if (filters.affordableType === "nycha-private") {
     clauses.push(
       "EXISTS (SELECT 1 FROM affordable_pathways ap WHERE ap.bbl = b.bbl AND ap.is_nycha = 1 AND ap.nycha_privately_managed = 1)",
     );
   }
 
-  if (f.amiTier) {
-    const col = AMI_COLUMNS[f.amiTier];
+  if (filters.amiTier) {
+    const col = AMI_COLUMNS[filters.amiTier];
     clauses.push(`EXISTS (SELECT 1 FROM affordable_pathways ap WHERE ap.bbl = b.bbl AND ap.${col} > 0)`);
   }
 }
 
-function appendTransitClauses(f: BuildingQueryFilters, clauses: string[], binds: unknown[]) {
-  if (!f.transitLine && !f.transitMode && !f.busClass && f.maxWalkMin === null) return;
+function appendTransitClauses(filters: BuildingQueryFilters, clauses: string[], binds: unknown[]) {
+  if (!filters.transitLine && !filters.transitMode && !filters.busClass && filters.maxWalkMin === null) return;
   const subClauses = ["nt.bbl = b.bbl"];
-  if (f.transitMode) {
+  if (filters.transitMode) {
     subClauses.push("nt.mode = ?");
-    binds.push(f.transitMode);
+    binds.push(filters.transitMode);
   }
-  if (f.maxWalkMin !== null) {
+  if (filters.maxWalkMin !== null) {
     subClauses.push("nt.walk_minutes <= ?");
-    binds.push(f.maxWalkMin);
+    binds.push(filters.maxWalkMin);
   }
-  if (f.transitLine) {
+  if (filters.transitLine) {
     subClauses.push("ts.lines_search LIKE ?");
-    binds.push(`%|${f.transitLine}|%`);
+    binds.push(`%|${filters.transitLine}|%`);
   }
-  if (f.busClass) {
+  if (filters.busClass) {
     subClauses.push("ts.service_class = ?");
-    binds.push(f.busClass);
+    binds.push(filters.busClass);
   }
   clauses.push(
     `EXISTS (SELECT 1 FROM building_nearest_transit nt JOIN transit_stops ts ON ts.stop_id = nt.stop_id WHERE ${subClauses.join(" AND ")})`,
   );
 }
 
-function buildWhereClause(f: BuildingQueryFilters): { whereSql: string; binds: unknown[] } {
-  const clauses: string[] = [];
-  const binds: unknown[] = [];
-
-  if (f.bbox) {
-    clauses.push("b.lat_bucket BETWEEN ? AND ? AND b.lon_bucket BETWEEN ? AND ?");
-    binds.push(
-      Math.floor(f.bbox.south * SPATIAL_BUCKET_SCALE),
-      Math.floor(f.bbox.north * SPATIAL_BUCKET_SCALE),
-      Math.floor(f.bbox.west * SPATIAL_BUCKET_SCALE),
-      Math.floor(f.bbox.east * SPATIAL_BUCKET_SCALE),
-    );
-    clauses.push("b.latitude BETWEEN ? AND ? AND b.longitude BETWEEN ? AND ?");
-    binds.push(f.bbox.south, f.bbox.north, f.bbox.west, f.bbox.east);
-  }
-  if (f.borough) {
-    clauses.push("LOWER(b.borough) = LOWER(?)");
-    binds.push(f.borough);
-  }
-  if (f.q) {
-    const like = `%${f.q.toLowerCase()}%`;
-    clauses.push("(LOWER(b.address) LIKE ? OR b.zipcode = ? OR b.bbl = ?)");
-    binds.push(like, f.q, f.q);
-  }
-  if (f.minRent !== null) {
+function appendRentAndListingClauses(filters: BuildingQueryFilters, clauses: string[], binds: unknown[]) {
+  // Interval overlap: keep buildings whose [min, max] observed rent intersects [minRent, maxRent].
+  if (filters.minRent !== null) {
     clauses.push("COALESCE(b.observed_rent_max, b.observed_rent_median) >= ?");
-    binds.push(f.minRent);
+    binds.push(filters.minRent);
   }
-  if (f.maxRent !== null) {
+  if (filters.maxRent !== null) {
     clauses.push("COALESCE(b.observed_rent_min, b.observed_rent_median) <= ?");
-    binds.push(f.maxRent);
+    binds.push(filters.maxRent);
   }
-  if (f.beds !== null) {
+  if (filters.beds !== null) {
     clauses.push(
       "EXISTS (SELECT 1 FROM listings l WHERE COALESCE(l.billing_bbl, l.bbl) = b.bbl AND l.status = 'active' AND l.geo_valid = 1 AND ROUND(l.beds) = ?)",
     );
-    binds.push(f.beds);
+    binds.push(filters.beds);
   }
-  if (f.underVoucherLimit) {
-    const col = voucherColumnForBeds(f.beds);
+  if (filters.underVoucherLimit === true) {
+    const col = voucherColumnForBeds(filters.beds);
     clauses.push(
       `EXISTS (SELECT 1 FROM rent_benchmarks rb WHERE rb.source_kind = 'hud_safmr' AND rb.geo_key = b.zipcode AND rb.${col} IS NOT NULL AND COALESCE(b.observed_rent_min, b.observed_rent_median) <= rb.${col})`,
     );
   }
-  if (f.ownerTier) {
+  if (filters.hasListings === true) clauses.push("b.active_listing_count > 0");
+  if (filters.hasListings === false) clauses.push("b.active_listing_count = 0");
+  if (filters.moveInMonth) {
+    clauses.push(
+      "EXISTS (SELECT 1 FROM listings l WHERE COALESCE(l.billing_bbl, l.bbl) = b.bbl AND l.status = 'active' AND l.geo_valid = 1 AND (substr(l.available_date, 1, 7) = ? OR substr(l.move_out_date, 1, 7) = ?))",
+    );
+    binds.push(filters.moveInMonth, filters.moveInMonth);
+  }
+}
+
+function buildWhereClause(filters: BuildingQueryFilters): { whereSql: string; binds: unknown[] } {
+  const clauses: string[] = [];
+  const binds: unknown[] = [];
+
+  appendBboxClauses("b", filters.bbox, clauses, binds);
+  if (filters.borough) {
+    clauses.push("LOWER(b.borough) = LOWER(?)");
+    binds.push(filters.borough);
+  }
+  if (filters.q) {
+    const like = `%${filters.q.toLowerCase()}%`;
+    clauses.push("(LOWER(b.address) LIKE ? OR b.zipcode = ? OR b.bbl = ?)");
+    binds.push(like, filters.q, filters.q);
+  }
+  if (filters.ownerTier) {
     clauses.push("b.owner_tier = ?");
-    binds.push(f.ownerTier);
+    binds.push(filters.ownerTier);
   }
-  if (f.agentTier) {
+  if (filters.agentTier) {
     clauses.push("b.agent_tier = ?");
-    binds.push(f.agentTier);
+    binds.push(filters.agentTier);
   }
-  if (f.directLeasing) {
+  if (filters.directLeasing === true) {
     clauses.push(
       "(EXISTS (SELECT 1 FROM building_leasing_portals p WHERE p.bbl = b.bbl) OR EXISTS (SELECT 1 FROM building_entities be JOIN entities e ON e.entity_id = be.entity_id JOIN entity_application_policies ep ON LOWER(ep.entity_name) = LOWER(e.display_name) WHERE be.bbl = b.bbl AND ep.direct_leasing = 1))",
     );
   }
-  if (f.elevator === true) clauses.push("b.building_category = 'elevator'");
-  if (f.elevator === false) clauses.push("b.building_category = 'walk-up'");
-  if (f.minFloors !== null) {
+  if (filters.elevator === true) clauses.push("b.building_category = 'elevator'");
+  if (filters.elevator === false) clauses.push("b.building_category = 'walk-up'");
+  if (filters.minFloors !== null) {
     clauses.push("b.num_floors >= ?");
-    binds.push(f.minFloors);
+    binds.push(filters.minFloors);
   }
-  if (f.maxFloors !== null) {
+  if (filters.maxFloors !== null) {
     clauses.push("b.num_floors <= ?");
-    binds.push(f.maxFloors);
+    binds.push(filters.maxFloors);
   }
-  if (f.newDeed) {
+  if (filters.newDeed === true) {
     clauses.push(
       "EXISTS (SELECT 1 FROM building_attributes_and_freshness af WHERE af.bbl = b.bbl AND af.new_deed_flag = 1)",
     );
   }
-  if (f.minUnits !== null) {
+  if (filters.minUnits !== null) {
     clauses.push("b.units_res >= ?");
-    binds.push(f.minUnits);
+    binds.push(filters.minUnits);
   }
-  if (f.maxUnits !== null) {
+  if (filters.maxUnits !== null) {
     clauses.push("b.units_res <= ?");
-    binds.push(f.maxUnits);
+    binds.push(filters.maxUnits);
   }
-  if (f.hasListings === true) clauses.push("b.active_listing_count > 0");
-  if (f.hasListings === false) clauses.push("b.active_listing_count = 0");
-  if (f.hasContact === true) clauses.push("b.has_direct_contact = 1");
-  if (f.hasContact === false) clauses.push("b.has_direct_contact = 0");
-  if (f.moveInMonth) {
-    clauses.push(
-      "EXISTS (SELECT 1 FROM listings l WHERE COALESCE(l.billing_bbl, l.bbl) = b.bbl AND l.status = 'active' AND l.geo_valid = 1 AND (substr(l.available_date, 1, 7) = ? OR substr(l.move_out_date, 1, 7) = ?))",
-    );
-    binds.push(f.moveInMonth, f.moveInMonth);
-  }
+  if (filters.hasContact === true) clauses.push("b.has_direct_contact = 1");
+  if (filters.hasContact === false) clauses.push("b.has_direct_contact = 0");
 
-  appendAffordabilityClauses(f, clauses);
-  appendTransitClauses(f, clauses, binds);
+  appendRentAndListingClauses(filters, clauses, binds);
+  appendAffordabilityClauses(filters, clauses);
+  appendTransitClauses(filters, clauses, binds);
 
-  return {
-    whereSql: clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : "",
-    binds,
-  };
+  return { whereSql: clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : "", binds };
 }
 
 interface BuildingDbRow {
@@ -389,12 +380,11 @@ function mapBuildingRow(row: BuildingDbRow): BuildingSearchItem {
 }
 
 export async function handleSearchBuildings(request: Request, db: D1Database, omitBody = false): Promise<Response> {
-  const url = new URL(request.url);
-  const parsed = parseSearchFilters(url.searchParams);
-  if (!parsed.ok) return badRequest(parsed.error);
+  const parsed = parseSearchFilters(new URL(request.url).searchParams);
+  if (!parsed.ok) return badRequest(parsed.error, omitBody);
 
-  const f = parsed.filters;
-  const { whereSql, binds } = buildWhereClause(f);
+  const filters = parsed.filters;
+  const { whereSql, binds } = buildWhereClause(filters);
 
   const countRow = await db
     .prepare(`SELECT COUNT(*) AS total FROM buildings b ${whereSql}`)
@@ -402,27 +392,30 @@ export async function handleSearchBuildings(request: Request, db: D1Database, om
     .first<{ total: number }>();
   const total = countRow?.total ?? 0;
 
-  if (f.zoom !== null && f.zoom < CLUSTER_ZOOM_THRESHOLD) {
-    const bucketStep = f.zoom <= 11 ? 3 : f.zoom <= 12 ? 2 : 1;
-    const clusterSql = `
-      SELECT
-        CAST(b.lat_bucket / ? AS INTEGER) AS grid_lat,
-        CAST(b.lon_bucket / ? AS INTEGER) AS grid_lon,
-        AVG(b.latitude) AS avg_lat,
-        AVG(b.longitude) AS avg_lon,
-        COUNT(*) AS count,
-        SUM(CASE WHEN b.active_listing_count > 0 THEN 1 ELSE 0 END) AS with_listings,
-        SUM(CASE WHEN b.has_direct_contact = 1 THEN 1 ELSE 0 END) AS with_contact,
-        MIN(b.observed_rent_min) AS min_rent,
-        MAX(b.observed_rent_max) AS max_rent
-      FROM buildings b
-      ${whereSql}
-      GROUP BY grid_lat, grid_lon
-      ORDER BY count DESC
-      LIMIT ?
-    `;
+  if (filters.zoom !== null && filters.zoom < CLUSTER_ZOOM_THRESHOLD) {
+    const bucketStep = clusterBucketStep(filters.zoom);
+    const clusterWhere = whereSql
+      ? `${whereSql} AND b.latitude IS NOT NULL AND b.longitude IS NOT NULL`
+      : "WHERE b.latitude IS NOT NULL AND b.longitude IS NOT NULL";
     const result = await db
-      .prepare(clusterSql)
+      .prepare(
+        `SELECT
+           CAST(b.lat_bucket / ? AS INTEGER) AS grid_lat,
+           CAST(b.lon_bucket / ? AS INTEGER) AS grid_lon,
+           AVG(b.latitude) AS avg_lat,
+           AVG(b.longitude) AS avg_lon,
+           COUNT(*) AS count,
+           SUM(CASE WHEN b.active_listing_count > 0 THEN 1 ELSE 0 END) AS with_listings,
+           SUM(CASE WHEN b.has_direct_contact = 1 THEN 1 ELSE 0 END) AS with_contact,
+           MIN(b.observed_rent_min) AS min_rent,
+           MAX(b.observed_rent_max) AS max_rent
+         FROM buildings b
+         ${clusterWhere}
+         GROUP BY grid_lat, grid_lon
+         HAVING avg_lat IS NOT NULL AND avg_lon IS NOT NULL
+         ORDER BY count DESC
+         LIMIT ?`,
+      )
       .bind(bucketStep, bucketStep, ...binds, MAX_LIMIT)
       .all<{
         grid_lat: number;
@@ -447,38 +440,31 @@ export async function handleSearchBuildings(request: Request, db: D1Database, om
       maxRent: row.max_rent,
     }));
 
-    const payload: BuildingSearchResponse = {
-      mode: "clusters",
-      total,
-      limit: MAX_LIMIT,
-      offset: 0,
-      clusters,
-    };
+    const payload: BuildingSearchResponse = { mode: "clusters", total, limit: MAX_LIMIT, offset: 0, clusters };
     return jsonResponse(payload, { omitBody });
   }
 
-  const listSql = `
-    SELECT
-      b.bbl, b.bin, b.borough, b.address, b.zipcode, b.latitude, b.longitude,
-      b.bldg_class, b.building_category, b.units_res, b.num_floors, b.year_built,
-      b.is_condo, b.rgb_stabilized, b.owner_tier, b.agent_tier,
-      b.observed_rent_min, b.observed_rent_median, b.observed_rent_max,
-      b.active_listing_count, b.forward_dated_count, b.has_direct_contact
-    FROM buildings b
-    ${whereSql}
-    ORDER BY b.active_listing_count DESC, b.units_res DESC, b.bbl ASC
-    LIMIT ? OFFSET ?
-  `;
   const rows = await db
-    .prepare(listSql)
-    .bind(...binds, f.limit, f.offset)
+    .prepare(
+      `SELECT
+         b.bbl, b.bin, b.borough, b.address, b.zipcode, b.latitude, b.longitude,
+         b.bldg_class, b.building_category, b.units_res, b.num_floors, b.year_built,
+         b.is_condo, b.rgb_stabilized, b.owner_tier, b.agent_tier,
+         b.observed_rent_min, b.observed_rent_median, b.observed_rent_max,
+         b.active_listing_count, b.forward_dated_count, b.has_direct_contact
+       FROM buildings b
+       ${whereSql}
+       ORDER BY b.active_listing_count DESC, b.units_res DESC, b.bbl ASC
+       LIMIT ? OFFSET ?`,
+    )
+    .bind(...binds, filters.limit, filters.offset)
     .all<BuildingDbRow>();
 
   const payload: BuildingSearchResponse = {
     mode: "buildings",
     total,
-    limit: f.limit,
-    offset: f.offset,
+    limit: filters.limit,
+    offset: filters.offset,
     buildings: (rows.results ?? []).map(mapBuildingRow),
   };
   return jsonResponse(payload, { omitBody });

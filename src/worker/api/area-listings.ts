@@ -1,36 +1,67 @@
 import type { AreaListingItem, AreaListingsResponse } from "../../shared/types";
 import { badRequest, jsonResponse, parseOptionalIntParam, parseOptionalMonthParam } from "./http";
+import { nullableNumber, nullableString } from "./query-helpers";
 
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 200;
 
+function mapAreaListingRow(row: Record<string, unknown>): AreaListingItem {
+  return {
+    listingKey: String(row.listing_key),
+    platformId: String(row.platform_id),
+    listingUrl: String(row.listing_url),
+    addressRaw: nullableString(row.address_raw),
+    borough: nullableString(row.borough),
+    zip: nullableString(row.zip),
+    rent: nullableNumber(row.rent),
+    beds: nullableNumber(row.beds),
+    baths: nullableNumber(row.baths),
+    sqft: nullableNumber(row.sqft),
+    listerName: nullableString(row.lister_name),
+    listerRole: String(row.lister_role ?? "unknown"),
+    applyUrl: nullableString(row.apply_url),
+    availableDate: nullableString(row.available_date),
+    availableImmediate: Number(row.available_immediate) === 1,
+    moveOutDate: nullableString(row.move_out_date),
+    feesAsStated: nullableString(row.fees_as_stated),
+    status: String(row.status ?? "active"),
+  };
+}
+
 export async function handleAreaListings(request: Request, db: D1Database, omitBody = false): Promise<Response> {
   const params = new URL(request.url).searchParams;
   const minRent = parseOptionalIntParam(params, "minRent", { min: 0 });
-  if (!minRent.ok) return badRequest(minRent.error);
+  if (!minRent.ok) return badRequest(minRent.error, omitBody);
   const maxRent = parseOptionalIntParam(params, "maxRent", { min: 0 });
-  if (!maxRent.ok) return badRequest(maxRent.error);
+  if (!maxRent.ok) return badRequest(maxRent.error, omitBody);
   if (minRent.value !== null && maxRent.value !== null && minRent.value > maxRent.value) {
-    return badRequest("Invalid rent range: minRent cannot exceed maxRent");
+    return badRequest("Invalid rent range: minRent cannot exceed maxRent", omitBody);
   }
   const beds = parseOptionalIntParam(params, "beds", { min: 0, max: 6 });
-  if (!beds.ok) return badRequest(beds.error);
+  if (!beds.ok) return badRequest(beds.error, omitBody);
   const moveInMonth = parseOptionalMonthParam(params, "moveInMonth");
-  if (!moveInMonth.ok) return badRequest(moveInMonth.error);
+  if (!moveInMonth.ok) return badRequest(moveInMonth.error, omitBody);
   const limit = parseOptionalIntParam(params, "limit", { min: 1, max: MAX_LIMIT });
-  if (!limit.ok) return badRequest(limit.error);
+  if (!limit.ok) return badRequest(limit.error, omitBody);
   const offset = parseOptionalIntParam(params, "offset", { min: 0 });
-  if (!offset.ok) return badRequest(offset.error);
+  if (!offset.ok) return badRequest(offset.error, omitBody);
 
   const borough = params.get("borough")?.trim() || null;
+  const neighborhood = params.get("neighborhood")?.trim() || null;
   const q = params.get("q")?.trim() || null;
 
-  const clauses = ["bbl IS NULL", "billing_bbl IS NULL", "geo_valid = 1", "status = 'active'"];
+  // `bbl IS NULL` captures every unmatched listing, including unmatched condo listings that kept a raw billing_bbl.
+  const clauses = ["bbl IS NULL", "geo_valid = 1", "status = 'active'"];
   const binds: unknown[] = [];
 
   if (borough) {
     clauses.push("LOWER(borough) = LOWER(?)");
     binds.push(borough);
+  }
+  if (neighborhood) {
+    const like = `%${neighborhood.toLowerCase()}%`;
+    clauses.push("(LOWER(address_raw) LIKE ? OR LOWER(address_normalised) LIKE ?)");
+    binds.push(like, like);
   }
   if (q) {
     const like = `%${q.toLowerCase()}%`;
@@ -77,32 +108,11 @@ export async function handleAreaListings(request: Request, db: D1Database, omitB
       .all<Record<string, unknown>>(),
   ]);
 
-  const listings: AreaListingItem[] = (rows.results ?? []).map((row) => ({
-    listingKey: String(row.listing_key),
-    platformId: String(row.platform_id),
-    listingUrl: String(row.listing_url),
-    addressRaw: row.address_raw == null ? null : String(row.address_raw),
-    borough: row.borough == null ? null : String(row.borough),
-    zip: row.zip == null ? null : String(row.zip),
-    rent: row.rent == null ? null : Number(row.rent),
-    beds: row.beds == null ? null : Number(row.beds),
-    baths: row.baths == null ? null : Number(row.baths),
-    sqft: row.sqft == null ? null : Number(row.sqft),
-    listerName: row.lister_name == null ? null : String(row.lister_name),
-    listerRole: String(row.lister_role ?? "unknown"),
-    applyUrl: row.apply_url == null ? null : String(row.apply_url),
-    availableDate: row.available_date == null ? null : String(row.available_date),
-    availableImmediate: Number(row.available_immediate) === 1,
-    moveOutDate: row.move_out_date == null ? null : String(row.move_out_date),
-    feesAsStated: row.fees_as_stated == null ? null : String(row.fees_as_stated),
-    status: String(row.status ?? "active"),
-  }));
-
   const payload: AreaListingsResponse = {
     total: countRow?.total ?? 0,
     limit: effectiveLimit,
     offset: effectiveOffset,
-    listings,
+    listings: (rows.results ?? []).map(mapAreaListingRow),
   };
   return jsonResponse(payload, { omitBody });
 }

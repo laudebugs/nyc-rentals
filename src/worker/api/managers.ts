@@ -1,10 +1,18 @@
 import type { ManagerDetailResponse, ManagerSummary } from "../../shared/types";
-import { mapApplicationPolicyRow } from "./building-detail";
-import { jsonResponse, normalizeCompareName, notFound, parseJsonStringArray, slugifyManagerName } from "./http";
+import { jsonResponse, notFound, parseJsonStringArray } from "./http";
+import {
+  mapApplicationPolicyRow,
+  normalizeCompareName,
+  nullableNumber,
+  nullableString,
+  slugifyManagerName,
+} from "./query-helpers";
 
 export async function handleListManagers(db: D1Database, omitBody = false): Promise<Response> {
   const [policyRows, portalCountRows] = await Promise.all([
-    db.prepare("SELECT * FROM entity_application_policies ORDER BY entity_name ASC").all<Record<string, unknown>>(),
+    db
+      .prepare("SELECT * FROM entity_application_policies WHERE direct_leasing = 1 ORDER BY entity_name ASC")
+      .all<Record<string, unknown>>(),
     db
       .prepare(
         "SELECT firm_name, COUNT(*) AS portal_count FROM building_leasing_portals WHERE firm_name IS NOT NULL GROUP BY firm_name",
@@ -20,12 +28,11 @@ export async function handleListManagers(db: D1Database, omitBody = false): Prom
 
   const managers: ManagerSummary[] = (policyRows.results ?? []).map((row) => {
     const policy = mapApplicationPolicyRow(row);
-    const aliases = parseJsonStringArray(row.aliases_json as string | null);
-    let portalCount = countsByNorm.get(normalizeCompareName(policy.entityName)) ?? 0;
-    if (portalCount === 0) {
-      for (const alias of aliases) {
-        portalCount = Math.max(portalCount, countsByNorm.get(normalizeCompareName(alias)) ?? 0);
-      }
+    const aliases = parseJsonStringArray(nullableString(row.aliases_json));
+    const distinctNormNames = new Set([policy.entityName, ...aliases].map(normalizeCompareName).filter(Boolean));
+    let portalCount = 0;
+    for (const norm of distinctNormNames) {
+      portalCount += countsByNorm.get(norm) ?? 0;
     }
     return { ...policy, portalCount };
   });
@@ -40,58 +47,59 @@ export async function handleManagerDetail(slug: string, db: D1Database, omitBody
     (row) => slugifyManagerName(String(row.entity_name)) === normalizedSlug,
   );
   if (!matchedPolicy) {
-    return notFound("Manager not found", { slug });
+    return notFound("Manager not found", { slug }, omitBody);
   }
 
   const manager = mapApplicationPolicyRow(matchedPolicy);
-  const aliases = parseJsonStringArray(matchedPolicy.aliases_json as string | null);
-  const candidateNames = [manager.entityName, ...aliases].map((name) => name.trim()).filter(Boolean);
-  const lowerPlaceholders = candidateNames.map(() => "LOWER(?)").join(", ");
+  const aliases = parseJsonStringArray(nullableString(matchedPolicy.aliases_json));
+  const targetNormNames = new Set([manager.entityName, ...aliases].map(normalizeCompareName).filter(Boolean));
 
-  const [portalBuildings, entityBuildings] = await Promise.all([
+  const [portalRows, entityRows] = await Promise.all([
     db
       .prepare(
-        `SELECT b.bbl, b.borough, b.address, b.latitude, b.longitude, b.units_res, p.portal_url
+        `SELECT b.bbl, b.borough, b.address, b.latitude, b.longitude, b.units_res, p.portal_url, p.firm_name
          FROM building_leasing_portals p
          JOIN buildings b ON b.bbl = p.bbl
-         WHERE LOWER(p.firm_name) IN (${lowerPlaceholders})
-         ORDER BY b.units_res DESC
-         LIMIT 500`,
+         WHERE p.firm_name IS NOT NULL
+         ORDER BY b.units_res DESC`,
       )
-      .bind(...candidateNames)
       .all<Record<string, unknown>>(),
     db
       .prepare(
-        `SELECT DISTINCT b.bbl, b.borough, b.address, b.latitude, b.longitude, b.units_res, NULL AS portal_url
+        `SELECT DISTINCT b.bbl, b.borough, b.address, b.latitude, b.longitude, b.units_res, NULL AS portal_url, e.display_name
          FROM building_entities be
          JOIN entities e ON e.entity_id = be.entity_id
          JOIN buildings b ON b.bbl = be.bbl
-         WHERE LOWER(e.display_name) IN (${lowerPlaceholders})
-         ORDER BY b.units_res DESC
-         LIMIT 500`,
+         WHERE e.entity_kind = 'agent'
+         ORDER BY b.units_res DESC`,
       )
-      .bind(...candidateNames)
       .all<Record<string, unknown>>(),
   ]);
 
+  const matchingPortals = (portalRows.results ?? []).filter((row) =>
+    targetNormNames.has(normalizeCompareName(nullableString(row.firm_name))),
+  );
+  const matchingEntities = (entityRows.results ?? []).filter((row) =>
+    targetNormNames.has(normalizeCompareName(nullableString(row.display_name))),
+  );
+
+  // Portal rows must precede entity rows so a known portalUrl takes precedence over NULL.
   const byBbl = new Map<string, ManagerDetailResponse["buildings"][number]>();
-  for (const row of [...(portalBuildings.results ?? []), ...(entityBuildings.results ?? [])]) {
+  for (const row of [...matchingPortals, ...matchingEntities]) {
     const bbl = String(row.bbl);
     if (byBbl.has(bbl)) continue;
     byBbl.set(bbl, {
       bbl,
       borough: String(row.borough),
-      address: row.address == null ? null : String(row.address),
-      latitude: row.latitude == null ? null : Number(row.latitude),
-      longitude: row.longitude == null ? null : Number(row.longitude),
+      address: nullableString(row.address),
+      latitude: nullableNumber(row.latitude),
+      longitude: nullableNumber(row.longitude),
       unitsRes: Number(row.units_res ?? 0),
-      portalUrl: row.portal_url == null ? null : String(row.portal_url),
+      portalUrl: nullableString(row.portal_url),
     });
+    if (byBbl.size >= 500) break;
   }
 
-  const payload: ManagerDetailResponse = {
-    manager,
-    buildings: [...byBbl.values()],
-  };
+  const payload: ManagerDetailResponse = { manager, buildings: [...byBbl.values()] };
   return jsonResponse(payload, { omitBody });
 }

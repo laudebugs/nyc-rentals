@@ -1,13 +1,21 @@
 import { handleAffordable } from "./api/affordable";
 import { handleAreaListings } from "./api/area-listings";
 import { handleBuildingDetail } from "./api/building-detail";
-import { jsonResponse, methodNotAllowed, notFound } from "./api/http";
+import { badRequest, jsonResponse, methodNotAllowed, notFound } from "./api/http";
 import { handleListManagers, handleManagerDetail } from "./api/managers";
 import { handleSearchBuildings } from "./api/search-buildings";
 import { handleMeta, handleTransit } from "./api/transit";
 
 export interface ApiEnv {
   DB: D1Database;
+}
+
+function decodePathParam(raw: string): string | null {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -21,55 +29,60 @@ export function handleApiRoute(request: Request, env: ApiEnv): Response | Promis
     return null;
   }
 
-  const omitBody = request.method === "HEAD";
-  const isRead = request.method === "GET" || omitBody;
+  const isHead = request.method === "HEAD";
+  const isRead = request.method === "GET" || isHead;
 
   if (pathname === "/api/health") {
-    if (!isRead) return methodNotAllowed(pathname);
-    return jsonResponse({ ok: true, service: "nyc-rentals" }, { status: 200, omitBody, cacheControl: "no-store" });
+    if (!isRead) return methodNotAllowed(pathname, isHead);
+    return jsonResponse(
+      { ok: true, service: "nyc-rentals" },
+      { status: 200, omitBody: isHead, cacheControl: "no-store" },
+    );
   }
 
   if (pathname === "/api/buildings") {
-    if (!isRead) return methodNotAllowed(pathname);
-    return handleSearchBuildings(request, env.DB, omitBody);
+    if (!isRead) return methodNotAllowed(pathname, isHead);
+    return handleSearchBuildings(request, env.DB, isHead);
   }
 
   if (pathname.startsWith("/api/buildings/")) {
-    if (!isRead) return methodNotAllowed(pathname);
-    const bbl = decodeURIComponent(pathname.slice("/api/buildings/".length));
-    return handleBuildingDetail(bbl, env.DB, omitBody);
+    if (!isRead) return methodNotAllowed(pathname, isHead);
+    const bbl = decodePathParam(pathname.slice("/api/buildings/".length));
+    if (bbl === null) return badRequest("Invalid URL encoding in BBL parameter", isHead);
+    return handleBuildingDetail(bbl, env.DB, isHead);
   }
 
   if (pathname === "/api/managers") {
-    if (!isRead) return methodNotAllowed(pathname);
-    return handleListManagers(env.DB, omitBody);
+    if (!isRead) return methodNotAllowed(pathname, isHead);
+    return handleListManagers(env.DB, isHead);
   }
 
   if (pathname.startsWith("/api/managers/")) {
-    if (!isRead) return methodNotAllowed(pathname);
-    const slug = decodeURIComponent(pathname.slice("/api/managers/".length));
-    return handleManagerDetail(slug, env.DB, omitBody);
+    if (!isRead) return methodNotAllowed(pathname, isHead);
+    const slug = decodePathParam(pathname.slice("/api/managers/".length));
+    if (slug === null) return badRequest("Invalid URL encoding in manager slug", isHead);
+    return handleManagerDetail(slug, env.DB, isHead);
   }
 
   if (pathname === "/api/listings/area") {
-    if (!isRead) return methodNotAllowed(pathname);
-    return handleAreaListings(request, env.DB, omitBody);
+    if (!isRead) return methodNotAllowed(pathname, isHead);
+    return handleAreaListings(request, env.DB, isHead);
   }
 
   if (pathname === "/api/affordable") {
-    if (!isRead) return methodNotAllowed(pathname);
-    return handleAffordable(request, env.DB, omitBody);
+    if (!isRead) return methodNotAllowed(pathname, isHead);
+    return handleAffordable(request, env.DB, isHead);
   }
 
   if (pathname === "/api/transit") {
-    if (!isRead) return methodNotAllowed(pathname);
-    return handleTransit(request, env.DB, omitBody);
+    if (!isRead) return methodNotAllowed(pathname, isHead);
+    return handleTransit(request, env.DB, isHead);
   }
 
   if (pathname === "/api/meta") {
-    if (!isRead) return methodNotAllowed(pathname);
-    return handleMeta(env.DB, omitBody);
+    if (!isRead) return methodNotAllowed(pathname, isHead);
+    return handleMeta(env.DB, isHead);
   }
 
-  return notFound("Not found", { path: pathname });
+  return notFound("Not found", { path: pathname }, isHead);
 }

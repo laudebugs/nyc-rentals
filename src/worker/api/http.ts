@@ -21,18 +21,18 @@ export function jsonResponse(payload: unknown, options: JsonResponseOptions = {}
   });
 }
 
-export function badRequest(error: string): Response {
-  return jsonResponse({ error }, { status: 400, cacheControl: "no-store" });
+export function badRequest(error: string, omitBody = false): Response {
+  return jsonResponse({ error }, { status: 400, omitBody, cacheControl: "no-store" });
 }
 
-export function notFound(error: string, extra: Record<string, unknown> = {}): Response {
-  return jsonResponse({ error, ...extra }, { status: 404, cacheControl: "no-store" });
+export function notFound(error: string, extra: Record<string, unknown> = {}, omitBody = false): Response {
+  return jsonResponse({ error, ...extra }, { status: 404, omitBody, cacheControl: "no-store" });
 }
 
-export function methodNotAllowed(path: string): Response {
+export function methodNotAllowed(path: string, omitBody = false): Response {
   return jsonResponse(
     { error: "Method not allowed", path },
-    { status: 405, cacheControl: "no-store", headers: { allow: "GET, HEAD" } },
+    { status: 405, omitBody, cacheControl: "no-store", headers: { allow: "GET, HEAD" } },
   );
 }
 
@@ -111,6 +111,18 @@ export function parseOptionalMonthParam(
   return { ok: true, value: trimmed };
 }
 
+export function parseOptionalEnumParam(
+  params: URLSearchParams,
+  name: string,
+  allowed: ReadonlySet<string>,
+): { ok: true; value: string | null } | { ok: false; error: string } {
+  const raw = params.get(name)?.trim().toLowerCase() || null;
+  if (raw && !allowed.has(raw)) {
+    return { ok: false, error: `Invalid ${name}: ${raw}` };
+  }
+  return { ok: true, value: raw };
+}
+
 export function parseJsonStringArray(raw: string | null | undefined): string[] {
   if (!raw) return [];
   try {
@@ -119,27 +131,4 @@ export function parseJsonStringArray(raw: string | null | undefined): string[] {
   } catch {
     return [];
   }
-}
-
-export function slugifyManagerName(name: string): string {
-  return name
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-}
-
-export function normalizeCompareName(name: string | null | undefined): string {
-  if (!name) return "";
-  return name
-    .toUpperCase()
-    .replaceAll("&", " AND ")
-    .replaceAll(".", "")
-    .replace(/[^A-Z0-9\s]/g, " ")
-    .replace(
-      /\b(LLC|INC|INCORPORATED|CORP|CORPORATION|LTD|LIMITED|CO|LP|LLP|MANAGEMENT|MGMT|PROPERTIES|REALTY)\b/g,
-      " ",
-    )
-    .replace(/\s+/g, " ")
-    .trim();
 }
