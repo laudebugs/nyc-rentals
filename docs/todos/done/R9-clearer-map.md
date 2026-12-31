@@ -3,14 +3,14 @@
 | Field | Value |
 |---|---|
 | ID | `R9` |
-| Status | `ongoing` |
+| Status | `done` |
 | Plan | [nyc-rentals-app](../../plans/nyc-rentals-app.md) |
 | Depends on | R6, R7a |
 | ADRs | None |
 | Branch | `feat/clearer-map` |
 | PR title | `feat(web): redraw the map and place the person on it` |
 | Size | M |
-| PR | None |
+| PR | [#23](https://github.com/laudebugs/nyc-rentals/pull/23) |
 
 ## Goal
 
@@ -39,12 +39,12 @@ A renter can tell water, parks, roads, buildings, homes to rent and transit stop
 
 ## Steps
 
-- [ ] Measure the freeze and fix it.
-- [ ] Build the styles in TypeScript and remove the upload scripts.
-- [ ] Redraw pins and stops.
-- [ ] Add the location button and the tagged suggestions.
-- [ ] Show train lines as signs.
-- [ ] Add tests.
+- [x] Measure the freeze and fix it.
+- [x] Build the styles in TypeScript and remove the upload scripts.
+- [x] Redraw pins and stops.
+- [x] Add the location button and the tagged suggestions.
+- [x] Show train lines as signs.
+- [x] Add tests.
 
 ## Edge cases
 
@@ -57,3 +57,10 @@ A renter can tell water, parks, roads, buildings, homes to rent and transit stop
 - A scroll that starts on a pin zooms the map.
 - Shorelines, park edges and building edges reach 3:1 against the land, and names reach 4.5:1, in all four looks.
 - The bus file loads only after somebody turns buses on.
+
+## Implementation Record (2026-12-31)
+
+- **Delivered:** the map's colors, layers and signs as code in `src/web/map/`, pins inside the map's element, `/api/suggest` with tagged suggestions, the location button, and train signs through `src/lib/subway.ts`.
+- **Differs from the plan:** the suggestions grew from an address lookup into a search of our own data, at the owner's request.
+- **Verified:** 238 Vitest tests, 44 browser tests, and 18 scroll bursts over pins without a slow frame.
+- **Left:** the official Citi Bike logo, and a test on a real phone.
