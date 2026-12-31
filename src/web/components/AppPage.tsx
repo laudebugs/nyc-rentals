@@ -10,6 +10,7 @@ const PAGES: readonly NavPage[] = [
   { label: "Search", href: "/", icon: "search" },
   { label: "Affordable", href: "/affordable", icon: "key" },
   { label: "Managers", href: "/managers", icon: "person" },
+  { label: "Terms", href: "/terms", icon: "book" },
 ];
 const LOOK_ICONS = { light: "sun", dark: "moon", auto: "auto" } as const;
 const LOOK_NAMES: Record<Look, string> = { light: "Light theme", dark: "Dark theme", auto: "Theme of the device" };

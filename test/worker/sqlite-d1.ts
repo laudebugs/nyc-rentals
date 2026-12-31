@@ -26,8 +26,8 @@ export function createSqliteD1Adapter(db: DatabaseSync): D1Database {
           return { results, success: true, meta: {} };
         },
         async run() {
-          db.prepare(query).run(...(boundValues as never[]));
-          return { success: true, meta: {} };
+          const { changes } = db.prepare(query).run(...(boundValues as never[]));
+          return { success: true, meta: { changes } };
         },
       };
       return stmt;

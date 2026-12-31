@@ -1,17 +1,22 @@
 import { formatUsd } from "../../lib/money";
+import { signsOf } from "../../lib/subway";
 import type { Bbox } from "../../shared/types";
 import { flag, knownValue, text, toQuery, wholeNumber, withoutBlanks } from "../lib/search-values";
-import { TRANSIT_OVERLAY_LAYERS, type TransitOverlayMode } from "../map/maplibre";
+import { TRANSIT_MODES, type TransitOverlayMode } from "../map/transit";
+import { INCOME_BAND_TERMS, PROGRAM_TERMS, SIZE_TERMS, type Term } from "../terms/terms";
 
 export const BOROUGHS = ["Manhattan", "Bronx", "Brooklyn", "Queens", "Staten Island"] as const;
-export const SUBWAY_LINES = [..."1234567ACEBDFMGJZLNQRWS", "SIR"];
+export const SUBWAY_LINES = signsOf([..."1234567ACEBDFMGJZLNQRWS", "SIR"]);
 export const BUS_CLASSES = ["local", "sbs", "express"] as const;
 export type BusClass = (typeof BUS_CLASSES)[number];
 
 /** A value of the address bar and the words for it on the page. */
 type Labels = Readonly<Record<string, string>>;
 
-export const OWNER_SIZES: Labels = { small: "Small landlords", mid: "Mid-size owners", large: "Large portfolios" };
+const labelsOf = (terms: Readonly<Record<string, Term>>): Labels =>
+  Object.fromEntries(Object.entries(terms).map(([key, { label }]) => [key, label]));
+
+const OWNER_SIZES = labelsOf(SIZE_TERMS);
 export const MANAGER_SIZES: Labels = {
   "self-managed": "No company named",
   small: "Small manager",
@@ -25,26 +30,12 @@ export const OPENINGS: Labels = {
   "1-3": "In 1 to 3 months",
   "3-6": "In 3 to 6 months",
 };
-export const AFFORDABLE_KINDS: Labels = {
-  stabilized: "Rent-stabilized",
-  "housing-connect": "Open lottery",
-  nychdc: "City re-rental",
-  "mitchell-lama": "Mitchell-Lama",
-  nycha: "Public housing",
-  "nycha-private": "Public housing, private manager",
-  production: "City-financed, openings not known",
-};
-export const INCOME_BANDS: Labels = {
-  eli: "Extremely low income",
-  vli: "Very low income",
-  li: "Low income",
-  mi: "Moderate income",
-  mid: "Middle income",
-};
+const AFFORDABLE_KINDS = labelsOf(PROGRAM_TERMS);
+const INCOME_BANDS = labelsOf(INCOME_BAND_TERMS);
 
 /** The API's owner sizes behind each choice. A landlord with one building is a small one. */
 const OWNER_TIERS: Labels = { small: "single-building,small", mid: "mid-size", large: "large" };
-const OVERLAYS = Object.keys(TRANSIT_OVERLAY_LAYERS) as TransitOverlayMode[];
+const OVERLAYS = TRANSIT_MODES;
 const NO_OVERLAYS = "none";
 
 /** What the address bar holds. Several choices of one kind are one text, divided by commas. */

@@ -1,38 +1,116 @@
 /* Map marks, the color scale and small charts. */
 .map-pin {
-  display: inline-block;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   padding: 3px 7px;
   font-size: var(--t-note);
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.3;
   font-variant-numeric: tabular-nums;
-  border: 1px solid var(--ink);
-  background: var(--panel);
-  color: var(--ink);
 }
-.map-pin.chosen {
-  background: var(--ink);
-  color: var(--paper);
-}
-.map-pin.many {
+/* The rim keeps a mark apart from whatever part of the map lies under it. */
+.map-pin:is(.rent, .many) {
   background: var(--accent);
   color: var(--on-accent);
-  border-color: var(--accent);
+  box-shadow:
+    0 0 0 2px var(--pin-rim),
+    0 3px 8px rgba(0, 0, 0, 0.35);
+}
+.map-pin.rent {
+  margin-bottom: 7px;
+}
+.map-pin.rent::after {
+  content: "";
+  position: absolute;
+  left: calc(50% - 5px);
+  top: 100%;
+  border: 5px solid transparent;
+  border-top: 7px solid var(--accent);
+  border-bottom: 0;
+}
+.map-pin.rent.later {
+  background: var(--panel);
+  color: var(--accent-text);
+  box-shadow:
+    inset 0 0 0 2px var(--accent),
+    0 0 0 2px var(--pin-rim),
+    0 3px 8px rgba(0, 0, 0, 0.35);
+}
+.map-pin.rent.chosen {
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow:
+    0 0 0 2px var(--pin-rim),
+    0 0 0 5px var(--accent);
+}
+.map-pin.rent.chosen::after {
+  border-top-color: var(--ink);
+}
+.map-pin.many {
   min-width: 28px;
-  text-align: center;
+}
+.map-pin.many.quiet {
+  background: var(--panel);
+  color: var(--pin-building);
+  font-weight: 600;
+  box-shadow: 0 0 0 1px var(--pin-building);
 }
 .map-pin:is(.home, .building) {
-  width: 14px;
-  height: 14px;
   padding: 0;
+  box-shadow: 0 0 0 2px var(--pin-rim);
 }
 .map-pin.home {
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
   background: var(--accent);
-  border: 2px solid var(--panel);
+}
+.map-pin.home.later {
+  background: var(--panel);
+  border: 4px solid var(--accent);
 }
 .map-pin.building {
-  border-width: 2px;
+  width: 10px;
+  height: 10px;
+  background: var(--pin-building);
+  box-shadow: 0 0 0 1.5px var(--pin-rim);
+}
+.map-pin.building.chosen {
+  width: 20px;
+  height: 20px;
+  background: var(--accent);
+  box-shadow:
+    0 0 0 3px var(--pin-rim),
+    0 0 0 6px var(--ink);
+}
+.map-pin.stop {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 50%;
+  color: #ffffff;
+  font-size: var(--t-small);
+  box-shadow: 0 0 0 1.5px var(--pin-rim);
+}
+.map-pin.stop-subway {
+  background: var(--bullet-ace);
+  box-shadow:
+    0 0 0 3px #111111,
+    0 0 0 4.5px var(--pin-rim);
+  width: 17px;
+  height: 17px;
+  margin: 4px;
+}
+.map-pin.stop-ferry {
+  background: var(--pin-ferry);
+  color: var(--pin-rim);
+}
+.map-pin.stop-bike {
+  background: var(--pin-bike);
+  color: var(--pin-rim);
 }
 .map-pin.saved {
   padding: 0;

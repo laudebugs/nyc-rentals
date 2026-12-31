@@ -31,6 +31,12 @@
   --water: light-dark(#dfe2e0, #0c1013);
   --street: light-dark(#d3d0c6, #33322e);
   --lot: light-dark(#fbfaf6, #22221f);
+  /* Marks on the map. The map's own colors are in `src/web/map/palettes.ts`. */
+  --pin-rim: light-dark(#ffffff, #0e1317);
+  --pin-building: light-dark(#4b3f8f, #c0b7fa);
+  --pin-here: light-dark(#0b62d6, #6cb2ff);
+  --pin-ferry: light-dark(#00656f, #4cc2ce);
+  --pin-bike: light-dark(#0055b8, #6fb0ff);
   /* Lines drawn on the map, adjusted to the theme. The bullets below keep the official colors. */
   --line-123: light-dark(#d82233, #ec5260);
   --line-456: light-dark(#00803f, #22b573);
@@ -107,5 +113,6 @@
   --bullet-jz: #8e5c33;
   --bullet-l: #66707a;
   --bullet-nqrw: #f6bc26;
+  --bullet-sir: #0a4b8f;
   --bullet-dark-word: #111111;
 }

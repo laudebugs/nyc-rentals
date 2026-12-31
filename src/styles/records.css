@@ -248,6 +248,10 @@
   border: 0;
   flex: 1;
 }
+.top-nav > .tabs a {
+  min-width: 44px;
+  justify-content: center;
+}
 .top-nav > strong {
   display: inline-flex;
   align-items: center;
@@ -364,6 +368,11 @@
 }
 .bullet-l {
   background: var(--bullet-l);
+}
+/* The one sign with three letters. */
+.bullet-sir {
+  background: var(--bullet-sir);
+  font-size: 9px;
 }
 .bullet-nqrw {
   background: var(--bullet-nqrw);

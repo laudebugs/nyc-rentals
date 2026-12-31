@@ -219,8 +219,18 @@ const CITY_ROWS = {
   ],
   "wz6d-d3jb": [{ building_id: "77001", infested_dwelling_unit_count: "1" }],
   "bnx9-e6tj": [
-    { document_id: "2026121500001001", doc_type: "DEED", recorded_datetime: "2026-12-15T10:30:00.000" },
-    { document_id: "2026121500001002", doc_type: "MTGE", recorded_datetime: "2026-12-16T10:30:00.000" },
+    {
+      document_id: "2026121500001001",
+      doc_type: "DEED",
+      recorded_datetime: "2026-12-15T10:30:00.000",
+      good_through_date: "2026-12-31T00:00:00.000",
+    },
+    {
+      document_id: "2026121500001002",
+      doc_type: "MTGE",
+      recorded_datetime: "2026-12-16T10:30:00.000",
+      good_through_date: "2026-12-31T00:00:00.000",
+    },
   ],
   "8h5j-fqxa": [{ document_id: "2026121500001001", borough: "1", block: "1000", lot: "7501" }],
 };
@@ -403,11 +413,13 @@ describe("Ingestion runner & /api/admin endpoints", () => {
 
     // 1. NYCHDC re-rentals (multi-page JSON API + human-facing fallback lottery_url)
     const nychdcRow = db
-      .prepare("SELECT project_name, open_now, borough FROM affordable_pathways WHERE pathway_id = 'nychdc:9001'")
+      .prepare("SELECT project_name, open_now, borough FROM affordable_pathways WHERE pathway_kind = 'nychdc-rerental'")
       .get() as { project_name: string; open_now: number; borough: string };
     expect(nychdcRow).toEqual({ project_name: "Harlem River Towers", open_now: 1, borough: "Manhattan" });
     const nychdcPage2 = db
-      .prepare("SELECT project_name, lottery_url, source_url FROM affordable_pathways WHERE pathway_id = 'nychdc:9002'")
+      .prepare(
+        "SELECT project_name, lottery_url, source_url FROM affordable_pathways WHERE project_name = 'River Rock Apartments'",
+      )
       .get() as { project_name: string; lottery_url: string; source_url: string };
     expect(nychdcPage2).toEqual({
       project_name: "River Rock Apartments",
@@ -467,7 +479,10 @@ describe("Ingestion runner & /api/admin endpoints", () => {
     const acrisCursor = db
       .prepare("SELECT cursor_json FROM ingestion_pipelines WHERE pipeline_id = 'acris-recent-deeds'")
       .get() as { cursor_json: string };
-    expect(JSON.parse(acrisCursor.cursor_json)).toEqual({ sinceTimestamp: "2026-12-15T10:30:00.000" });
+    expect(JSON.parse(acrisCursor.cursor_json)).toEqual({
+      extractDate: "2026-12-31T00:00:00.000",
+      documentId: "2026121500001001",
+    });
 
     // 6. HousingAnywhere NYC (USD pricing, forward-dated availability, bogus sqft dropped)
     const haImmediate = db

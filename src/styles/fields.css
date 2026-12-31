@@ -282,6 +282,26 @@ input:checked + .rail::after {
   border-style: dashed;
   color: var(--soft);
 }
+/* What kind of thing a suggestion is, in a list that mixes several. */
+.kind-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  border: 1px solid var(--edge);
+  padding: 2px 7px;
+  font-size: var(--t-small);
+  color: var(--soft);
+}
+.opt .grow > .note {
+  display: block;
+}
+/* A sign and words on one line, such as a train line. */
+.look {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
 .token {
   display: inline-flex;
   align-items: center;

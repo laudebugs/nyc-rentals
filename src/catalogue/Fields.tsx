@@ -24,7 +24,12 @@ const AREAS = [...new Set(SAMPLE_HOMES.map((home) => home.area))].sort().map((ar
 /** "250 West 50 St, 08J" without the apartment. */
 const buildingOf = (address: string) => address.split(", ")[0] ?? address;
 const AREA_BY_BUILDING = new Map(SAMPLE_HOMES.map((home) => [buildingOf(home.address), home.area]));
-const BUILDINGS = [...AREA_BY_BUILDING].map(([building, area]) => ({ value: building, label: building, note: area }));
+const BUILDINGS = [...AREA_BY_BUILDING].map(([building, area]) => ({
+  value: building,
+  label: building,
+  detail: area,
+  tag: { icon: "building" as const, word: "Building" },
+}));
 const ORDERS = [
   { value: "new", label: "Newest first" },
   { value: "low", label: "Lowest rent" },
@@ -70,6 +75,7 @@ export function Fields() {
   const [order, setOrder] = useState("new");
   const [areas, setAreas] = useState(["Chelsea", "Midtown West"]);
   const [rent, setRent] = useState<number | null>(3500);
+  const [income, setIncome] = useState<number | null>(null);
   const [day, setDay] = useState<string | null>("2027-02-01");
   const [typedDay, setTypedDay] = useState<string | null>(null);
   const [time, setTime] = useState<string | null>("18:30");
@@ -100,6 +106,7 @@ export function Fields() {
             emptyText="Any area"
           />
           <AmountField label="Rent up to" value={rent} onChange={setRent} help="Before any discount. 3.5k works too." />
+          <AmountField label="Household income" value={income} onChange={setIncome} per="year" />
           <DateField
             label="Move in on"
             value={day}

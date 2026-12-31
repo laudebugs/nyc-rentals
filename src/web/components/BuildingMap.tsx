@@ -1,19 +1,21 @@
 import { type ReactNode, useMemo } from "react";
 import { Chips } from "../../components/Chips";
+import type { IconName } from "../../components/Icon";
 import type { BuildingClusterItem, BuildingSearchItem, BuildingSearchResponse } from "../../shared/types";
 import { rentsToShow } from "../explorer/rents";
 import { BUS_CLASSES, type BusClass, type MapView } from "../explorer/search";
 import { formatAddress } from "../lib/address";
-import type { TransitOverlayMode } from "../map/maplibre";
+import type { HereState } from "../lib/useHere";
+import type { TransitOverlayMode } from "../map/transit";
 import { PinKey, type PinMeaning } from "./PinKey";
 import { type MapFrame, type MapTarget, PinMap, type PlacedPin } from "./PinMap";
 
-const OVERLAY_CHOICES: readonly { value: TransitOverlayMode; label: string }[] = [
-  { value: "subway", label: "Subway" },
-  { value: "bus", label: "Bus" },
-  { value: "rail", label: "Commuter rail" },
-  { value: "ferry", label: "Ferry" },
-  { value: "citibike", label: "Citi Bike" },
+const OVERLAY_CHOICES: readonly { value: TransitOverlayMode; label: string; icon: IconName }[] = [
+  { value: "subway", label: "Subway", icon: "train" },
+  { value: "bus", label: "Bus", icon: "bus" },
+  { value: "rail", label: "Commuter rail", icon: "rails" },
+  { value: "ferry", label: "Ferry", icon: "ferry" },
+  { value: "citibike", label: "Citi Bike", icon: "bike" },
 ];
 const BUILDING_PINS: readonly PinMeaning[] = [
   { pin: { kind: "rent", rent: 3500 }, meaning: "Open now" },
@@ -24,6 +26,12 @@ const GROUP_PINS: readonly PinMeaning[] = [
   { pin: { kind: "many", count: 12 }, meaning: "Buildings with homes to rent" },
   { pin: { kind: "many", count: 896, isQuiet: true }, meaning: "Buildings, nothing listed" },
 ];
+/** The signs of the stops, said only while they are on the map. */
+const STOP_PINS: Partial<Record<TransitOverlayMode, PinMeaning>> = {
+  subway: { pin: { kind: "stop", mode: "subway" }, meaning: "Subway stop" },
+  ferry: { pin: { kind: "stop", mode: "ferry" }, meaning: "Ferry landing" },
+  citibike: { pin: { kind: "stop", mode: "bike" }, meaning: "Bike dock" },
+};
 const BUS_LABELS: Record<BusClass, string> = { local: "Local", sbs: "Select Bus", express: "Express" };
 
 /** The layers that show only from close by, with the words for when the map is too far away. */
@@ -42,6 +50,7 @@ interface BuildingMapProps {
   zoom: number;
   target: MapTarget | undefined;
   onRest: (frame: MapFrame) => void;
+  hereState: HereState;
   onOpenCluster: (cluster: BuildingClusterItem) => void;
   overlays: readonly TransitOverlayMode[];
   onOverlaysChange: (overlays: TransitOverlayMode[]) => void;
@@ -112,12 +121,14 @@ function hintFor({ found, zoom, overlays }: BuildingMapProps): string | null {
 
 export function BuildingMap(props: BuildingMapProps) {
   const { startView, target, onRest, overlays, onOverlaysChange, busClasses, onBusClassesChange } = props;
-  const { found, chosen, onChoose, onOpenCluster } = props;
+  const { found, chosen, onChoose, onOpenCluster, hereState } = props;
   const pins = useMemo(
     () => placePins(found, chosen, onChoose, onOpenCluster),
     [found, chosen, onChoose, onOpenCluster],
   );
   const hint = hintFor(props);
+  const isGrouped = found?.mode === "clusters";
+  const stopPins = isGrouped ? [] : overlays.flatMap((mode) => STOP_PINS[mode] ?? []);
   return (
     <div className="building-map">
       <PinMap
@@ -128,6 +139,7 @@ export function BuildingMap(props: BuildingMapProps) {
         overlays={overlays}
         busClasses={busClasses}
         onRest={onRest}
+        hereState={hereState}
       >
         {hint && <p className="map-hint">{hint}</p>}
       </PinMap>
@@ -142,7 +154,7 @@ export function BuildingMap(props: BuildingMapProps) {
             onChange={onBusClassesChange}
           />
         )}
-        <PinKey entries={found?.mode === "clusters" ? GROUP_PINS : BUILDING_PINS} />
+        <PinKey entries={[...(isGrouped ? GROUP_PINS : BUILDING_PINS), ...stopPins]} />
       </div>
     </div>
   );

@@ -1,9 +1,10 @@
+import { useRouter } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "../../components/Button";
 import { ButtonGroup } from "../../components/ButtonGroup";
 import { FactStrip } from "../../components/FactStrip";
 import { Tabs } from "../../components/Tabs";
-import type { BuildingClusterItem, BuildingSearchResponse } from "../../shared/types";
+import type { BuildingClusterItem, BuildingSearchResponse, Suggestion } from "../../shared/types";
 import { AppPage } from "../components/AppPage";
 import { AreaListings } from "../components/AreaListings";
 import { BuildingDrawer } from "../components/BuildingDrawer";
@@ -27,8 +28,10 @@ import {
 } from "../explorer/search";
 import { useLatest, useSearchArea } from "../explorer/useMapTarget";
 import { useClearableFilters } from "../lib/useClearableFilters";
+import { useHere } from "../lib/useHere";
 import { useJson } from "../lib/useJson";
 import { useSettled } from "../lib/useSettled";
+import { nameOfSuggestion } from "../lib/useSuggestions";
 
 const MOST_PINS = 200;
 const WHOLE_CITY: MapView = { latitude: 40.72, longitude: -73.95, zoom: 11 };
@@ -100,6 +103,7 @@ export function ExplorerPage({ search, onChange, onClear }: ExplorerPageProps) {
   const [linkedBuilding] = useState(search.building);
   /** On a phone, whether the details were opened from the map, which is then where to go back to. */
   const [cameFromMap, setCameFromMap] = useState(false);
+  const hereState = useHere();
   const summary = list.data?.summary;
   const count = (value: number | undefined) => value?.toLocaleString("en-US") ?? "…";
 
@@ -111,6 +115,33 @@ export function ExplorerPage({ search, onChange, onClear }: ExplorerPageProps) {
     [onChange],
   );
   const choose = useCallback((building: string | undefined) => onChange({ building }), [onChange]);
+  const { setHere } = hereState;
+  const router = useRouter();
+  const followSuggestion = useCallback(
+    (picked: Suggestion) => {
+      if (picked.kind === "manager") {
+        void router.navigate({ to: "/managers/$slug", params: { slug: picked.slug } });
+      } else if (picked.kind === "zip") {
+        onChange({ q: picked.zipcode, building: undefined, page: undefined });
+      } else if (picked.kind === "borough") {
+        onChange({ q: undefined, borough: picked.borough, building: undefined, page: undefined });
+      } else {
+        const { latitude, longitude } = picked;
+        setHere({ latitude, longitude, label: nameOfSuggestion(picked) });
+        const isBuilding = "bbl" in picked;
+        onChange({
+          q: undefined,
+          // A borough filter would move the map to that borough instead.
+          borough: undefined,
+          building: isBuilding ? picked.bbl : undefined,
+          page: undefined,
+          // A phone shows the map or the list, and only the map can show a place.
+          ...(isBuilding ? {} : { view: undefined }),
+        });
+      }
+    },
+    [router, setHere, onChange],
+  );
   const openCluster = useCallback(
     ({ latitude, longitude }: BuildingClusterItem) => setOpenedCluster({ latitude, longitude, zoom: BUILDINGS_ZOOM }),
     [],
@@ -123,6 +154,7 @@ export function ExplorerPage({ search, onChange, onClear }: ExplorerPageProps) {
         search={search}
         onChange={change}
         onClear={clear}
+        onPickSuggestion={followSuggestion}
         clearCount={clearCount}
         voucherFiscalYear={summary?.voucherFiscalYear ?? null}
       />
@@ -164,6 +196,7 @@ export function ExplorerPage({ search, onChange, onClear }: ExplorerPageProps) {
           zoom={frame?.view.zoom ?? startView.zoom}
           target={target}
           onRest={rememberView}
+          hereState={hereState}
           onOpenCluster={openCluster}
           overlays={overlays}
           onOverlaysChange={(modes) => onChange({ layers: writeOverlays(modes) })}

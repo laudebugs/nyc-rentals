@@ -1,6 +1,8 @@
 import type { CSSProperties, RefObject } from "react";
 import { CheckMark } from "./CheckMark";
+import { ChoiceWords } from "./ChoiceWords";
 import { Icon } from "./Icon";
+import { useKeepOnScreen } from "./useKeepOnScreen";
 import type { Choice } from "./useListbox";
 
 interface OptionListProps<Value> {
@@ -32,6 +34,7 @@ export function OptionList<Value>({
   opensUp = false,
   minWidth,
 }: OptionListProps<Value>) {
+  useKeepOnScreen(ref);
   const style: CSSProperties = { minWidth, ...(opensUp ? { top: "auto", bottom: "calc(100% + 6px)" } : {}) };
   return (
     <div
@@ -49,7 +52,7 @@ export function OptionList<Value>({
       {choices.map((choice, index) => (
         // biome-ignore lint/a11y/useKeyWithClickEvents: the control that opened the list handles every key.
         <div
-          key={choice.label}
+          key={choice.id ?? `${choice.label} ${choice.note ?? ""}`}
           id={optionId(index)}
           role="option"
           tabIndex={-1}
@@ -62,7 +65,17 @@ export function OptionList<Value>({
           ) : (
             <span className="mark">{isChosen(choice.value) && <Icon name="check" />}</span>
           )}
-          <span className="grow">{choice.label}</span>
+          {choice.icon && <Icon name={choice.icon} />}
+          <span className="grow">
+            <ChoiceWords {...choice} />
+            {choice.detail && <span className="note">{choice.detail}</span>}
+          </span>
+          {choice.tag && (
+            <span className="kind-tag">
+              <Icon name={choice.tag.icon} />
+              {choice.tag.word}
+            </span>
+          )}
           <span className="note num">{choice.note}</span>
         </div>
       ))}

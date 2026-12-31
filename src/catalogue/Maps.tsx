@@ -18,7 +18,7 @@ export function Maps() {
   return (
     <div className="cols">
       <div>
-        <Part title="MapPin" note="Round for a home, square for a building.">
+        <Part title="MapPin" note="A pointed tag for a rent, a square for a building, a round sign for a stop.">
           <Samples>
             <Sample name="A home">
               <MapPin pin={{ kind: "home" }} />
@@ -43,6 +43,15 @@ export function Maps() {
             </Sample>
             <Sample name="A building, chosen">
               <MapPin pin={{ kind: "building", isChosen: true }} />
+            </Sample>
+            <Sample name="Subway stop">
+              <MapPin pin={{ kind: "stop", mode: "subway" }} />
+            </Sample>
+            <Sample name="Bike docks">
+              <MapPin pin={{ kind: "stop", mode: "bike" }} />
+            </Sample>
+            <Sample name="Ferry landing">
+              <MapPin pin={{ kind: "stop", mode: "ferry" }} />
             </Sample>
             <Sample name="Saved">
               <MapPin pin={{ kind: "saved" }} />

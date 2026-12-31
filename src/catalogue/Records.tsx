@@ -10,10 +10,11 @@ import { IconButton } from "../components/IconButton";
 import { Link } from "../components/Link";
 import { Pager } from "../components/Pager";
 import { SectionHead } from "../components/SectionHead";
-import { type SubwayLine, SubwayLines } from "../components/SubwayLines";
+import { SubwayLines } from "../components/SubwayLines";
 import { Tabs } from "../components/Tabs";
 import { Tag } from "../components/Tag";
 import { type NavPage, TopNav } from "../components/TopNav";
+import type { SubwayLine } from "../lib/subway";
 import { Part, Sample, Samples } from "./parts";
 import { HOME_ROWS } from "./sample-data";
 
@@ -84,6 +85,8 @@ export function Records() {
           <Tag kind="accent">New today</Tag>
           <Tag>Waiting for a reply</Tag>
           <Tag kind="framed">By a broker</Tag>
+          <Tag icon="steady-rent">Rent-stabilized homes</Tag>
+          <Tag icon="city-hall">City-financed homes</Tag>
           <Count value={1200} />
           <SubwayLines lines={EVERY_FAMILY} />
         </Samples>

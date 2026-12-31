@@ -6,6 +6,7 @@ import { handleBuildingDetail } from "./api/building-detail";
 import { badRequest, jsonResponse, methodNotAllowed, notFound } from "./api/http";
 import { handleListManagers, handleManagerDetail } from "./api/managers";
 import { handleSearchBuildings } from "./api/search-buildings";
+import { handleSuggest } from "./api/suggest";
 import { handleMeta, handleTransit } from "./api/transit";
 
 export interface ApiEnv extends AdminAccessEnv {
@@ -78,6 +79,11 @@ export function handleApiRoute(request: Request, env: ApiEnv): Response | Promis
   if (pathname === "/api/affordable") {
     if (!isRead) return methodNotAllowed(pathname, isHead);
     return handleAffordable(request, env.DB, isHead);
+  }
+
+  if (pathname === "/api/suggest") {
+    if (!isRead) return methodNotAllowed(pathname, isHead);
+    return handleSuggest(request, env.DB, isHead);
   }
 
   if (pathname === "/api/transit") {

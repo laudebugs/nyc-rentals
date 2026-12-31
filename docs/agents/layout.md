@@ -6,7 +6,7 @@
 |---|---|
 | `docs/` | Everything written down; see [docs/README.md](../README.md) |
 | `src/` | Cloudflare Worker entrypoint (`src/server.ts`); `/map/*`, `/api/*`, Access verification, and Cron ingestion (`src/worker/`); the app's pages (`src/web/`); and TanStack Start React 19 routes (`src/routes/`) |
-| `src/web/` | The app's pages (`pages/`) and their parts (`components/`), what the address bar holds (`explorer/`, `affordable/`), admin status and formatting helpers (`admin/`), what the building panel says and whom an inquiry goes to (`building/`), the browser-only map loader and hooks (`map/`), and small helpers (`lib/`) |
+| `src/web/` | The app's pages (`pages/`) and their parts (`components/`), what the address bar holds (`explorer/`, `affordable/`, `managers/`), admin status and formatting helpers (`admin/`), the meaning and sign of every term (`terms/`), what the building panel says and whom an inquiry goes to (`building/`), the browser-only map loader, its hooks, colors and layers (`map/`), and small helpers (`lib/`) |
 | `src/shared/` | TypeScript contracts for API requests and responses (`src/shared/types.ts`) |
 | `src/components/` | Shared components, one per file, with the letter editor in `editor/` and the data table in `table/` |
 | `public/` | The tab icon, home-screen icons and web app manifest, served from `/` |
@@ -17,7 +17,7 @@
 | `migrations/` | Cloudflare D1 SQL migrations (`0001_initial.sql`, ...) |
 | `test/` | Vitest unit and Worker integration tests |
 | `recipes/` | Declarative site-recipe bundles (`recipe.json`, `openapi.json`, `fixtures/`) for public rental sources |
-| `scripts/` | Repo tooling (todo board, policy/ledger, prose, boundary, worktree-lock), declarative site-recipe runner (`scripts/recipes/`), map tile and style pipeline (`scripts/map/`), and offline D1 data ingestion (`scripts/ingest/`) |
+| `scripts/` | Repo tooling (todo board, policy/ledger, prose, boundary, worktree-lock), declarative site-recipe runner (`scripts/recipes/`), map tile extraction (`scripts/map/`), and offline D1 data ingestion (`scripts/ingest/`) |
 | `project-policy.json` | Active Day-0 tolerances and gate limits (validated against `project-policy.schema.json`) |
 | `decisions-ledger.jsonl` | Append-only triggerable decision commitments checked by `make check-docs` and `make todos` |
 | `.github/` | Workflows, reusable actions, dependabot, PR and issue templates |
