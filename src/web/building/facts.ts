@@ -45,7 +45,7 @@ export function programsOf({ building, affordablePathways }: BuildingDetailRespo
       ({ pathwayKind, openNow, lotteryEndDate }) =>
         pathwayKind === "open-lottery" && openNow && (lotteryEndDate === null || lotteryEndDate >= today),
     ),
-    nychdc: has((pathway) => pathway.nychdcRerental),
+    nychdc: has(({ nychdcRerental, openNow, waitingList }) => nychdcRerental && (openNow || waitingList)),
     nycha: has((pathway) => pathway.isNycha && !pathway.nychaPrivatelyManaged),
     "nycha-private": has((pathway) => pathway.nychaPrivatelyManaged),
     production: has((pathway) => pathway.pathwayKind === "production"),
