@@ -4,13 +4,15 @@ const BOROUGH_LABELS = {
   QN: "Queens",
   BX: "Bronx",
   SI: "Staten Island",
-  Manhattan: "Manhattan",
-  Brooklyn: "Brooklyn",
-  Queens: "Queens",
-  Bronx: "Bronx",
-  "Staten Island": "Staten Island",
+  MANHATTAN: "Manhattan",
+  BROOKLYN: "Brooklyn",
+  QUEENS: "Queens",
+  BRONX: "Bronx",
+  "THE BRONX": "Bronx",
+  "STATEN ISLAND": "Staten Island",
 };
 
+export const MIN_RESIDENTIAL_UNITS = 3;
 const SPATIAL_BUCKET_SCALE = 100;
 
 export function toSpatialBucket(coord) {
@@ -27,7 +29,8 @@ export function parseOptionalNumber(raw) {
 
 export function normalizeBorough(raw) {
   if (!raw) return "Unknown";
-  return BOROUGH_LABELS[String(raw).trim()] ?? String(raw).trim();
+  const trimmed = String(raw).trim();
+  return BOROUGH_LABELS[trimmed.toUpperCase()] ?? trimmed;
 }
 
 /**

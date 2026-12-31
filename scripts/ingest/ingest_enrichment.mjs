@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Builds chunked SQL seed files for R2b enrichment tables:
+ * Builds chunked SQL seed files for enrichment tables:
  * direct-leasing policies, building leasing portals, affordable/NYCHA/NYCHDC pathways,
  * and ACRIS deed freshness / amenities.
  *
@@ -8,15 +8,13 @@
  *   node scripts/ingest/ingest_enrichment.mjs --research-dir <path> --out-dir <path> [--reference-date YYYY-MM-DD]
  */
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { existsSync, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { assertAllowedSourceUrl, parseNoticeText } from "../recipes/run-recipe.mjs";
-import { normalizeBorough } from "./pluto_geo.mjs";
-import { buildInsertSql, readJsonl } from "./sql-helpers.mjs";
+import { MIN_RESIDENTIAL_UNITS, normalizeBorough } from "./pluto_geo.mjs";
+import { getDefaultResearchDir, readJsonl, writeSqlChunks } from "./sql-helpers.mjs";
 
-const CHUNK_SIZE = 2000;
 const NEW_DEED_WINDOW_MONTHS = 18;
 const DEFAULT_REFERENCE_DATE = "2026-12-31";
 
@@ -30,6 +28,11 @@ function parseIntOrNull(value) {
   return Number.isFinite(num) ? Math.round(num) : null;
 }
 
+function toOptionalSqlBool(value) {
+  if (typeof value !== "boolean") return null;
+  return value ? 1 : 0;
+}
+
 function parseIsoDate(raw) {
   if (!raw) return null;
   const match = String(raw)
@@ -40,8 +43,30 @@ function parseIsoDate(raw) {
 
 function subtractMonthsIso(referenceDate, months) {
   const [year, month, day] = referenceDate.split("-").map(Number);
-  const date = new Date(Date.UTC(year, month - 1 - months, day));
-  return date.toISOString().slice(0, 10);
+  const totalMonths = year * 12 + (month - 1) - months;
+  const targetYear = Math.floor(totalMonths / 12);
+  const targetMonth = ((totalMonths % 12) + 12) % 12;
+  const daysInTargetMonth = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
+  const clampedDay = Math.min(day, daysInTargetMonth);
+  return new Date(Date.UTC(targetYear, targetMonth, clampedDay)).toISOString().slice(0, 10);
+}
+
+function assertHttpSourceUrl(rawUrl, context = "sourceUrl") {
+  const trimmed = String(rawUrl ?? "").trim();
+  if (!trimmed) {
+    throw new Error(`Missing required ${context}`);
+  }
+  let parsed;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new Error(`Invalid ${context}: ${trimmed}`);
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new Error(`Unsupported protocol in ${context}: ${trimmed}`);
+  }
+  assertAllowedSourceUrl(trimmed, context);
+  return trimmed;
 }
 
 function validateRecordUrls(record, fields) {
@@ -52,8 +77,18 @@ function validateRecordUrls(record, fields) {
   }
 }
 
+function resolveCandidateBbl(item, validBbls) {
+  const candidates = [item.billingBbl, item.bbl].map((val) => (val ? String(val).trim() : null)).filter(Boolean);
+  if (!validBbls) return candidates[0] ?? null;
+  for (const candidate of candidates) {
+    if (validBbls.has(candidate)) return candidate;
+  }
+  return null;
+}
+
 export function transformDirectLandlord(row, retrievedOn = DEFAULT_REFERENCE_DATE) {
-  validateRecordUrls(row, ["sourceUrl", "leasingUrl", "accessibilityUrl"]);
+  const sourceUrl = assertHttpSourceUrl(row?.sourceUrl, "sourceUrl");
+  validateRecordUrls(row, ["leasingUrl", "accessibilityUrl"]);
   const policy = row.applicationPolicy ?? {};
   validateRecordUrls(policy, ["policySourceUrl"]);
 
@@ -74,7 +109,7 @@ export function transformDirectLandlord(row, retrievedOn = DEFAULT_REFERENCE_DAT
     application_fee: policy.applicationFee ? String(policy.applicationFee).trim() : null,
     pet_policy: policy.petPolicy ? String(policy.petPolicy).trim() : null,
     required_docs_json: policy.requiredDocs?.length ? JSON.stringify(policy.requiredDocs) : null,
-    source_url: String(row.sourceUrl ?? "").trim(),
+    source_url: sourceUrl,
     policy_source_url: policy.policySourceUrl ? String(policy.policySourceUrl).trim() : null,
     retrieved_on: row.retrievedOn ?? retrievedOn,
   };
@@ -85,8 +120,7 @@ export function transformLeasingPortal(row, validBbls = null, retrievedOn = DEFA
   const portalUrl = String(row.portalUrl ?? "").trim();
   if (!portalUrl) throw new Error("Leasing portal record missing portalUrl");
 
-  const rawBbl = row.bbl ? String(row.bbl).trim() : null;
-  const matchedBbl = rawBbl && (!validBbls || validBbls.has(rawBbl)) ? rawBbl : null;
+  const matchedBbl = resolveCandidateBbl(row, validBbls);
 
   return {
     portal_id: stableId("prt", `${matchedBbl ?? row.addressRaw ?? ""}|${portalUrl}`),
@@ -148,56 +182,48 @@ function sumOptionalInts(...values) {
   return nums.length ? nums.reduce((acc, n) => acc + n, 0) : null;
 }
 
-export function transformAffordableRow(row, options = {}) {
-  validateRecordUrls(row, ["sourceUrl", "lotteryUrl"]);
-  const referenceDate = options.referenceDate ?? DEFAULT_REFERENCE_DATE;
-  const retrievedOn = row.retrievedOn ?? referenceDate;
-  const rawBbl = row.bbl ? String(row.bbl).trim() : null;
-  const validBbls = options.validBbls ?? null;
-  const matchedBbl = rawBbl && (!validBbls || validBbls.has(rawBbl)) ? rawBbl : null;
-  const addressRaw = [row.house_number, row.street_name].filter(Boolean).join(" ").trim() || null;
-
-  if (row.recordType === "open-lottery") {
-    const endDate = parseIsoDate(row.lottery_end_date);
-    if (endDate && endDate < referenceDate) {
-      return null;
-    }
-    const lotteryId = String(row.lottery_id ?? `${rawBbl ?? addressRaw}`);
-    return emptyAffordablePathway({
-      pathway_id: stableId("lot", `${lotteryId}|${rawBbl ?? ""}`),
-      bbl: matchedBbl,
-      pathway_kind: "open-lottery",
-      project_name: row.lottery_name ? String(row.lottery_name).trim() : null,
-      address_raw: addressRaw,
-      borough: row.borough ? normalizeBorough(row.borough) : null,
-      zip: row.address_zipcode ? String(row.address_zipcode).trim() : null,
-      eli_units: parseIntOrNull(row.applied_income_ami_ext_low),
-      vli_units: parseIntOrNull(row.applied_income_ami_very_low),
-      li_units: parseIntOrNull(row.applied_income_ami_low),
-      mi_units: parseIntOrNull(row.applied_income_ami_moderate),
-      mid_units: parseIntOrNull(row.applied_income_ami_middle),
-      studio_units: parseIntOrNull(row.unit_distribution_studio),
-      br1_units: parseIntOrNull(row.unit_distribution_1bed),
-      br2_units: parseIntOrNull(row.unit_distribution_2bed),
-      br3_units: parseIntOrNull(row.unit_distribution_3bed),
-      total_affordable_units: parseIntOrNull(row.unit_count),
-      lottery_url: row.lottery_id
-        ? `https://housingconnect.nyc.gov/PublicWeb/details/${row.lottery_id}`
-        : (row.sourceUrl ?? null),
-      lottery_end_date: endDate,
-      open_now: 1,
-      waiting_list: 0,
-      source_url: row.sourceUrl ?? null,
-      retrieved_on: retrievedOn,
-    });
+function transformOpenLotteryRow(row, matchedBbl, addressRaw, referenceDate, retrievedOn) {
+  const endDate = parseIsoDate(row.lottery_end_date);
+  if (endDate && endDate < referenceDate) {
+    return null;
   }
+  const rawBbl = row.bbl ? String(row.bbl).trim() : null;
+  const lotteryId = String(row.lottery_id ?? `${rawBbl ?? addressRaw}`);
+  return emptyAffordablePathway({
+    pathway_id: stableId("lot", `${lotteryId}|${rawBbl ?? ""}`),
+    bbl: matchedBbl,
+    pathway_kind: "open-lottery",
+    project_name: row.lottery_name ? String(row.lottery_name).trim() : null,
+    address_raw: addressRaw,
+    borough: row.borough ? normalizeBorough(row.borough) : null,
+    zip: row.address_zipcode ? String(row.address_zipcode).trim() : null,
+    eli_units: parseIntOrNull(row.applied_income_ami_ext_low),
+    vli_units: parseIntOrNull(row.applied_income_ami_very_low),
+    li_units: parseIntOrNull(row.applied_income_ami_low),
+    mi_units: parseIntOrNull(row.applied_income_ami_moderate),
+    mid_units: parseIntOrNull(row.applied_income_ami_middle),
+    studio_units: parseIntOrNull(row.unit_distribution_studio),
+    br1_units: parseIntOrNull(row.unit_distribution_1bed),
+    br2_units: parseIntOrNull(row.unit_distribution_2bed),
+    br3_units: parseIntOrNull(row.unit_distribution_3bed),
+    total_affordable_units: parseIntOrNull(row.unit_count),
+    lottery_url: row.lottery_id
+      ? `https://housingconnect.nyc.gov/PublicWeb/details/${row.lottery_id}`
+      : (row.sourceUrl ?? null),
+    lottery_end_date: endDate,
+    open_now: 1,
+    waiting_list: 0,
+    source_url: row.sourceUrl ?? null,
+    retrieved_on: retrievedOn,
+  });
+}
 
-  // HPD production building: tags building affordability without marking it as open to apply for.
-  if (!matchedBbl) return null;
+function transformProductionRow(row, rawBbl, addressRaw, retrievedOn) {
+  if (!rawBbl && !addressRaw) return null;
   const br4plus = sumOptionalInts(row._4_br_units, row._5_br_units, row._6_br_units);
   return emptyAffordablePathway({
-    pathway_id: stableId("prd", `${matchedBbl}|${row.project_id ?? row.building_id ?? ""}`),
-    bbl: matchedBbl,
+    pathway_id: stableId("prd", `${rawBbl ?? addressRaw}|${row.project_id ?? row.building_id ?? ""}`),
+    bbl: rawBbl,
     pathway_kind: "production",
     project_name: row.project_name ? String(row.project_name).trim() : null,
     address_raw: addressRaw,
@@ -222,21 +248,36 @@ export function transformAffordableRow(row, options = {}) {
   });
 }
 
-export function transformNychaRows(rows, validBbls = null, retrievedOn = DEFAULT_REFERENCE_DATE) {
+export function transformAffordableRow(row, options = {}) {
+  validateRecordUrls(row, ["sourceUrl", "lotteryUrl"]);
+  const referenceDate = options.referenceDate ?? DEFAULT_REFERENCE_DATE;
+  const retrievedOn = row.retrievedOn ?? referenceDate;
+  const rawBbl = row.bbl ? String(row.bbl).trim() : null;
+  const matchedBbl = resolveCandidateBbl(row, options.validBbls ?? null);
+  const addressRaw = [row.house_number, row.street_name].filter(Boolean).join(" ").trim() || null;
+
+  if (row.recordType === "open-lottery") {
+    return transformOpenLotteryRow(row, matchedBbl, addressRaw, referenceDate, retrievedOn);
+  }
+  if (row.recordType === "production") {
+    // Keep every HPD production BBL searchable regardless of unit count without inventing a buildings row.
+    return transformProductionRow(row, rawBbl, addressRaw, retrievedOn);
+  }
+  return null;
+}
+
+export function transformNychaRows(rows, retrievedOn = DEFAULT_REFERENCE_DATE) {
   const byBbl = new Map();
   for (const row of rows) {
     validateRecordUrls(row, ["sourceUrl"]);
     const rawBbl = row.bbl ? String(row.bbl).trim() : null;
     if (!rawBbl) continue;
-    if (validBbls && !validBbls.has(rawBbl)) continue;
 
     const existing = byBbl.get(rawBbl);
     const isPrivate =
       String(row.privately_managed ?? "")
         .trim()
-        .toUpperCase() === "YES"
-        ? 1
-        : 0;
+        .toUpperCase() === "YES";
     if (!existing) {
       byBbl.set(
         rawBbl,
@@ -249,36 +290,39 @@ export function transformNychaRows(rows, validBbls = null, retrievedOn = DEFAULT
           borough: row.borough ? normalizeBorough(row.borough) : null,
           zip: row.zip_code ? String(row.zip_code).trim() : null,
           is_nycha: 1,
-          nycha_privately_managed: isPrivate,
+          nycha_privately_managed: isPrivate ? 1 : 0,
           source_url: row.sourceUrl ?? null,
           retrieved_on: row.retrievedOn ?? retrievedOn,
         }),
       );
-    } else if (isPrivate === 1) {
+    } else if (isPrivate) {
       existing.nycha_privately_managed = 1;
     }
   }
   return [...byBbl.values()];
 }
 
+function resolveNoticeFields(item, noticeText) {
+  if (noticeText !== undefined && noticeText !== null) {
+    return parseNoticeText(noticeText, item.accessibility);
+  }
+  // Never mark an unverified re-rental open unless its notice explicitly confirmed availability.
+  return {
+    open_now: item.openNow === true ? 1 : 0,
+    waiting_list: item.waitingList === true ? 1 : 0,
+    income_min: parseIntOrNull(item.incomeMin),
+    income_max: parseIntOrNull(item.incomeMax),
+    reserved_for: item.reservedFor ? String(item.reservedFor).trim() : null,
+    apply_email: item.applyEmail ? String(item.applyEmail).trim().toLowerCase() : null,
+    apply_phone: item.applyPhone ? String(item.applyPhone).trim() : null,
+    notice_month: item.noticeMonth ? String(item.noticeMonth).trim() : null,
+  };
+}
+
 export function transformNychdcRerental(item, options = {}) {
   validateRecordUrls(item, ["sourceUrl", "pdfUrl", "listingUrl", "applyUrl", "ctaUrl"]);
-  const validBbls = options.validBbls ?? null;
-  const rawBbl = item.bbl ? String(item.bbl).trim() : null;
-  const matchedBbl = rawBbl && (!validBbls || validBbls.has(rawBbl)) ? rawBbl : null;
-  const notice =
-    options.noticeText !== undefined
-      ? parseNoticeText(options.noticeText, item.accessibility)
-      : {
-          open_now: item.openNow === false ? 0 : 1,
-          waiting_list: item.waitingList ? 1 : 0,
-          income_min: parseIntOrNull(item.incomeMin),
-          income_max: parseIntOrNull(item.incomeMax),
-          reserved_for: item.reservedFor ? String(item.reservedFor).trim() : null,
-          apply_email: item.applyEmail ? String(item.applyEmail).trim().toLowerCase() : null,
-          apply_phone: item.applyPhone ? String(item.applyPhone).trim() : null,
-          notice_month: item.noticeMonth ? String(item.noticeMonth).trim() : null,
-        };
+  const matchedBbl = resolveCandidateBbl(item, options.validBbls ?? null);
+  const notice = resolveNoticeFields(item, options.noticeText);
 
   return emptyAffordablePathway({
     pathway_id: stableId("hdc", item.listingKey ?? item.platformListingId ?? item.addressRaw ?? ""),
@@ -308,9 +352,16 @@ export function transformAffordableManager(row, retrievedOn = DEFAULT_REFERENCE_
   validateRecordUrls(row, ["sourceUrl", "website"]);
   const firmName = String(row.firmName ?? "").trim();
   if (!firmName) return null;
-  const isMitchellLama = row.list === "mitchell-lama-managers" ? 1 : 0;
-  const isPql = row.list === "marketing-agent-pql" ? 1 : 0;
-  const email = row.emailType === "named-person" ? null : row.email ? String(row.email).trim().toLowerCase() : null;
+
+  const isMitchellLama = row.list === "mitchell-lama-managers";
+  const isPql = row.list === "marketing-agent-pql";
+  if (!isMitchellLama && !isPql) return null;
+
+  // Omit named-person email addresses to avoid storing personal PII in public records.
+  let email = null;
+  if (row.emailType !== "named-person" && row.email) {
+    email = String(row.email).trim().toLowerCase();
+  }
 
   return emptyAffordablePathway({
     pathway_id: stableId(isMitchellLama ? "mlm" : "pql", firmName.toLowerCase()),
@@ -318,8 +369,8 @@ export function transformAffordableManager(row, retrievedOn = DEFAULT_REFERENCE_
     pathway_kind: isMitchellLama ? "mitchell-lama-manager" : "housing-connect-pql",
     project_name: firmName,
     address_raw: row.address ? String(row.address).trim() : null,
-    is_mitchell_lama: isMitchellLama,
-    is_housing_connect_pql: isPql,
+    is_mitchell_lama: isMitchellLama ? 1 : 0,
+    is_housing_connect_pql: isPql ? 1 : 0,
     apply_email: email,
     apply_phone: row.phone ? String(row.phone).trim() : null,
     source_url: row.sourceUrl ?? null,
@@ -329,10 +380,10 @@ export function transformAffordableManager(row, retrievedOn = DEFAULT_REFERENCE_
 
 export function computeFreshnessRow(acrisRow, buildingRow = null, options = {}) {
   validateRecordUrls(acrisRow, ["sourceUrl", "dpsDocUrl"]);
-  const referenceDate = options.referenceDate ?? DEFAULT_REFERENCE_DATE;
   const bbl = String(acrisRow.bbl ?? "").trim();
   if (!bbl) return null;
 
+  const referenceDate = options.referenceDate ?? DEFAULT_REFERENCE_DATE;
   const lastDeedDate = parseIsoDate(acrisRow.lastDeedDate);
   const cutoffDate = subtractMonthsIso(referenceDate, NEW_DEED_WINDOW_MONTHS);
   const newDeedFlag = lastDeedDate && lastDeedDate >= cutoffDate ? 1 : 0;
@@ -354,29 +405,16 @@ export function computeFreshnessRow(acrisRow, buildingRow = null, options = {}) 
     deed_document_id: acrisRow.documentId ? String(acrisRow.documentId).trim() : null,
     hpd_stale_flag: hpdStaleFlag,
     new_deed_flag: newDeedFlag,
-    dps_submetered: typeof acrisRow.dpsSubmetered === "boolean" ? (acrisRow.dpsSubmetered ? 1 : 0) : null,
+    dps_submetered: toOptionalSqlBool(acrisRow.dpsSubmetered),
     dps_doc_url: acrisRow.dpsDocUrl ? String(acrisRow.dpsDocUrl).trim() : null,
     source_url: acrisRow.sourceUrl ? String(acrisRow.sourceUrl).trim() : null,
     retrieved_on: acrisRow.retrievedOn ?? referenceDate,
   };
 }
 
-function writeChunks(outDir, prefix, table, rows) {
-  if (!rows.length) return 0;
-  const columns = Object.keys(rows[0]);
-  let fileIndex = 0;
-  for (let i = 0; i < rows.length; i += CHUNK_SIZE) {
-    fileIndex += 1;
-    const slice = rows.slice(i, i + CHUNK_SIZE);
-    const sql = `${slice.map((row) => buildInsertSql(table, columns, row)).join("\n")}\n`;
-    writeFileSync(join(outDir, `${prefix}-${String(fileIndex).padStart(4, "0")}.sql`), sql, "utf8");
-  }
-  return fileIndex;
-}
-
 function parseCliArgs(argv) {
   const opts = {
-    researchDir: process.env.NYC_RENTALS_RESEARCH_DIR ?? join(homedir(), "git/research/nyc-rentals"),
+    researchDir: getDefaultResearchDir(),
     outDir: ".wrangler/seed",
     referenceDate: DEFAULT_REFERENCE_DATE,
   };
@@ -409,7 +447,7 @@ async function runCli() {
 
   const buildingIndex = new Map();
   for await (const row of readJsonl(join(opts.researchDir, "data/building-universe.jsonl"))) {
-    if (Number(row.unitsRes ?? 0) >= 3) {
+    if (Number(row.unitsRes ?? 0) >= MIN_RESIDENTIAL_UNITS) {
       buildingIndex.set(String(row.bbl), row);
     }
   }
@@ -422,16 +460,27 @@ async function runCli() {
     transformLeasingPortal(r, validBbls, opts.referenceDate),
   );
 
+  const noticeTextByKey = new Map();
+  for (const row of await readIfExists(join(enrichDir, "nychdc-notice-text.jsonl"))) {
+    const key = row.listingKey ?? row.platformListingId;
+    if (key && row.noticeText) noticeTextByKey.set(String(key), String(row.noticeText));
+  }
+
   const pathways = [];
   for (const row of await readIfExists(join(enrichDir, "affordable-buildings.jsonl"))) {
     const transformed = transformAffordableRow(row, { validBbls, referenceDate: opts.referenceDate });
     if (transformed) pathways.push(transformed);
   }
-  pathways.push(
-    ...transformNychaRows(await readIfExists(join(enrichDir, "nycha-bbls.jsonl")), validBbls, opts.referenceDate),
-  );
+  pathways.push(...transformNychaRows(await readIfExists(join(enrichDir, "nycha-bbls.jsonl")), opts.referenceDate));
+
+  const amenitiesByBbl = new Map();
   for (const item of await readIfExists(join(enrichDir, "nychdc-rerentals.jsonl"))) {
-    pathways.push(transformNychdcRerental(item, { validBbls, retrievedOn: opts.referenceDate }));
+    const noticeText = noticeTextByKey.get(item.listingKey) ?? noticeTextByKey.get(item.platformListingId);
+    const pathway = transformNychdcRerental(item, { validBbls, noticeText, retrievedOn: opts.referenceDate });
+    pathways.push(pathway);
+    if (pathway.bbl && item.amenities?.length) {
+      amenitiesByBbl.set(pathway.bbl, item.amenities);
+    }
   }
   for (const file of ["mitchell-lama-managers.jsonl", "housing-connect-pql.jsonl"]) {
     for (const row of await readIfExists(join(enrichDir, file))) {
@@ -440,18 +489,38 @@ async function runCli() {
     }
   }
 
-  const freshness = [];
+  const dpsByBbl = new Map();
+  for (const row of await readIfExists(join(enrichDir, "dps-submetering.jsonl"))) {
+    if (row.bbl) dpsByBbl.set(String(row.bbl).trim(), row);
+  }
+
+  const freshnessByBbl = new Map();
   for (const row of await readIfExists(join(enrichDir, "acris-last-deed.jsonl"))) {
     const bbl = String(row.bbl ?? "").trim();
     if (!validBbls.has(bbl)) continue;
-    const computed = computeFreshnessRow(row, buildingIndex.get(bbl), { referenceDate: opts.referenceDate });
-    if (computed) freshness.push(computed);
+    const dps = dpsByBbl.get(bbl);
+    const merged = dps ? { ...row, dpsSubmetered: dps.dpsSubmetered, dpsDocUrl: dps.dpsDocUrl } : row;
+    const computed = computeFreshnessRow(merged, buildingIndex.get(bbl), {
+      referenceDate: opts.referenceDate,
+      amenities: amenitiesByBbl.get(bbl),
+    });
+    if (computed) freshnessByBbl.set(bbl, computed);
+  }
+  for (const [bbl, amenities] of amenitiesByBbl.entries()) {
+    if (!freshnessByBbl.has(bbl)) {
+      const computed = computeFreshnessRow({ bbl }, buildingIndex.get(bbl), {
+        referenceDate: opts.referenceDate,
+        amenities,
+      });
+      if (computed) freshnessByBbl.set(bbl, computed);
+    }
   }
 
-  writeChunks(opts.outDir, "10-portals", "building_leasing_portals", portals);
-  writeChunks(opts.outDir, "11-policies", "entity_application_policies", policies);
-  writeChunks(opts.outDir, "12-affordable", "affordable_pathways", pathways);
-  writeChunks(opts.outDir, "13-freshness", "building_attributes_and_freshness", freshness);
+  const freshness = [...freshnessByBbl.values()];
+  writeSqlChunks(opts.outDir, "10-portals", "building_leasing_portals", portals);
+  writeSqlChunks(opts.outDir, "11-policies", "entity_application_policies", policies);
+  writeSqlChunks(opts.outDir, "12-affordable", "affordable_pathways", pathways);
+  writeSqlChunks(opts.outDir, "13-freshness", "building_attributes_and_freshness", freshness);
 
   console.log(
     `Enrichment seed ready in ${opts.outDir}: ${policies.length} policies, ${portals.length} portals, ${pathways.length} affordable pathways, ${freshness.length} freshness rows`,

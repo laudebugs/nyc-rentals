@@ -3,14 +3,14 @@
 | Field | Value |
 |---|---|
 | ID | `R2b` |
-| Status | `ongoing` |
+| Status | `done` |
 | Plan | [nyc-rentals-app](../../plans/nyc-rentals-app.md), D10 and D11 |
 | Depends on | R2 |
 | ADRs | None |
 | Branch | `feat/r2b-site-recipes-and-enrichment` |
 | PR title | `feat(data): add declarative site-recipe runner, direct-leasing policies, and affordable pathways` |
 | Size | M |
-| PR | — |
+| PR | #10 |
 
 ## Goal
 
@@ -50,10 +50,10 @@ Add a reusable declarative site-recipe runner (starting with `recipes/nychdc-rer
 
 ## Steps
 
-- [ ] Add `migrations/0002_enrichment_tables.sql` and update `bldgClass` elevator/walk-up decoding.
-- [ ] Implement `scripts/recipes/run-recipe.mjs` and verify offline replay against the three pages in `recipes/nychdc-rerentals/fixtures/`.
-- [ ] Implement `scripts/ingest/ingest_enrichment.mjs` with forbidden-source validation.
-- [ ] Add unit tests and validate against local D1.
+- [x] Add `migrations/0002_enrichment_tables.sql` and update `bldgClass` elevator/walk-up decoding.
+- [x] Implement `scripts/recipes/run-recipe.mjs` and verify offline replay against the three pages in `recipes/nychdc-rerentals/fixtures/`.
+- [x] Implement `scripts/ingest/ingest_enrichment.mjs` with forbidden-source validation.
+- [x] Add unit tests and validate against local D1.
 
 ## Edge cases (must be covered)
 
@@ -98,10 +98,16 @@ make test
 
 ## Definition of done
 
-- [ ] Claimed: first commit moved this file `ready/` -> `ongoing/`
-- [ ] Follows the applicable guidelines
-- [ ] `/code-review` run per `AGENTS.md`; findings and fixes in commit messages
-- [ ] If code changed: `write-readable-code` readability review run; findings fixed or explained
-- [ ] `/writing-review` run on any prose
-- [ ] `make check` and `make test` green
-- [ ] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+- [x] Claimed: first commit moved this file `ready/` -> `ongoing/`
+- [x] Follows the applicable guidelines
+- [x] `/code-review` run per `AGENTS.md`; findings and fixes in commit messages
+- [x] If code changed: `write-readable-code` readability review run; findings fixed or explained
+- [x] `/writing-review` run on any prose
+- [x] `make check` and `make test` green
+- [x] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+
+## Implementation Record
+
+- **PR:** #10 (`feat/r2b-site-recipes-and-enrichment`)
+- **Delivered:** `migrations/0002_enrichment_tables.sql` (`buildings.building_category`, `building_leasing_portals`, `entity_application_policies`, `affordable_pathways`, `building_attributes_and_freshness`), `decodeBuildingCategory` and case-insensitive `normalizeBorough` in `scripts/ingest/pluto_geo.mjs`, `scripts/recipes/run-recipe.mjs` (offline 3-page NYCHDC replay + live pagination with injectable fetch/sleep + notice PDF text parser + forbidden-source guard), `scripts/ingest/ingest_enrichment.mjs`, and 23 unit tests in `test/recipes/run-recipe.test.mjs`.
+- **Verification:** `node scripts/recipes/run-recipe.mjs --fixture nychdc-rerentals` (27 unique items across 3 pages, 0 network calls), local D1 migration + enrichment seed smoke load, `make check`, and 108/108 Vitest tests passing.

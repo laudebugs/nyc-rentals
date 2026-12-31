@@ -8,7 +8,7 @@ import {
   transformNychaRows,
   transformNychdcRerental,
 } from "../../scripts/ingest/ingest_enrichment.mjs";
-import { buildBuildingRow, decodeBuildingCategory } from "../../scripts/ingest/pluto_geo.mjs";
+import { buildBuildingRow, decodeBuildingCategory, normalizeBorough } from "../../scripts/ingest/pluto_geo.mjs";
 import {
   assertAllowedSourceUrl,
   isForbiddenSourceUrl,
@@ -16,10 +16,11 @@ import {
   parseDescriptionSections,
   parseNoticeText,
   runRecipeFixture,
+  runRecipeLive,
   validateRecipe,
 } from "../../scripts/recipes/run-recipe.mjs";
 
-describe("run-recipe offline fixture replay", () => {
+describe("run-recipe offline fixture replay and live pagination", () => {
   it("parses all 27 unique NYCHDC re-rental buildings across pages 1 to 3 with 0 network calls", () => {
     const result = runRecipeFixture("nychdc-rerentals");
     expect(result.pagesRead).toBe(3);
@@ -27,6 +28,34 @@ describe("run-recipe offline fixture replay", () => {
     expect(result.items).toHaveLength(27);
     const ids = new Set(result.items.map((item) => item.platformListingId));
     expect(ids.size).toBe(27);
+  });
+
+  it("paginates live requests with injected fetch and sleep without real delays", async () => {
+    const seenUrls = [];
+    const sleepCalls = [];
+    const pages = {
+      1: {
+        pagination: { "page-count": 2, "total-results": 2 },
+        json: [{ nid: "101", title: "Page One", borough: "The Bronx", address: "100 Main St, Bronx, NY 10451" }],
+      },
+      2: {
+        pagination: { "page-count": 2, "total-results": 2 },
+        json: [{ nid: "102", title: "Page Two", borough: "Queens", address: "137-39 45TH AVE, Flushing, NY 11355" }],
+      },
+    };
+    const result = await runRecipeLive("nychdc-rerentals", {
+      fetchImpl: async (url) => {
+        seenUrls.push(url);
+        const page = Number(new URL(url).searchParams.get("current-page"));
+        return { ok: true, status: 200, json: async () => pages[page] };
+      },
+      sleepImpl: async (ms) => {
+        sleepCalls.push(ms);
+      },
+    });
+    expect(seenUrls).toHaveLength(2);
+    expect(sleepCalls).toEqual([500]);
+    expect(result.items.map((item) => item.platformListingId)).toEqual(["101", "102"]);
   });
 
   it("preserves Queens hyphenated house numbers intact for PAD BBL matching", () => {
@@ -88,9 +117,10 @@ describe("forbidden source guard", () => {
     expect(() => assertAllowedSourceUrl(url)).toThrow(/Forbidden data-broker source URL/);
   });
 
-  it("allows official NYC.gov and operator websites", () => {
+  it("allows official NYC.gov and operator websites without false substring matches", () => {
     expect(isForbiddenSourceUrl("https://www.nychdc.com/api/re-rentals")).toBe(false);
     expect(isForbiddenSourceUrl("https://tfc.com/application-faq")).toBe(false);
+    expect(isForbiddenSourceUrl("https://example.org/docs/leadiq.com-policy")).toBe(false);
   });
 
   it("rejects recipes pointing to forbidden origins", () => {
@@ -105,17 +135,25 @@ describe("forbidden source guard", () => {
     ).toThrow(/Forbidden data-broker source URL/);
   });
 
-  it("rejects enrichment records citing forbidden sources", () => {
+  it("rejects direct-landlord records citing forbidden sources or missing sourceUrl", () => {
     expect(() =>
       transformDirectLandlord({
         entityName: "Acme Management",
         sourceUrl: "https://getprospect.com/company/acme",
       }),
     ).toThrow(/Forbidden data-broker source URL/);
+
+    expect(() =>
+      transformDirectLandlord({
+        entityName: "Acme Management",
+        leasingPhone: "(212) 555-0100",
+        sourceUrl: "",
+      }),
+    ).toThrow(/Missing required sourceUrl/);
   });
 });
 
-describe("building_category decoding", () => {
+describe("building_category and borough normalization", () => {
   it("decodes D* and R4 as elevator, C*/R2/S* as walk-up, and RM/RR/empty as unknown", () => {
     expect(decodeBuildingCategory("D4")).toBe("elevator");
     expect(decodeBuildingCategory("R4")).toBe("elevator");
@@ -128,6 +166,13 @@ describe("building_category decoding", () => {
     expect(decodeBuildingCategory(null)).toBe("unknown");
   });
 
+  it("normalizes uppercase borough names and The Bronx consistently", () => {
+    expect(normalizeBorough("MANHATTAN")).toBe("Manhattan");
+    expect(normalizeBorough("BROOKLYN")).toBe("Brooklyn");
+    expect(normalizeBorough("The Bronx")).toBe("Bronx");
+    expect(normalizeBorough("THE BRONX")).toBe("Bronx");
+  });
+
   it("sets building_category on merged PLUTO building rows", () => {
     const row = buildBuildingRow({ bbl: "1000050010", borough: "MN", unitsRes: 20 }, { bldgclass: "RM" });
     expect(row?.building_category).toBe("unknown");
@@ -135,9 +180,23 @@ describe("building_category decoding", () => {
 });
 
 describe("affordable pathways, NYCHA, and ACRIS freshness", () => {
-  it("stores re-rentals with no BBL or an out-of-universe BBL with address intact and no invented building", () => {
-    const validBbls = new Set(["1000050010"]);
-    const noBbl = transformNychdcRerental(
+  it("resolves condo re-rentals via billingBbl and preserves unmatched re-rentals without inventing buildings", () => {
+    const validBbls = new Set(["1000050010", "3023457501"]);
+    const condoMatch = transformNychdcRerental(
+      {
+        listingKey: "nychdc-rerentals:9000",
+        buildingName: "Condo Tower",
+        addressRaw: "100 Kent Ave, Brooklyn, NY 11249",
+        borough: "Brooklyn",
+        bbl: "3023451001",
+        billingBbl: "3023457501",
+      },
+      { validBbls, noticeText: "AVAILABLE UNITS\n$60,000 - $110,000" },
+    );
+    expect(condoMatch.bbl).toBe("3023457501");
+    expect(condoMatch.open_now).toBe(1);
+
+    const unverified = transformNychdcRerental(
       {
         listingKey: "nychdc-rerentals:9001",
         buildingName: "Unmatched Tower",
@@ -146,23 +205,23 @@ describe("affordable pathways, NYCHA, and ACRIS freshness", () => {
         zip: "11355",
         bbl: null,
       },
-      { validBbls, noticeText: "AVAILABLE UNITS\n$60,000 - $110,000" },
+      { validBbls },
     );
-    expect(noBbl.bbl).toBeNull();
-    expect(noBbl.address_raw).toBe("137-39 45TH AVENUE, FLUSHING, NY 11355");
-    expect(noBbl.nychdc_rerental).toBe(1);
-    expect(noBbl.open_now).toBe(1);
+    expect(unverified.bbl).toBeNull();
+    expect(unverified.address_raw).toBe("137-39 45TH AVENUE, FLUSHING, NY 11355");
+    expect(unverified.open_now).toBe(0);
 
     const outsideBbl = transformNychdcRerental(
       {
         listingKey: "nychdc-rerentals:9002",
         addressRaw: "999 OUTSIDE AVE, BRONX, NY 10451",
-        borough: "Bronx",
+        borough: "The Bronx",
         bbl: "2999999999",
       },
       { validBbls },
     );
     expect(outsideBbl.bbl).toBeNull();
+    expect(outsideBbl.borough).toBe("Bronx");
     expect(outsideBbl.address_raw).toBe("999 OUTSIDE AVE, BRONX, NY 10451");
   });
 
@@ -198,7 +257,7 @@ describe("affordable pathways, NYCHA, and ACRIS freshness", () => {
     expect(active?.total_affordable_units).toBe(12);
   });
 
-  it("tags HPD production buildings without marking them open to apply for", () => {
+  it("tags HPD production buildings regardless of 3+-unit filter without marking them open to apply for", () => {
     const prod = transformAffordableRow(
       {
         recordType: "production",
@@ -210,8 +269,9 @@ describe("affordable pathways, NYCHA, and ACRIS freshness", () => {
         all_counted_units: "40",
         sourceUrl: "https://data.cityofnewyork.us/resource/hg8x-zxpr.json",
       },
-      { validBbls: new Set(["1016910002"]) },
+      { validBbls: new Set(["9999999999"]) },
     );
+    expect(prod?.bbl).toBe("1016910002");
     expect(prod?.pathway_kind).toBe("production");
     expect(prod?.open_now).toBe(0);
     expect(prod?.waiting_list).toBe(0);
@@ -238,21 +298,22 @@ describe("affordable pathways, NYCHA, and ACRIS freshness", () => {
     ]);
     const stanton = rows.find((r) => r.bbl === "1003440010");
     const smith = rows.find((r) => r.bbl === "1001110100");
+    expect(stanton?.borough).toBe("Manhattan");
     expect(stanton?.is_nycha).toBe(1);
     expect(stanton?.nycha_privately_managed).toBe(1);
     expect(smith?.is_nycha).toBe(1);
     expect(smith?.nycha_privately_managed).toBe(0);
   });
 
-  it("sets new_deed_flag for ACRIS deeds within 18 months and hpd_stale_flag when newer than HPD registration", () => {
+  it("sets new_deed_flag for ACRIS deeds within 18 months (clamping month-end dates) and hpd_stale_flag", () => {
     const fresh = computeFreshnessRow(
       {
         bbl: "1000110015",
-        lastDeedDate: "2026-09-25",
-        documentId: "2026100900632001",
+        lastDeedDate: "2025-06-30",
+        documentId: "2025063000632001",
         sourceUrl: "https://data.cityofnewyork.us/resource/bnx9-e6tj.json",
       },
-      { hpd_last_registration_date: "2026-06-01", hpd_registration_end_date: "2027-09-01" },
+      { hpd_last_registration_date: "2025-01-01", hpd_registration_end_date: "2027-09-01" },
       { referenceDate: "2026-12-31" },
     );
     expect(fresh?.new_deed_flag).toBe(1);
@@ -288,16 +349,17 @@ describe("affordable pathways, NYCHA, and ACRIS freshness", () => {
     expect(portal.portal_url).toContain("avaloncommunities.com");
 
     const manager = transformAffordableManager({
-      firmName: "A-1 Realty Management, Inc.",
+      firmName: "Example Realty Management, Inc.",
       list: "mitchell-lama-managers",
-      contactName: "Peter J. Alizio",
-      email: "peter@pjalizio.com",
+      contactName: "Alex Example",
+      email: "alex@example.org",
       emailType: "named-person",
-      phone: "516-203-3950",
+      phone: "(212) 555-0142",
       sourceUrl: "https://www.nyc.gov/site/hpd/services-and-information/qualified-mitchell-lama-property-managers.page",
     });
     expect(manager?.is_mitchell_lama).toBe(1);
     expect(manager?.apply_email).toBeNull();
-    expect(manager?.apply_phone).toBe("516-203-3950");
+    expect(manager?.apply_phone).toBe("(212) 555-0142");
+    expect(transformAffordableManager({ firmName: "Unknown List Firm", list: "other" })).toBeNull();
   });
 });

@@ -3,19 +3,16 @@
  * Builds chunked SQL seed files for local D1 loading from ~/git/research/nyc-rentals.
  * Usage: node scripts/ingest/build_seed.mjs --research-dir <path> --out-dir <path> [--limit <n>]
  */
-import { mkdirSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { applyListingStatsToBuildings, cleanListingRow } from "./clean_listings.mjs";
 import { buildEntitiesAndAssignTiers } from "./entities_portfolios.mjs";
 import { buildBuildingRow } from "./pluto_geo.mjs";
-import { buildInsertSql, readJsonl } from "./sql-helpers.mjs";
-
-const CHUNK_SIZE = 2000;
+import { getDefaultResearchDir, readJsonl, writeSqlChunks } from "./sql-helpers.mjs";
 
 function parseArgs(argv) {
   const opts = {
-    researchDir: process.env.NYC_RENTALS_RESEARCH_DIR ?? join(homedir(), "git/research/nyc-rentals"),
+    researchDir: getDefaultResearchDir(),
     outDir: ".wrangler/seed",
     limit: null,
   };
@@ -32,18 +29,6 @@ function parseArgs(argv) {
     }
   }
   return opts;
-}
-
-function writeChunks(outDir, prefix, table, columns, rows) {
-  let fileIndex = 0;
-  for (let i = 0; i < rows.length; i += CHUNK_SIZE) {
-    fileIndex += 1;
-    const slice = rows.slice(i, i + CHUNK_SIZE);
-    const sql = `${slice.map((r) => buildInsertSql(table, columns, r)).join("\n")}\n`;
-    const fileName = `${prefix}-${String(fileIndex).padStart(4, "0")}.sql`;
-    writeFileSync(join(outDir, fileName), sql, "utf8");
-  }
-  return fileIndex;
 }
 
 async function main() {
@@ -114,11 +99,11 @@ async function main() {
   const listCols = Object.keys(cleanedListings[0] ?? {});
   const srcCols = ["source_id", "name", "source_url", "record_count", "retrieved_on"];
 
-  if (buildingRows.length) writeChunks(opts.outDir, "01-buildings", "buildings", bldgCols, buildingRows);
-  if (entities.length) writeChunks(opts.outDir, "02-entities", "entities", entCols, entities);
-  if (links.length) writeChunks(opts.outDir, "03-links", "building_entities", linkCols, links);
-  if (cleanedListings.length) writeChunks(opts.outDir, "04-listings", "listings", listCols, cleanedListings);
-  writeChunks(opts.outDir, "05-sources", "data_sources", srcCols, sources);
+  if (buildingRows.length) writeSqlChunks(opts.outDir, "01-buildings", "buildings", buildingRows, bldgCols);
+  if (entities.length) writeSqlChunks(opts.outDir, "02-entities", "entities", entities, entCols);
+  if (links.length) writeSqlChunks(opts.outDir, "03-links", "building_entities", links, linkCols);
+  if (cleanedListings.length) writeSqlChunks(opts.outDir, "04-listings", "listings", cleanedListings, listCols);
+  writeSqlChunks(opts.outDir, "05-sources", "data_sources", sources, srcCols);
 
   console.log(
     `Seed ready in ${opts.outDir}: ${buildingRows.length} buildings, ${entities.length} entities, ${links.length} links, ${cleanedListings.length} listings`,

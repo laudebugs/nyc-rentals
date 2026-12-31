@@ -43,6 +43,7 @@ CREATE TABLE IF NOT EXISTS entity_application_policies (
 CREATE TABLE IF NOT EXISTS affordable_pathways (
   pathway_id TEXT PRIMARY KEY,
   bbl TEXT,
+  -- pathway_kind: production | open-lottery | nychdc-rerental | nycha | mitchell-lama-manager | housing-connect-pql
   pathway_kind TEXT NOT NULL,
   project_name TEXT,
   address_raw TEXT,
@@ -54,6 +55,7 @@ CREATE TABLE IF NOT EXISTS affordable_pathways (
   is_nycha INTEGER NOT NULL DEFAULT 0,
   nycha_privately_managed INTEGER NOT NULL DEFAULT 0,
   extended_affordability INTEGER NOT NULL DEFAULT 0,
+  -- NYC AMI bands: Extremely Low (eli), Very Low (vli), Low (li), Moderate (mi), Middle (mid)
   eli_units INTEGER,
   vli_units INTEGER,
   li_units INTEGER,

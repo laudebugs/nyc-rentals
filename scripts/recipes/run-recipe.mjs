@@ -12,6 +12,8 @@ import { fileURLToPath } from "node:url";
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
 const FORBIDDEN_SOURCE_HOSTS = ["leadiq.com", "getprospect.com", "hireroger.com", "thebluebook.com"];
+const MIN_ANNUAL_INCOME_USD = 10_000;
+const MAX_ANNUAL_INCOME_USD = 500_000;
 
 const HTML_ENTITIES = {
   "&amp;": "&",
@@ -31,9 +33,20 @@ const FEE_LINE_RE =
 const AMENITY_LINE_RE =
   /\b(elevator|laundry|bike|bicycle|doorman|fitness|gym|roof\s*deck|lounge|dishwasher|air[\s-]*conditioning|parking|storage|security cameras|accessible entrance|community (room|center)|resident super|package room)\b/i;
 
-const WAITING_LIST_RE = /\b(replenish\s+waiting\s+list|waiting\s+list\s+replenish|waitlist\s+only|join\s+the\s+waiting\s+list)\b/i;
+const WAITING_LIST_RE =
+  /\b(replenish\s+waiting\s+list|waiting\s+list\s+replenish|waitlist\s+only|join\s+the\s+waiting\s+list)\b/i;
 
-const DISABILITY_PATTERNS = [
+// Matches notices stating that all offered homes are reserved for a disability group.
+const DISABILITY_ONLY_PATTERNS = [
+  // Example: "Only available apartments are adapted for Mobility..."
+  /\bonly\s+(?:available\s+)?(?:units|apartments|homes)[\s\S]{0,80}(?:adapted|accessible)/i,
+  // Example: "Reserved exclusively for households requiring Mobility Adapted units"
+  /\breserved\s+(?:exclusively\s+)?for[\s\S]{0,80}(?:mobility|vision|hearing)/i,
+  // Example: "Adapted for persons with Vision/Hearing disabilities"
+  /\badapted\s+for\s+(?:persons|individuals|households)\s+with[\s\S]{0,80}(?:mobility|vision|hearing)/i,
+];
+
+const DISABILITY_LABELS = [
   { re: /\bmobility\s*(?:and|\/|&)\s*(?:vision|hearing)[\w\s/-]*\b/i, label: "Mobility and Vision/Hearing" },
   { re: /\b(?:vision|hearing)\s*(?:\/|and|&)\s*(?:vision|hearing)\b/i, label: "Vision/Hearing" },
   { re: /\bmobility[\s-]*(?:adapted|accessible|impaired|disability)\b/i, label: "Mobility Adapted" },
@@ -43,13 +56,13 @@ const DISABILITY_PATTERNS = [
 
 export function isForbiddenSourceUrl(rawUrl) {
   if (!rawUrl || typeof rawUrl !== "string") return false;
-  let hostname = "";
   try {
-    hostname = new URL(rawUrl).hostname.toLowerCase();
+    const host = new URL(rawUrl).hostname.toLowerCase();
+    return FORBIDDEN_SOURCE_HOSTS.some((forbidden) => host === forbidden || host.endsWith(`.${forbidden}`));
   } catch {
-    hostname = rawUrl.toLowerCase();
+    const lower = rawUrl.toLowerCase();
+    return FORBIDDEN_SOURCE_HOSTS.some((forbidden) => lower.includes(forbidden));
   }
-  return FORBIDDEN_SOURCE_HOSTS.some((host) => hostname === host || hostname.endsWith(`.${host}`) || hostname.includes(host));
 }
 
 export function assertAllowedSourceUrl(rawUrl, context = "sourceUrl") {
@@ -58,7 +71,7 @@ export function assertAllowedSourceUrl(rawUrl, context = "sourceUrl") {
   }
 }
 
-export function getByDotPath(obj, dotPath) {
+function getByDotPath(obj, dotPath) {
   if (!dotPath || obj == null) return undefined;
   return String(dotPath)
     .split(".")
@@ -87,7 +100,7 @@ export function validateRecipe(recipe) {
   return recipe;
 }
 
-export function decodeHtml(raw) {
+function decodeHtml(raw) {
   if (!raw) return "";
   return String(raw)
     .replace(/&(?:amp|lt|gt|quot|#39|apos|nbsp|#8226|bull);/gi, (match) => HTML_ENTITIES[match.toLowerCase()] ?? match)
@@ -109,13 +122,13 @@ export function normalizeAddressForMatch(rawAddress) {
   return cleaned || null;
 }
 
-export function extractZip(rawAddress) {
+function extractZip(rawAddress) {
   if (!rawAddress) return null;
   const match = String(rawAddress).match(/\b(1[01]\d{3})\b/);
   return match ? match[1] : null;
 }
 
-export function parseRentRange(rawRange) {
+function parseRentRange(rawRange) {
   if (!rawRange) return { rentMin: null, rentMax: null };
   const matches = [...String(rawRange).matchAll(/\$([\d,]+)/g)]
     .map((m) => Number(m[1].replace(/,/g, "")))
@@ -153,8 +166,6 @@ export function parseDescriptionSections(descriptionHtml) {
         .map((item) => item.trim())
         .filter(Boolean);
       amenities.push(...items);
-    } else if (FEE_LINE_RE.test(line) && !AMENITY_LINE_RE.test(line)) {
-      feeParts.push(line);
     } else if (AMENITY_LINE_RE.test(line)) {
       const items = line
         .split(",")
@@ -179,14 +190,17 @@ export function parseDescriptionSections(descriptionHtml) {
  */
 export function parseNoticeText(text, fallbackAccessibility = null) {
   const content = String(text ?? "");
-  const waitingList = WAITING_LIST_RE.test(content) ? 1 : 0;
-  const openNow = waitingList === 1 ? 0 : content.trim().length > 0 ? 1 : 0;
+  const isWaitingList = WAITING_LIST_RE.test(content);
+  const hasContent = content.trim().length > 0;
+  const openNow = !isWaitingList && hasContent ? 1 : 0;
 
   let reservedFor = null;
-  const onlyAdaptedRe = /\b(only\s+(?:available\s+)?(?:units|apartments|homes)[\s\S]{0,80}(?:adapted|accessible)|reserved\s+(?:exclusively\s+)?for[\s\S]{0,80}(?:mobility|vision|hearing)|adapted\s+for\s+(?:persons|individuals|households)\s+with[\s\S]{0,80}(?:mobility|vision|hearing))\b/i;
-  if (onlyAdaptedRe.test(content) || (fallbackAccessibility && /\bonly\b/i.test(String(fallbackAccessibility)))) {
+  const isDisabilityOnly =
+    DISABILITY_ONLY_PATTERNS.some((pattern) => pattern.test(content)) ||
+    Boolean(fallbackAccessibility && /\bonly\b/i.test(String(fallbackAccessibility)));
+  if (isDisabilityOnly) {
     const searchText = `${content} ${fallbackAccessibility ?? ""}`;
-    for (const pattern of DISABILITY_PATTERNS) {
+    for (const pattern of DISABILITY_LABELS) {
       if (pattern.re.test(searchText)) {
         reservedFor = pattern.label;
         break;
@@ -196,17 +210,19 @@ export function parseNoticeText(text, fallbackAccessibility = null) {
 
   const incomeMatches = [...content.matchAll(/\$([\d,]{5,7})\b/g)]
     .map((m) => Number(m[1].replace(/,/g, "")))
-    .filter((n) => Number.isFinite(n) && n >= 10000 && n <= 500000);
+    .filter((n) => Number.isFinite(n) && n >= MIN_ANNUAL_INCOME_USD && n <= MAX_ANNUAL_INCOME_USD);
   const incomeMin = incomeMatches.length ? Math.min(...incomeMatches) : null;
   const incomeMax = incomeMatches.length ? Math.max(...incomeMatches) : null;
 
   const emailMatch = content.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
   const phoneMatch = content.match(/(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}/);
-  const monthMatch = content.match(/\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(20\d{2})\b/i);
+  const monthMatch = content.match(
+    /\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(20\d{2})\b/i,
+  );
 
   return {
     open_now: openNow,
-    waiting_list: waitingList,
+    waiting_list: isWaitingList ? 1 : 0,
     income_min: incomeMin,
     income_max: incomeMax,
     reserved_for: reservedFor,
@@ -225,7 +241,7 @@ function resolveUrl(origin, maybeRelative) {
   }
 }
 
-export function normalizeRecipeItem(recipe, rawItem) {
+function normalizeRecipeItem(recipe, rawItem) {
   const map = recipe.responseMap;
   const id = String(getByDotPath(rawItem, map.id) ?? "").trim();
   const addressRaw = decodeHtml(getByDotPath(rawItem, map.addressRaw) ?? "").trim() || null;
@@ -263,7 +279,7 @@ export function normalizeRecipeItem(recipe, rawItem) {
   };
 }
 
-export function loadRecipe(recipeId, recipesRoot = join(REPO_ROOT, "recipes")) {
+function loadRecipe(recipeId, recipesRoot = join(REPO_ROOT, "recipes")) {
   const recipeDir = join(recipesRoot, recipeId);
   const raw = readFileSync(join(recipeDir, "recipe.json"), "utf8");
   return { recipe: validateRecipe(JSON.parse(raw)), recipeDir };
@@ -305,14 +321,21 @@ export function runRecipeFixture(recipeId, recipesRoot = join(REPO_ROOT, "recipe
   return collectPagesFromPayloads(recipe, payloads);
 }
 
-export async function runRecipeLive(recipeId, recipesRoot = join(REPO_ROOT, "recipes"), fetchImpl = fetch) {
+function defaultSleep(ms) {
+  return new Promise((resolveTimer) => setTimeout(resolveTimer, ms));
+}
+
+export async function runRecipeLive(recipeId, options = {}) {
+  const recipesRoot = options.recipesRoot ?? join(REPO_ROOT, "recipes");
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const sleepImpl = options.sleepImpl ?? defaultSleep;
   const { recipe } = loadRecipe(recipeId, recipesRoot);
   const pag = recipe.execution.pagination ?? {};
   const startPage = pag.startPage ?? 1;
   const pauseMs = recipe.execution.pauseMs ?? 500;
   const payloads = [];
   let page = startPage;
-  let maxPages = 1;
+  let maxPages = startPage;
 
   while (page <= maxPages) {
     const url = new URL(recipe.execution.endpoint);
@@ -323,11 +346,11 @@ export async function runRecipeLive(recipeId, recipesRoot = join(REPO_ROOT, "rec
     payloads.push(payload);
     if (page === startPage && pag.pageCountPath) {
       const detected = Number(getByDotPath(payload, pag.pageCountPath));
-      if (Number.isFinite(detected) && detected > 0) maxPages = detected;
+      if (Number.isFinite(detected) && detected > 0) maxPages = startPage + detected - 1;
     }
     page += 1;
     if (page <= maxPages && pauseMs > 0) {
-      await new Promise((r) => setTimeout(r, pauseMs));
+      await sleepImpl(pauseMs);
     }
   }
 
