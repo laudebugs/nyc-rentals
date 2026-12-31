@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import type { MapPoint } from "../map/usePinPositions";
 
 /** Where the person is, or an address they gave instead. */
@@ -32,7 +32,12 @@ export function useHere(): HereState {
   const [isLocating, setIsLocating] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
+  /** Rises with every new choice, so that a slow answer about an older one is dropped. */
+  const latestChoice = useRef(0);
+
   const setHere = useCallback((place: Here | null) => {
+    latestChoice.current += 1;
+    setIsLocating(false);
     setProblem(null);
     storeHere(place);
   }, []);
@@ -43,13 +48,17 @@ export function useHere(): HereState {
     }
     setProblem(null);
     setIsLocating(true);
+    latestChoice.current += 1;
+    const thisChoice = latestChoice.current;
     navigator.geolocation.getCurrentPosition(
       ({ coords: { latitude, longitude } }) => {
+        if (latestChoice.current !== thisChoice) return;
         setIsLocating(false);
         if (isInCity({ latitude, longitude })) storeHere({ latitude, longitude, label: "Your location" });
         else setProblem(OUTSIDE);
       },
       ({ code, PERMISSION_DENIED }) => {
+        if (latestChoice.current !== thisChoice) return;
         setIsLocating(false);
         setProblem(code === PERMISSION_DENIED ? REFUSED : NOT_FOUND);
       },

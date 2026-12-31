@@ -12,10 +12,13 @@ const MOST_PER_KIND = { manager: 3, borough: 1, zip: 3, station: 3, project: 3, 
 const ENOUGH_BUILDINGS = 3;
 const BOROUGHS = ["Manhattan", "Bronx", "Brooklyn", "Queens", "Staten Island"];
 
-/** Keeps the rows where every typed word begins a word of `columnSql`: a space goes before both, then one is sought. */
+/**
+ * Keeps the rows where every typed word begins a word of `columnSql`: a space goes before both, then one is sought.
+ * A hyphen parts words too, because the city writes "14 St-Union Sq".
+ */
 function matchWords(columnSql: string, words: readonly string[]) {
   return {
-    sql: words.map(() => `instr(' ' || LOWER(${columnSql}), ?) > 0`).join(" AND "),
+    sql: words.map(() => `instr(' ' || REPLACE(LOWER(${columnSql}), '-', ' '), ?) > 0`).join(" AND "),
     binds: words.map((word) => ` ${word}`),
   };
 }
@@ -139,7 +142,9 @@ async function findOtherAddresses(text: string, ownBuildings: readonly Suggestio
 /** What the typed words may mean, from our own data first: `/api/suggest?text=`. */
 export async function handleSuggest(request: Request, db: D1Database, omitBody = false): Promise<Response> {
   const text = (new URL(request.url).searchParams.get("text") ?? "").trim().slice(0, LONGEST_TEXT);
-  const words = readAddressWords(text).map((word) => word.text);
+  const words = readAddressWords(text)
+    .flatMap((word) => word.text.split("-"))
+    .filter(Boolean);
   if (text.length < FEWEST_LETTERS || words.length === 0) {
     return jsonResponse({ suggestions: [] } satisfies SuggestResponse, { omitBody });
   }

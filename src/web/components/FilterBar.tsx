@@ -181,7 +181,8 @@ function AddressSearch({ search, onChange, onPickSuggestion }: FieldsProps & Pic
       fewestLetters={FEWEST_LETTERS}
       onPick={(picked) => {
         cancel();
-        setDraft("");
+        // The ZIP code is a search of its own. Every other kind goes somewhere and leaves the box empty.
+        setDraft(picked.kind === "zip" ? picked.zipcode : "");
         onPickSuggestion(picked);
       }}
     />

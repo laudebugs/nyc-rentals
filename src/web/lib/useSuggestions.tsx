@@ -40,7 +40,7 @@ function detailOf(found: Suggestion): string | undefined {
   switch (found.kind) {
     case "building": {
       const homes = found.homesToRent > 0 ? `${found.homesToRent} to rent` : countOf(found.homes, "home", "homes");
-      return `${found.borough}, ${homes}`;
+      return `${[found.borough, found.zipcode].filter(Boolean).join(" ")}, ${homes}`;
     }
     case "project":
       return `${formatAddress(found.address)}, ${found.borough}`;
@@ -53,10 +53,25 @@ function detailOf(found: Suggestion): string | undefined {
   }
 }
 
+function idOf(found: Suggestion): string {
+  switch (found.kind) {
+    case "building":
+    case "project":
+      return `${found.kind} ${found.bbl}`;
+    case "address":
+      return `address ${found.address} ${found.borough}`;
+    case "station":
+      return `station ${found.stopId}`;
+    default:
+      return `${found.kind} ${nameOfSuggestion(found)}`;
+  }
+}
+
 function toChoice(found: Suggestion): Choice<Suggestion> {
   const label = nameOfSuggestion(found);
   const isStation = found.kind === "station";
   return {
+    id: idOf(found),
     value: found,
     label: isStation ? `${label}, lines ${signsOf(found.lines).join(", ")}` : label,
     look: isStation && (
@@ -69,11 +84,31 @@ function toChoice(found: Suggestion): Choice<Suggestion> {
   };
 }
 
-/** What the words so far may mean, each with a tag that says what it is. */
+const wordsOf = (text: string) =>
+  text
+    .toLowerCase()
+    .split(/[\s,.-]+/)
+    .filter(Boolean);
+
+/** Whether every word typed by now begins a word of the suggestion. */
+function stillFits(words: string, { label, detail }: Choice<Suggestion>): boolean {
+  const held = wordsOf(`${label} ${detail ?? ""}`);
+  return wordsOf(words).every((typed) => held.some((word) => word.startsWith(typed)));
+}
+
+/**
+ * What the words so far may mean, each with a tag that says what it is. While the next answer is on its way, only the
+ * suggestions that still fit stay, so that Enter never picks one for words that are gone.
+ */
 export function useSuggestions(words: string): readonly Choice<Suggestion>[] {
-  const text = useSettled(words.trim(), TYPING_PAUSE_MS);
+  const typed = words.trim();
+  const text = useSettled(typed, TYPING_PAUSE_MS);
   const isLongEnough = text.length >= FEWEST_LETTERS;
-  const { data } = useJson<SuggestResponse>(isLongEnough ? `/api/suggest?${new URLSearchParams({ text })}` : null);
+  const { data, isLoading } = useJson<SuggestResponse>(
+    isLongEnough ? `/api/suggest?${new URLSearchParams({ text })}` : null,
+  );
   if (!isLongEnough || !data) return [];
-  return data.suggestions.map(toChoice);
+  const choices = data.suggestions.map(toChoice);
+  const isCurrent = typed === text && !isLoading;
+  return isCurrent ? choices : choices.filter((choice) => stillFits(typed, choice));
 }

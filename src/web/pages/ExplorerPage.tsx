@@ -128,7 +128,16 @@ export function ExplorerPage({ search, onChange, onClear }: ExplorerPageProps) {
       } else {
         const { latitude, longitude } = picked;
         setHere({ latitude, longitude, label: nameOfSuggestion(picked) });
-        onChange({ q: undefined, building: "bbl" in picked ? picked.bbl : undefined, page: undefined });
+        const isBuilding = "bbl" in picked;
+        onChange({
+          q: undefined,
+          // A borough filter would move the map to that borough instead.
+          borough: undefined,
+          building: isBuilding ? picked.bbl : undefined,
+          page: undefined,
+          // A phone shows the map or the list, and only the map can show a place.
+          ...(isBuilding ? {} : { view: undefined }),
+        });
       }
     },
     [router, setHere, onChange],

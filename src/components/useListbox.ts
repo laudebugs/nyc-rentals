@@ -4,6 +4,8 @@ import type { IconName } from "./Icon";
 export interface Choice<Value> {
   value: Value;
   label: string;
+  /** Tells apart choices that read the same, such as two buildings on one street without a number. */
+  id?: string;
   /** Drawn in the place of the label, such as the sign of a train line. */
   look?: ReactNode;
   /** Smaller words below the label. */

@@ -13,8 +13,8 @@ export type Pin =
 const shortCount = new Intl.NumberFormat("en-US", { notation: "compact" });
 
 /**
- * A mark on the map. Shapes differ as well as colors: a tag with a point for a home to rent, a dot for one far out, a small square for a
- * building with nothing listed, and a round sign for a stop.
+ * A mark on the map. Shapes differ as well as colors: a tag with a point for a home to rent, a dot for one far out, a
+ * small square for a building with nothing listed, and a round sign for a stop.
  */
 export function MapPin({ pin }: { pin: Pin }) {
   switch (pin.kind) {

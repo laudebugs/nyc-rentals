@@ -108,13 +108,7 @@ Then write the style files:
 python3 docs/design/map-style/build_styles.py
 ```
 
-Copy `scripts/map/upload-styles.mjs`, which fills in your address and uploads every style. Set its `appDir` to the folder that holds your `wrangler.jsonc`, and replace its default address and bucket. A dry run does not check that folder:
-
-```sh
-MAP_ORIGIN=https://app.example.com/map MAP_BUCKET=my-map node scripts/map/upload-styles.mjs --dry-run
-```
-
-Run the same command without `--dry-run` to upload. **Upload a new theme's styles before you deploy the theme**, or its map has no streets.
+Each file holds a placeholder where your address goes. Fill it in, then upload the files to your bucket with `wrangler r2 object put`. **Upload a new theme's styles before you deploy the theme**, or its map has no streets.
 
 ## 5. Load the map only in the browser
 

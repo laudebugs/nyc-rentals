@@ -1,7 +1,8 @@
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { ICON_PATHS } from "../../components/icon-paths";
-import { FAMILY_COLORS, familyOf, letterColorOf, type SubwayLine, signsOf } from "../../lib/subway";
+import { FAMILY_COLORS, familyOf, letterColorOf, type SubwayLine } from "../../lib/subway";
 import type { MapPalette } from "./palettes";
+import { readStopSigns } from "./stop-signs";
 import { PARK_PATTERN } from "./style";
 
 /** The names under which a layer asks for a picture. A subway stop adds its lines, as in `subway:["A","C"]`. */
@@ -87,8 +88,7 @@ function drawImage(id: string, palette: MapPalette, isDark: boolean): ImageData 
   if (id === STOP_IMAGE.bike) return drawRoundSign("bike", palette.bike, rim);
   if (id === STOP_IMAGE.ferry) return drawRoundSign("ferry", palette.ferry, rim);
   if (!id.startsWith(STOP_IMAGE.subway)) return null;
-  const lines: unknown = JSON.parse(id.slice(STOP_IMAGE.subway.length));
-  const signs = Array.isArray(lines) ? signsOf(lines.map(String)) : [];
+  const signs = readStopSigns(id.slice(STOP_IMAGE.subway.length));
   return signs.length > 0 ? drawSubwayStop(signs) : null;
 }
 

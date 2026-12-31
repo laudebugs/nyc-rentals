@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { affordableQuery, readAffordableSearch } from "../../src/web/affordable/search";
 import { formatPhone, phoneHref } from "../../src/web/lib/phone";
+import { readStopSigns } from "../../src/web/map/stop-signs";
 import { describeStop } from "../../src/web/map/useStopPopup";
 
 describe("phoneHref", () => {
@@ -26,6 +27,13 @@ describe("describeStop", () => {
 
   it("names any other stop, and leaves its lines to the signs", () => {
     expect(describeStop({ mode: "subway", name: "Fulton St", lines: '["2","3"]' })).toBe("Fulton St");
+  });
+});
+
+describe("readStopSigns", () => {
+  it("reads a map tile's list, and holds no sign for a stop without lines", () => {
+    expect(readStopSigns('["2","3"]')).toEqual(["2", "3"]);
+    expect([readStopSigns("null"), readStopSigns(""), readStopSigns(undefined)]).toEqual([[], [], []]);
   });
 });
 
