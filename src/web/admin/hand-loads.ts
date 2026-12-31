@@ -24,7 +24,7 @@ export const HAND_LOADS: readonly HandLoad[] = [
   },
   {
     name: "Managers and owners",
-    use: "The people and firms that each building registered with the city.",
+    use: "The people and firms that each building registered with the city, and contact details collected for them.",
     script: "scripts/ingest/build_seed.mjs",
     sourceId: "managing-agents",
   },
@@ -53,8 +53,8 @@ export const HAND_LOADS: readonly HandLoad[] = [
     sourceId: "hud-safmr",
   },
   {
-    name: "Subway, bus, rail and ferry stops",
-    use: "Stops on the map, and the walk from each building.",
+    name: "Subway, bus, rail, ferry and Citi Bike",
+    use: "Lines and stops on the map, and the walk from each building.",
     script: "scripts/ingest/ingest_transit.mjs",
     sourceId: "nyc-transit-layers",
   },
@@ -72,6 +72,18 @@ export const HAND_LOADS: readonly HandLoad[] = [
     sourceId: null,
   },
   {
+    name: "Affordable and public housing",
+    use: "Public housing, Mitchell-Lama, homes that the city paid towards, and who markets them. Jobs refresh only lotteries and re-rentals.",
+    script: "scripts/ingest/ingest_enrichment.mjs",
+    sourceId: null,
+  },
+  {
+    name: "Older deeds and electricity billing",
+    use: "The last deed before the daily job began, and buildings that bill for electricity themselves.",
+    script: "scripts/ingest/ingest_enrichment.mjs",
+    sourceId: null,
+  },
+  {
     name: "Street map",
     use: "The background of the map, from OpenStreetMap.",
     script: "scripts/map/extract.sh",
@@ -80,10 +92,20 @@ export const HAND_LOADS: readonly HandLoad[] = [
   },
 ];
 
+/**
+ * Records of the first load of violations, heat complaints and bedbugs. The daily job keeps a record of its own, so
+ * these only grow old.
+ */
+export const REPLACED_SOURCE_IDS: readonly string[] = [
+  "hpd-open-violations",
+  "hpd-heat-complaints",
+  "hpd-bedbug-reports",
+];
+
 export interface SortedSources {
   /** Each load by hand, with its record when there is one. */
   byHand: { load: HandLoad; source: DataSource | null }[];
-  /** Everything else, which the scheduled jobs refresh. */
+  /** What the scheduled jobs recorded, and any record that this file does not know. */
   byJobs: DataSource[];
 }
 
@@ -94,6 +116,6 @@ export function sortSources(sources: readonly DataSource[]): SortedSources {
       load,
       source: sources.find(({ sourceId }) => sourceId === load.sourceId) ?? null,
     })),
-    byJobs: sources.filter(({ sourceId }) => !handLoadIds.has(sourceId)),
+    byJobs: sources.filter(({ sourceId }) => !handLoadIds.has(sourceId) && !REPLACED_SOURCE_IDS.includes(sourceId)),
   };
 }

@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { HAND_LOADS, sortSources } from "../../src/web/admin/hand-loads";
+import { HAND_LOADS, REPLACED_SOURCE_IDS, sortSources } from "../../src/web/admin/hand-loads";
 
 const INGEST_FOLDER = "scripts/ingest";
 /** A daily job took over what this script loaded first. */
@@ -14,15 +14,23 @@ const source = (sourceId: string) => ({
   retrievedOn: "2026-12-31",
 });
 
+const readRecordedIds = (file: string) =>
+  [...readFileSync(`${INGEST_FOLDER}/${file}`, "utf8").matchAll(/source_id: "([^"]+)"/g)].map((match) => match[1]);
+
 describe("data loaded by hand", () => {
   it("lists every dataset that an import script records", () => {
     const recordedIds = readdirSync(INGEST_FOLDER)
       .filter((file) => file !== REPLACED_SCRIPT)
-      .flatMap((file) => [...readFileSync(`${INGEST_FOLDER}/${file}`, "utf8").matchAll(/source_id: "([^"]+)"/g)])
-      .map((match) => match[1]);
+      .flatMap(readRecordedIds);
     const listedIds = HAND_LOADS.flatMap(({ sourceId }) => sourceId ?? []);
     expect(recordedIds.length).toBeGreaterThan(0);
     expect(listedIds.sort()).toEqual(recordedIds.sort());
+  });
+
+  it("hides the records that a daily job replaced, and shows one that it does not know", () => {
+    expect([...REPLACED_SOURCE_IDS].sort()).toEqual(readRecordedIds(REPLACED_SCRIPT).sort());
+    const { byJobs } = sortSources([...REPLACED_SOURCE_IDS, "new-dataset"].map(source));
+    expect(byJobs.map(({ sourceId }) => sourceId)).toEqual(["new-dataset"]);
   });
 
   it("names scripts that exist, and lists every import script", () => {
