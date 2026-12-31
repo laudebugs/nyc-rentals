@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 interface PipelineExecutionContext {
   db: D1Database;
   fetchImpl: typeof fetch;
@@ -54,6 +56,21 @@ export function buildSocrataUrl(base: string, params: Record<string, string>): s
     url.searchParams.set(key, value);
   }
   return url.toString();
+}
+
+/** Quotes a value for a Socrata query. */
+export function soqlText(value: string): string {
+  return `'${value.replaceAll("'", "''")}'`;
+}
+
+/** The date as YYYY-MM-DD, which is how Canadian English writes it. The importers use New York's date too. */
+export function dateInNewYork(isoTimestamp: string): string {
+  return new Date(isoTimestamp).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+}
+
+/** Must equal `stableId` in `scripts/ingest/sql-helpers.mjs`, so that a pipeline updates the rows that an importer loaded. */
+export function stableId(prefix: string, key: string): string {
+  return `${prefix}_${createHash("sha256").update(key).digest("hex").slice(0, 12)}`;
 }
 
 export async function runStatementChunks(db: D1Database, statements: D1PreparedStatement[]): Promise<void> {
