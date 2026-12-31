@@ -31,6 +31,21 @@ export function normalizeBorough(raw) {
 }
 
 /**
+ * Decodes NYC PLUTO `bldgClass` into an elevator/walk-up category.
+ * Elevator: D* or R4. Walk-up: C*, R2, or S* (at most six homes above a shop).
+ * Every other class (such as RM, RR, or missing) maps to `unknown`.
+ */
+export function decodeBuildingCategory(bldgClass) {
+  const code = String(bldgClass ?? "")
+    .trim()
+    .toUpperCase();
+  if (!code) return "unknown";
+  if (code.startsWith("D") || code === "R4") return "elevator";
+  if (code.startsWith("C") || code === "R2" || code.startsWith("S")) return "walk-up";
+  return "unknown";
+}
+
+/**
  * Merges one `building-universe.jsonl` row with its `pluto-geo.jsonl` record.
  * Returns null for lots with fewer than 3 residential units (out of v1 apartment scope).
  */
@@ -43,6 +58,7 @@ export function buildBuildingRow(universeRow, geoRow, retrievedOn = "2026-12-31"
   const latitude = parseOptionalNumber(geoRow?.latitude);
   const longitude = parseOptionalNumber(geoRow?.longitude);
   const reg = universeRow.hpdRegistration ?? null;
+  const bldgClass = String(geoRow?.bldgclass ?? universeRow.bldgClass ?? "").trim() || null;
 
   return {
     bbl: String(universeRow.bbl),
@@ -56,7 +72,8 @@ export function buildBuildingRow(universeRow, geoRow, retrievedOn = "2026-12-31"
     lon_bucket: toSpatialBucket(longitude),
     cd: geoRow?.cd ? String(geoRow.cd) : null,
     nta: geoRow?.nta ? String(geoRow.nta) : null,
-    bldg_class: String(geoRow?.bldgclass ?? universeRow.bldgClass ?? "").trim() || null,
+    bldg_class: bldgClass,
+    building_category: decodeBuildingCategory(bldgClass),
     units_res: Math.round(unitsRes),
     units_total: Math.round(Number(universeRow.unitsTotal ?? unitsRes)),
     num_floors: parseOptionalNumber(geoRow?.numfloors),
