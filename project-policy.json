@@ -9,7 +9,7 @@
   "deploy": {
     "mode": "ci-only",
     "defaultRunner": "claude",
-    "tradeoff": "CI-only deploys prevent unlogged remote drift; flip to local-preview-allowed when rapid preview feedback outweighs drift risk."
+    "tradeoff": "Cloudflare Workers Builds deploys main, which keeps every deploy tied to a commit; flip to local-preview-allowed when rapid preview feedback outweighs drift risk."
   },
   "worktrees": {
     "writeLockPolicy": "owner-decides",

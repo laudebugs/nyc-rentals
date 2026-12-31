@@ -35,7 +35,7 @@ A fresh checkout has empty tables and no map. `pnpm dev` still opens the app, wi
 3. **Styles:** run `python3 scripts/map/build-styles.py`, then the upload command in the table above.
 4. **Local bucket:** store `nyc.pmtiles` and each file of `.wrangler/r2/transit/` with `wrangler r2 object put nyc-rentals-map/<name> --local --file <path>`.
 
-The styles name port 5173, so run the dev server there. `vite.config.ts` gives the bucket to the dev server only, because the real one does not exist yet.
+The styles name port 5173, so run the dev server there.
 
 ## Pin tool versions in one place
 
