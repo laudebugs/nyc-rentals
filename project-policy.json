@@ -43,6 +43,7 @@
       "docs": ["docs/**", "*.md"],
       "code": [
         "src/**",
+        "public/**",
         "packages/**",
         "apps/**",
         "migrations/**",
