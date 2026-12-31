@@ -57,7 +57,8 @@
         "tsconfig.json",
         "biome.json",
         "knip.json",
-        "vitest.config.ts"
+        "vitest.config.ts",
+        "playwright.config.ts"
       ],
       "tooling": [
         "scripts/**",

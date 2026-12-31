@@ -9,12 +9,12 @@ These rules come from building one web app's component library in December 2026.
 | Concern | Source of truth (file) | Maintenance boundary |
 |---|---|---|
 | The rules and the banned patterns | this file | Change a rule in its own PR, with the reason |
-| The look of each component | <!-- FILL IN: the design board or file, e.g. a Components board on the design canvas --> | Changed only with the owner's pick, recorded in their words |
-| Colour roles, type and spacing | <!-- FILL IN, e.g. `src/styles/tokens.css` --> | Components read tokens; they never hard-code a colour |
-| The components | <!-- FILL IN, e.g. `src/components/` --> | One file per component the board names |
-| Icons and licensed brand marks | <!-- FILL IN, e.g. `src/components/Icon.astro` and `src/brand-marks/` --> | Icons are drawn once, in the set; brand marks are kept apart and used only as their licence allows |
-| The catalogue page | <!-- FILL IN, e.g. `src/pages/components.astro` --> | Draws every component in every state from fixture data |
-| The duplicate-style check | <!-- FILL IN, e.g. `scripts/check-component-styles.mjs`, run by `make check-code` --> | Fails on a new copy of a component's look; existing copies sit in a baseline that only shrinks |
+| The look of each component | The Components page of the design canvas that the [plan](../plans/component-library.md) links | Changed only with the owner's pick, recorded in their words |
+| Colour roles, type and spacing | `src/styles/tokens.css` | Components read tokens; they never hard-code a colour |
+| The components | `src/components/` | One file per component the board names |
+| Icons and licensed brand marks | `src/components/Icon.tsx` and `src/components/icon-paths.ts`; no brand marks yet | Icons are drawn once, in the set; brand marks are kept apart and used only as their licence allows |
+| The catalogue page | `src/routes/components.tsx`, with its samples in `src/catalogue/` | Draws every component in every state from fixture data |
+| The duplicate-style check | Not built yet; every component rule lives in `src/styles/` | Fails on a new copy of a component's look; existing copies sit in a baseline that only shrinks |
 
 ## 2. Rules
 

@@ -6,6 +6,11 @@
 |---|---|
 | `docs/` | Everything written down; see [docs/README.md](../README.md) |
 | `src/` | Cloudflare Worker entrypoint (`src/server.ts`), `/api/*` handlers (`src/worker/`), and TanStack Start React 19 routes (`src/routes/`) |
+| `src/components/` | Shared components, one per file, with the letter editor in `editor/` and the data table in `table/` |
+| `src/styles/` | Color roles, type and the look of each component |
+| `src/catalogue/` | Samples of every component, drawn at `/components` for the owner and the tests |
+| `src/lib/` | Reading and writing money, days, links and the theme cookie |
+| `e2e/` | Playwright checks of the catalogue page |
 | `test/` | Vitest unit and Worker integration tests |
 | `recipes/` | Declarative site-recipe bundles (`recipe.json`, `openapi.json`, `fixtures/`) for public rental sources |
 | `scripts/` | Repo tooling: todo board, policy/ledger, prose, boundary, worktree-lock, and secret helpers |

@@ -86,6 +86,7 @@ jobs:
           RUN_TOOLING_TESTS: ${{ needs.changes.outputs.tooling }}
           RUN_TODO_TESTS: ${{ needs.changes.outputs.todos }}
         run: make test
+      - run: make test-browser
 
   # The only required status check in branch protection. Passes when every needed job passed or was skipped.
   # A draft's gate therefore passes without the tests: merge only once `code` has succeeded on the head.

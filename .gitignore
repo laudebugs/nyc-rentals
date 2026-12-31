@@ -23,6 +23,8 @@ node_modules/
 target/
 dist/
 coverage/
+test-results/
+playwright-report/
 .wrangler/
 src/routeTree.gen.ts
 
