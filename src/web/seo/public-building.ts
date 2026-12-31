@@ -8,7 +8,7 @@ const COMPANY_WORDS =
  * Signs that a name also holds a person's, such as "JANE DOE AS CO-TRUSTEE" or "DOE REALTY CORP C/O JANE DOE". They are
  * looked for without spaces, because city records break long names in the middle of a word: "PROPERTY T RUST".
  */
-const PERSON_SIGNS = /trust|ttee|u\/w|c\/o|estateof|executor|administrator|heirsof/i;
+const PERSON_SIGNS = /trust|(?<!commi)ttee|u\/w|c\/o|(?<!real)estateof|executor|administrator|heirsof/i;
 
 const isCompanyName = (name: string) => COMPANY_WORDS.test(name) && !PERSON_SIGNS.test(name.replace(/\s/g, ""));
 
@@ -22,16 +22,11 @@ function isFirm({ entityClass, contactSourceType, displayName }: BuildingEntityI
 }
 
 function withoutPrivateLister(detail: BuildingDetailResponse, listing: BuildingListingItem): BuildingListingItem {
-  const { listerName } = listing;
   // The name decides whether the manager lists the home, so that is worked out before the name goes.
   const listerMatchesAgent = isListedByManager(detail, listing);
-  if (listerName !== null && isCompanyName(listerName)) return { ...listing, listerMatchesAgent };
-  return {
-    ...listing,
-    listerMatchesAgent,
-    listerName: listerName === null ? null : "The listing agent",
-    listerContact: null,
-  };
+  // A site often names the person and the firm together, as in "Jane (Example Realty)".
+  const listerName = listing.listerName === null ? null : "The listing agent";
+  return { ...listing, listerMatchesAgent, listerName, listerContact: null };
 }
 
 /**

@@ -79,7 +79,7 @@ describe("the public page of a building", () => {
           named("ARTICLE THIRD FUND U/W/O JANE DOE"),
           named("EXAMPLE REALTY CORP C/O J ANE DOE"),
         ],
-        listings: [{ ...HOME, listerName: "Jane Doe", listerContact: "917-555-0000" }],
+        listings: [{ ...HOME, listerName: "Jane Doe (Example Realty)", listerContact: "917-555-0000" }],
       }),
     );
     expect(JSON.stringify(page)).not.toMatch(/doe|917-555/i);
@@ -99,6 +99,7 @@ describe("the public page of a building", () => {
     const firms = [
       AGENT,
       named("PONTE EQUITIES INC"),
+      named("ROYAL REAL ESTATE OF NEW YORK, LLC"),
       named("SHEFFIELD CLUSTER DEVELOPMENT, L.P."),
       named("X", "other"),
     ];
