@@ -13,4 +13,5 @@ A plan is the design: what we build and why, the current state, the decisions, a
 |---|---|
 | [bootstrap.md](bootstrap.md) | Done |
 | [nyc-rentals-app.md](nyc-rentals-app.md) | Draft |
+| [hpd-full-refresh.md](hpd-full-refresh.md) | In progress |
 | [component-library.md](component-library.md) | In progress |

@@ -3,6 +3,7 @@
 - **Status:** Accepted (owner, 2026-12-31)
 - **Date:** 2026-12-31
 - **Plan:** [nyc-rentals-app.md](../plans/nyc-rentals-app.md), D12
+- **Amended:** 2026-12-31. The HPD pipeline no longer works in resumable batches. Each daily run refreshes all 172,630 buildings, because the city can send its three datasets in one request each. See [hpd-full-refresh.md](../plans/hpd-full-refresh.md), D1.
 
 ## Context
 

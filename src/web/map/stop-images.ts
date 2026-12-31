@@ -33,24 +33,24 @@ function fillCircle(context: CanvasRenderingContext2D, x: number, y: number, rad
   context.fill();
 }
 
-/** A dark plate with the round signs of the lines that stop there, as on a station sign. */
-function drawSubwayStop(lines: readonly SubwayLine[]) {
+/** The round signs of the lines that stop there. The rim keeps a sign visible on a line of its own color. */
+function drawSubwayStop(lines: readonly SubwayLine[], rimColor: string) {
   const columns = Math.min(lines.length, BULLETS_IN_A_ROW);
   const rows = Math.ceil(lines.length / BULLETS_IN_A_ROW);
   const step = BULLET_SIZE + BULLET_GAP;
-  const frame = 2 * RIM + 2;
-  const width = columns * step - BULLET_GAP + 2 * frame;
-  const height = rows * step - BULLET_GAP + 2 * frame;
+  const width = columns * step - BULLET_GAP + 2 * RIM;
+  const height = rows * step - BULLET_GAP + 2 * RIM;
   return draw(width, height, (context) => {
-    context.fillStyle = "#ffffff";
-    context.fillRect(0, 0, width, height);
-    context.fillStyle = "#111111";
-    context.fillRect(RIM, RIM, width - 2 * RIM, height - 2 * RIM);
+    const bullets = lines.map((line, index) => ({
+      line,
+      x: RIM + (index % BULLETS_IN_A_ROW) * step + BULLET_SIZE / 2,
+      y: RIM + Math.floor(index / BULLETS_IN_A_ROW) * step + BULLET_SIZE / 2,
+    }));
+    // All rims come first, so none covers the sign beside it.
+    for (const { x, y } of bullets) fillCircle(context, x, y, BULLET_SIZE / 2 + RIM, rimColor);
     context.textAlign = "center";
     context.textBaseline = "middle";
-    for (const [index, line] of lines.entries()) {
-      const x = frame + (index % BULLETS_IN_A_ROW) * step + BULLET_SIZE / 2;
-      const y = frame + Math.floor(index / BULLETS_IN_A_ROW) * step + BULLET_SIZE / 2;
+    for (const { line, x, y } of bullets) {
       fillCircle(context, x, y, BULLET_SIZE / 2, FAMILY_COLORS[familyOf(line)]);
       context.font = `700 ${line.length > 1 ? 7.5 : 11.5}px "Inter Tight Variable", sans-serif`;
       context.fillStyle = letterColorOf(line);
@@ -89,7 +89,7 @@ function drawImage(id: string, palette: MapPalette, isDark: boolean): ImageData 
   if (id === STOP_IMAGE.ferry) return drawRoundSign("ferry", palette.ferry, rim);
   if (!id.startsWith(STOP_IMAGE.subway)) return null;
   const signs = readStopSigns(id.slice(STOP_IMAGE.subway.length));
-  return signs.length > 0 ? drawSubwayStop(signs) : null;
+  return signs.length > 0 ? drawSubwayStop(signs, rim) : null;
 }
 
 /** Draws each picture when a layer first asks for it. `readPalette` gives the colors in use at that moment. */

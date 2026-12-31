@@ -14,7 +14,7 @@ interface PipelineExecutionContext {
   nowIso: string;
 }
 
-export interface PipelineExecutionResult {
+interface PipelineExecutionResult {
   recordsFetched: number;
   recordsUpserted: number;
   recordsSkipped: number;
@@ -183,4 +183,68 @@ export async function postJson<T>(
     body: JSON.stringify(body),
   });
   return readJsonResponse<T>(response, url);
+}
+
+/**
+ * Splits one line of a Socrata CSV file, such as `"649452",,"A"`. An empty column gives an empty text.
+ * It does not support a comma, a quote or a line break inside a value, so ask only for columns without them.
+ */
+function splitCsvLine(line: string): string[] {
+  const fields = line.split(",");
+  for (const [i, field] of fields.entries()) {
+    if (field === "") continue;
+    const value = field.slice(1, -1);
+    if (field !== `"${value}"` || value.includes('"')) {
+      throw new Error(`Unsupported CSV line: ${line.slice(0, ERROR_SNIPPET_MAX_CHARS)}`);
+    }
+    fields[i] = value;
+  }
+  return fields;
+}
+
+/** The line as an object by column name, without its empty columns, as in Socrata's JSON. */
+function parseCsvRow(line: string, columns: string[]): Record<string, string> {
+  const fields = splitCsvLine(line);
+  if (fields.length !== columns.length) {
+    throw new Error(
+      `CSV line has ${fields.length} columns, not ${columns.length}: ${line.slice(0, ERROR_SNIPPET_MAX_CHARS)}`,
+    );
+  }
+  const row: Record<string, string> = {};
+  for (const [i, column] of columns.entries()) {
+    const value = fields[i];
+    if (value) row[column] = value;
+  }
+  return row;
+}
+
+/**
+ * Yields the rows of a Socrata CSV answer in small groups while it arrives, so an answer of any length fits in memory.
+ */
+export async function* fetchCsvRows<Row>(
+  fetchImpl: StandaloneFetch,
+  url: string,
+  timeoutMs: number,
+): AsyncGenerator<Row[]> {
+  const response = await fetchImpl(url, {
+    headers: buildHeaders({ accept: "text/csv", "user-agent": "nyc-rentals-ingest/1.0" }),
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  if (!response.ok) throw await formatHttpError(response, url);
+  if (!response.body) throw new Error(`Empty answer from ${url}`);
+
+  let columns: string[] | null = null;
+  let unfinishedLine = "";
+  for await (const text of response.body.pipeThrough(new TextDecoderStream())) {
+    const lines = (unfinishedLine + text).split("\n");
+    unfinishedLine = lines.pop() ?? "";
+    const rows: Row[] = [];
+    for (const line of lines) {
+      if (columns) rows.push(parseCsvRow(line, columns) as Row);
+      else columns = splitCsvLine(line);
+    }
+    yield rows;
+  }
+  // Every line ends with a line break, so leftover text means that the answer was cut off.
+  if (!columns || unfinishedLine !== "") throw new Error(`Incomplete CSV from ${url}`);
 }
