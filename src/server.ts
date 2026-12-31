@@ -15,8 +15,9 @@ const answer = (request: Request, env: Env): Response | Promise<Response> =>
   startEntry.fetch(request);
 
 /**
- * Cloudflare Worker entrypoint: holds back visitors who ask too often, serves `/map/*` R2 byte-range assets, `/api/*` and the sitemaps directly,
- * delegates page requests to TanStack Start, and runs due ingestion pipelines on Cron Triggers.
+ * Cloudflare Worker entrypoint: holds back visitors who ask too often, serves `/map/*` R2 byte-range assets, `/api/*`
+ * and the sitemaps directly, delegates page requests to TanStack Start, and runs due ingestion pipelines on Cron
+ * Triggers.
  */
 export default {
   async fetch(request, env) {
