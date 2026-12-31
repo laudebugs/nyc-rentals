@@ -39,6 +39,10 @@ describe("building record download", () => {
     expect(parseCliArgs(["--fetch", "--checked-at", "2027-01-15"]).checkedAt).toBe("2027-01-15");
   });
 
+  it("keeps the date of the research files when it does not download", () => {
+    expect(parseCliArgs([]).checkedAt).toBe("2026-12-31");
+  });
+
   it("asks each dataset only for columns that the city publishes", async () => {
     const inputs = await fetchRecordInputs("2026-12-31", { fetchImpl: answerLikeSocrata });
     expect(inputs).toEqual({

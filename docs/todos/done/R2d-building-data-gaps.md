@@ -3,14 +3,14 @@
 | Field | Value |
 |---|---|
 | ID | `R2d` |
-| Status | `ongoing` |
+| Status | `done` |
 | Plan | [nyc-rentals-app](../../plans/nyc-rentals-app.md), D6, D9 |
 | Depends on | R2c, R3, R7a |
 | ADRs | None |
 | Branch | `fix/r2d-building-data-gaps` |
 | PR title | `fix(data): fill the owner, census tract and building record gaps` |
 | Size | M |
-| PR | — |
+| PR | #20 |
 
 ## Goal
 
@@ -49,9 +49,9 @@ Make three facts right for every building: whether its owner is known, what peop
 
 ## Steps
 
-- [ ] Add the placeholders and the clean-up migration.
-- [ ] Add the tract column, its importer, and the API query.
-- [ ] Fix the building-record download, run it, and load the result locally.
+- [x] Add the placeholders and the clean-up migration.
+- [x] Add the tract column, its importer, and the API query.
+- [x] Fix the building-record download, run it, and load the result locally.
 
 ## Edge cases (must be covered)
 
@@ -59,6 +59,7 @@ Make three facts right for every building: whether its owner is known, what peop
 |---|---|
 | Building whose tract has no published rent | No rent paid, never another tract's |
 | Building without a tract in PLUTO | `census_tract` stays null, and no rent paid shows |
+| Seed folder left from a longer, earlier import | Its extra files are removed, so no old rows load |
 | Tract at the survey's top value (3,501) | Reads "more than $3,500" |
 | The city renames a column | The download fails loudly and names it |
 
@@ -93,10 +94,27 @@ make test
 
 ## Definition of done
 
-- [ ] Claimed: first commit moved this file `ready/` -> `ongoing/`
-- [ ] Follows the applicable guidelines
-- [ ] `/code-review` run per `AGENTS.md`; findings and fixes in commit messages
-- [ ] If code changed: `write-readable-code` readability review run; findings fixed or explained
-- [ ] `/writing-review` run on any prose
-- [ ] `make check` and `make test` green
-- [ ] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+- [x] Claimed: first commit moved this file `ready/` -> `ongoing/`
+- [x] Follows the applicable guidelines
+- [x] `/code-review` run per `AGENTS.md`; findings and fixes in commit messages
+- [x] If code changed: `write-readable-code` readability review run; findings fixed or explained
+- [x] `/writing-review` run on any prose
+- [x] `make check` and `make test` green
+- [x] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+
+## Implementation Record
+
+Dated 2026-12-31.
+
+- **PR:** #20 (`fix/r2d-building-data-gaps`)
+- **Owners:** 5,766 buildings moved from tier `large` to `unknown`, which leaves 2,053 large ones. The API no longer needs its own list of placeholder names, so it is gone.
+- **Census tract:** 172,543 of 172,630 buildings have one, from the `bct2020` column of PLUTO. 172,289 of them have a rent figure.
+- **Why `building_record` was empty:** the importer asked the bedbug dataset for `filing_period_end_date`. The city spells it `filling_period_end_date`, so the download failed with HTTP 400 before any file was written. The research folder never held the three files that a run without `--fetch` needs.
+- **Building record, locally:** 172,630 rows. 139,434 buildings are on the HPD register, 98,324 have open violations, 30,115 have heat complaints, and 115,981 have a bedbug report.
+- **Paging:** the download now starts each page after the last row ID. Page offsets took over 50 seconds past two million rows. A full run takes about three minutes.
+- **Reviews:** two fresh reviewers looked at correctness and readability. Their eight findings are fixed, and so is the one that a second, lighter review found.
+- **Verification:** `make check`, 245 unit tests and 43 browser tests pass. A fresh import gives the same owner tiers as the migrated database. Three buildings match the city's own counts of violations and complaints, and its tracts. One was viewed in the browser.
+- **Not covered:**
+  - The live database is unchanged. The owner runs the commands in the pull request.
+  - Where a lot holds several buildings, the bedbug figure comes from the latest report only.
+  - The violations total includes class I orders, so it can be more than A, B and C together.
