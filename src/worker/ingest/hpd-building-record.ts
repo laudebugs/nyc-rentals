@@ -5,7 +5,6 @@
 import {
   BOROUGH_BY_CODE,
   buildSocrataUrl,
-  dateInNewYork,
   fetchJson,
   makeBbl,
   type PipelineExecutionResult,
@@ -129,6 +128,11 @@ function lotClause(bbls: string[], boroughColumn: string, toCityBorough: (code: 
 
 function anyOfClause(clauses: string[]): string {
   return `(${clauses.join(" OR ")})`;
+}
+
+/** The date as YYYY-MM-DD, which is how Canadian English writes it. The importer uses New York's date too. */
+function dateInNewYork(isoTimestamp: string): string {
+  return new Date(isoTimestamp).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 }
 
 /** The same day one year before. 29 February becomes 28 February. */

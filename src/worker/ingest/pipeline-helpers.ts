@@ -22,7 +22,7 @@ export interface PipelineExecutionResult {
 export type PipelineHandler = (ctx: PipelineExecutionContext) => Promise<PipelineExecutionResult>;
 
 const D1_STATEMENT_CHUNK_SIZE = 50;
-const FETCH_TIMEOUT_MS = 15_000;
+export const FETCH_TIMEOUT_MS = 15_000;
 
 export const BOROUGH_BY_CODE: Record<string, string> = {
   "1": "Manhattan",

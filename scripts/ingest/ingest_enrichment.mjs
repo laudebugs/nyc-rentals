@@ -224,8 +224,9 @@ const UNIT_COUNT_COLUMNS = [
 ];
 
 /**
- * The source has one row per building, but a lottery gets one row here. Adds up the units of its buildings. A lottery
- * with several buildings has no single address or BBL, so those become null.
+ * `affordable-buildings.jsonl` has a lottery once for each of its buildings. The Worker reads another dataset, with one
+ * row per lottery, so a lottery gets one row here too, with the units of its buildings added up. A lottery with several
+ * buildings has no single address, ZIP or BBL, so those become null where they differ.
  */
 export function mergeLotteryBuildings(buildingRows) {
   const lotteryById = new Map();
@@ -238,8 +239,9 @@ export function mergeLotteryBuildings(buildingRows) {
     for (const column of UNIT_COUNT_COLUMNS) {
       lottery[column] = sumOptionalInts(lottery[column], building[column]);
     }
-    if (lottery.bbl !== building.bbl) lottery.bbl = null;
-    if (lottery.address_raw !== building.address_raw) lottery.address_raw = null;
+    for (const column of ["bbl", "address_raw", "zip"]) {
+      if (lottery[column] !== building[column]) lottery[column] = null;
+    }
   }
   return [...lotteryById.values()];
 }

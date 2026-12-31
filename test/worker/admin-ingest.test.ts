@@ -215,8 +215,18 @@ const CITY_ROWS = {
   ],
   "wz6d-d3jb": [{ building_id: "77001", infested_dwelling_unit_count: "1" }],
   "bnx9-e6tj": [
-    { document_id: "2026121500001001", doc_type: "DEED", recorded_datetime: "2026-12-15T10:30:00.000" },
-    { document_id: "2026121500001002", doc_type: "MTGE", recorded_datetime: "2026-12-16T10:30:00.000" },
+    {
+      document_id: "2026121500001001",
+      doc_type: "DEED",
+      recorded_datetime: "2026-12-15T10:30:00.000",
+      good_through_date: "2026-12-31T00:00:00.000",
+    },
+    {
+      document_id: "2026121500001002",
+      doc_type: "MTGE",
+      recorded_datetime: "2026-12-16T10:30:00.000",
+      good_through_date: "2026-12-31T00:00:00.000",
+    },
   ],
   "8h5j-fqxa": [{ document_id: "2026121500001001", borough: "1", block: "1000", lot: "7501" }],
 };
@@ -434,8 +444,8 @@ describe("Ingestion runner & /api/admin endpoints", () => {
       .prepare("SELECT cursor_json FROM ingestion_pipelines WHERE pipeline_id = 'acris-recent-deeds'")
       .get() as { cursor_json: string };
     expect(JSON.parse(acrisCursor.cursor_json)).toEqual({
-      sinceTimestamp: "2026-12-15T10:30:00.000",
-      sinceDocumentId: "2026121500001001",
+      extractDate: "2026-12-31T00:00:00.000",
+      documentId: "2026121500001001",
     });
 
     // 6. HousingAnywhere NYC (USD pricing, forward-dated availability, bogus sqft dropped)

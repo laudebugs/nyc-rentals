@@ -56,6 +56,7 @@ describe("ACRIS recent deeds", () => {
         document_id: id,
         doc_type: "DEED",
         recorded_datetime: `${day}T00:00:00.000`,
+        good_through_date: "2026-11-30T00:00:00.000",
       })),
       lots: documentIds.map((id, index) => ({
         document_id: id,
@@ -99,7 +100,7 @@ describe("ACRIS recent deeds", () => {
     expect([firstRun.recordsUpserted, secondRun.recordsUpserted]).toEqual([4_800, 1]);
   });
 
-  it("starts again when the cursor is from the version that skipped deeds", async () => {
+  it("ignores the cursor of the version that skipped deeds", async () => {
     db.exec(`
       UPDATE ingestion_pipelines SET cursor_json = '{"sinceTimestamp":"2026-11-30T00:00:00.000"}'
       WHERE pipeline_id = 'acris-recent-deeds'
@@ -123,6 +124,22 @@ describe("ACRIS recent deeds", () => {
     expect(db.prepare("SELECT last_deed_date, deed_document_id FROM building_attributes_and_freshness").all()).toEqual([
       { last_deed_date: "2026-11-25", deed_document_id: "NEWER" },
     ]);
+  });
+
+  it("reads a deed that the city publishes a month late", async () => {
+    await runPipeline("acris-recent-deeds", fetchDeeds(deedsOf("2026-11-30", 2)));
+    const { deeds, lots } = deedsOf("2026-11-03", 3);
+    const lateDeed = { ...deeds[2], good_through_date: "2026-12-31T00:00:00.000" };
+
+    const run = await runPipeline("acris-recent-deeds", fetchDeeds({ deeds: [lateDeed as CityRow], lots }));
+
+    expect(run.recordsUpserted).toBe(1);
+  });
+
+  it("does not call a deed new when the city only corrected an old one", async () => {
+    await runPipeline("acris-recent-deeds", fetchDeeds(deedsOf("1966-09-07", 1)));
+
+    expect(countLotsWithDeed()).toBe(0);
   });
 
   it("leaves out a lot that has no building in our tables", async () => {
@@ -233,12 +250,21 @@ describe("Housing Connect lotteries", () => {
     expect(selectOpenLotteries()).toEqual([{ pathway_id: "hc:7762" }, { pathway_id: "hdc_1" }]);
   });
 
-  it("takes the borough from the community board when the city left it out", async () => {
-    const lottery = { ...cityLottery("7717", "2027-01-12"), community_board: "208" };
+  it("fails on an empty list while a stored lottery has not ended, and leaves that one open", async () => {
+    loadImporterRow("affordable_pathways", importedLottery("7762", "2027-01-28"));
+
+    const run = await runPipeline("housing-connect-lotteries", createFakeCityFetch({}));
+
+    expect(run).toMatchObject({ status: "failed", errorMessage: expect.stringContaining("hc:7762 has not ended") });
+    expect(selectOpenLotteries()).toEqual([{ pathway_id: "hc:7762" }]);
+  });
+
+  it("takes a missing borough from the community board, and stores no ZIP when there are several", async () => {
+    const lottery = { ...cityLottery("7717", "2027-01-12"), community_board: "208", postcode: "Multiple" };
 
     await runPipeline("housing-connect-lotteries", createFakeCityFetch({ "vy5i-a666": [lottery] }));
 
-    expect(db.prepare("SELECT borough FROM affordable_pathways").all()).toEqual([{ borough: "Bronx" }]);
+    expect(db.prepare("SELECT borough, zip FROM affordable_pathways").all()).toEqual([{ borough: "Bronx", zip: null }]);
   });
 
   it("gives a lottery with two buildings one importer row, with their units added up", () => {
@@ -300,6 +326,12 @@ describe("NYCHDC re-rentals", () => {
       lottery_url: "https://www.example.com/apply",
       notice_pdf_url: expect.stringContaining("RIVER%20ROCK%20APARTMENTS"),
     });
+  });
+
+  it("fails when the site does not say how many pages there are", async () => {
+    const run = await runPipeline("nychdc-rerentals", async () => Response.json({ json: [{ nid: "1" }] }));
+
+    expect(run).toMatchObject({ status: "failed", errorMessage: expect.stringContaining("No page count") });
   });
 
   it.each([

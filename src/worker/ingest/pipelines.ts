@@ -22,15 +22,17 @@ const ACRIS_MASTER_BASE = "https://data.cityofnewyork.us/resource/bnx9-e6tj.json
 const ACRIS_LEGALS_BASE = "https://data.cityofnewyork.us/resource/8h5j-fqxa.json";
 
 const WORKER_BATCH_LIMIT = 250;
-/** About 50 lotteries are open at a time. A full page means that some may be missing, and those would be closed. */
+/** 2 lotteries were open on 2026-12-31. A full page means that some may be missing, and those would be closed. */
 const OPEN_LOTTERY_LIMIT = 1_000;
 
 /** The second request names each deed in its URL. 400 deeds gave 10,140 characters, which the city accepted. */
 const DEEDS_PER_REQUEST = 400;
-/** The city adds about a month of deeds at a time, up to 5,000. A run reads 4,800, and the next one reads the rest. */
+/** The city adds about a month of deeds at a time, up to 5,700. A run reads 4,800, and the next one reads the rest. */
 const MAX_DEED_REQUESTS_PER_RUN = 12;
-/** The city publishes about a month late, so 60 days reach back past the last deeds that the importer loaded. */
+/** The city publishes one extract a month, so 60 days reach back past the last deeds that the importer loaded. */
 const FIRST_DEED_RUN_DAYS = 60;
+/** An extract also has corrections of deeds from as far back as 1966. The importer calls a deed new for 18 months too. */
+const NEW_DEED_WINDOW_MONTHS = 18;
 /** On 2026-12-31, 400 deeds had 419 lots. A full page means that some lots may be missing. */
 const DEED_LOT_LIMIT = 5_000;
 
@@ -96,14 +98,15 @@ async function fetchRerentals(fetchImpl: typeof fetch): Promise<Array<Record<str
     if (!Array.isArray(items) || items.length === 0) {
       throw new Error(`No re-rentals on page ${page} of ${pageCount} from ${url}`);
     }
+    if (typeof pagination?.["page-count"] !== "number") throw new Error(`No page count from ${url}`);
     rerentals.push(...items);
-    pageCount = pagination?.["page-count"] ?? 1;
+    pageCount = pagination["page-count"];
   }
   return rerentals;
 }
 
 const runNychdcRerentals: PipelineHandler = async (ctx) => {
-  const properties = await fetchRerentals(ctx.fetchImpl);
+  const rerentals = await fetchRerentals(ctx.fetchImpl);
   const retrievedOn = ctx.nowIso.slice(0, 10);
 
   const statements: D1PreparedStatement[] = [];
@@ -111,7 +114,7 @@ const runNychdcRerentals: PipelineHandler = async (ctx) => {
   let recordsSkipped = 0;
   const seenNids = new Set<string>();
 
-  for (const raw of properties) {
+  for (const raw of rerentals) {
     const nid = toNonEmptyString(String(raw.nid ?? ""));
     if (!nid || seenNids.has(nid)) {
       recordsSkipped += 1;
@@ -131,6 +134,7 @@ const runNychdcRerentals: PipelineHandler = async (ctx) => {
 
     // The list does not say whether homes are open or only a waiting list is. A new row counts as open. An update leaves
     // both values, the name, and a link to the manager's own site alone, because the importer took them from the notice.
+    // A stored link that equals the notice or the source page is only a fallback, so that one is replaced.
     statements.push(
       ctx.db
         .prepare(
@@ -143,13 +147,15 @@ const runNychdcRerentals: PipelineHandler = async (ctx) => {
              borough = excluded.borough,
              zip = excluded.zip,
              lottery_url = CASE
-               WHEN affordable_pathways.lottery_url IS affordable_pathways.notice_pdf_url THEN excluded.lottery_url
+               WHEN COALESCE(affordable_pathways.lottery_url, affordable_pathways.source_url)
+                 IN (affordable_pathways.notice_pdf_url, affordable_pathways.source_url) THEN excluded.lottery_url
                ELSE affordable_pathways.lottery_url
              END,
              notice_pdf_url = excluded.notice_pdf_url,
              retrieved_on = excluded.retrieved_on`,
         )
         .bind(
+          // The key is the importer's `listingKey`.
           stableId("hdc", `nychdc-rerentals:${nid}`),
           title,
           address,
@@ -168,16 +174,28 @@ const runNychdcRerentals: PipelineHandler = async (ctx) => {
   }
 
   return {
-    recordsFetched: properties.length,
+    recordsFetched: rerentals.length,
     recordsUpserted,
     recordsSkipped,
     nextCursor: { lastCount: seenNids.size },
-    summary: `Parsed ${properties.length} NYCHDC re-rental properties (${seenNids.size} unique).`,
+    summary: `Parsed ${rerentals.length} NYCHDC re-rental properties (${seenNids.size} unique).`,
     sourceTable: "affordable_pathways",
     sourceTitle: "NYCHDC Find Re-Rentals",
     sourceUrl: NYCHDC_RERENTALS_URL,
   };
 };
+
+/** An empty list is true between two rounds of lotteries. It is an error while a lottery that we know still runs. */
+async function assertNoStoredLotteryIsOpen(db: D1Database, today: string): Promise<void> {
+  const stored = await db
+    .prepare(
+      `SELECT pathway_id FROM affordable_pathways
+       WHERE pathway_kind = 'open-lottery' AND open_now = 1 AND lottery_end_date >= ?`,
+    )
+    .bind(today)
+    .first<{ pathway_id: string }>();
+  if (stored) throw new Error(`Housing Connect returned no open lottery, but ${stored.pathway_id} has not ended`);
+}
 
 const runHousingConnectLotteries: PipelineHandler = async (ctx) => {
   const today = dateInNewYork(ctx.nowIso);
@@ -190,6 +208,7 @@ const runHousingConnectLotteries: PipelineHandler = async (ctx) => {
   if (rows.length >= OPEN_LOTTERY_LIMIT) {
     throw new Error(`Housing Connect returned ${rows.length} open lotteries, so some may be missing`);
   }
+  if (rows.length === 0) await assertNoStoredLotteryIsOpen(ctx.db, today);
   const openPathwayIds: string[] = [];
   const statements: D1PreparedStatement[] = [];
   let recordsUpserted = 0;
@@ -205,7 +224,8 @@ const runHousingConnectLotteries: PipelineHandler = async (ctx) => {
     const projectName = toNonEmptyString(row.lottery_name) ?? `Housing Connect #${lotteryId}`;
     // A community board such as "208" starts with the borough's code.
     const borough = normalizeBorough(row.borough) ?? normalizeBorough(String(row.community_board ?? "").charAt(0));
-    const zip = toNonEmptyString(row.postcode);
+    // The city sends "Multiple" for some lotteries with several buildings.
+    const zip = extractZip(toNonEmptyString(row.postcode));
     const totalUnits = toFiniteNumber(row.unit_count);
     const endDate = toNonEmptyString(row.lottery_end_date)?.slice(0, 10) ?? null;
     const pathwayId = `hc:${lotteryId}`;
@@ -288,7 +308,7 @@ const runHousingConnectLotteries: PipelineHandler = async (ctx) => {
     recordsUpserted,
     recordsSkipped,
     nextCursor: { lastSyncedOn: today },
-    summary: `Synced ${recordsUpserted} open NYC Housing Connect lotteries, and closed the others.`,
+    summary: `${recordsUpserted} NYC Housing Connect lotteries are open.`,
     sourceTable: "affordable_pathways",
     sourceTitle: "NYC Housing Connect Lotteries (Socrata vy5i-a666)",
     sourceUrl: HOUSING_CONNECT_URL,
@@ -377,15 +397,19 @@ const runCitibikeStations: PipelineHandler = async (ctx) => {
 
 /** The last deed that was read. The next request starts right after it. */
 interface DeedPosition {
-  /** The city records a date only, so every deed of a day has the same timestamp. */
-  sinceTimestamp: string;
-  /** Tells the deeds of one day apart. Empty before the first deed of the day. */
-  sinceDocumentId: string;
+  /**
+   * The city's `good_through_date`: the last day of the monthly extract that the deed came in. The recorded date would
+   * not do, because an extract also has deeds that were recorded in earlier months.
+   */
+  extractDate: string;
+  /** Tells the deeds of one extract apart. Empty before the first one. */
+  documentId: string;
 }
 
 interface DeedRow {
   document_id: string;
   recorded_datetime: string;
+  good_through_date: string;
 }
 
 interface DeedLotRow {
@@ -396,24 +420,24 @@ interface DeedLotRow {
 }
 
 function readDeedPosition(cursor: Record<string, unknown> | null, nowIso: string): DeedPosition {
-  const { sinceTimestamp, sinceDocumentId } = cursor ?? {};
-  if (typeof sinceTimestamp === "string" && typeof sinceDocumentId === "string") {
-    return { sinceTimestamp, sinceDocumentId };
-  }
-  // An older version saved no document ID, and it skipped deeds. So its cursor does not count.
+  const { extractDate, documentId } = cursor ?? {};
+  if (typeof extractDate === "string" && typeof documentId === "string") return { extractDate, documentId };
+  // An older version saved another kind of cursor, and it skipped deeds. So that one does not count.
   const firstDay = new Date(Date.parse(nowIso) - FIRST_DEED_RUN_DAYS * 24 * 60 * 60 * 1000);
-  return { sinceTimestamp: firstDay.toISOString().slice(0, 10), sinceDocumentId: "" };
+  return { extractDate: firstDay.toISOString().slice(0, 10), documentId: "" };
 }
 
-function fetchDeedsAfter(fetchImpl: typeof fetch, position: DeedPosition): Promise<DeedRow[]> {
-  const timestamp = soqlText(position.sinceTimestamp);
-  const documentId = soqlText(position.sinceDocumentId);
+function fetchDeedsAfter(fetchImpl: typeof fetch, position: DeedPosition, nowIso: string): Promise<DeedRow[]> {
+  const oldestNewDeed = new Date(nowIso);
+  oldestNewDeed.setUTCMonth(oldestNewDeed.getUTCMonth() - NEW_DEED_WINDOW_MONTHS);
+  const extractDate = soqlText(position.extractDate);
   const url = buildSocrataUrl(ACRIS_MASTER_BASE, {
-    $select: "document_id,recorded_datetime",
+    $select: "document_id,recorded_datetime,good_through_date",
     $where:
-      `doc_type='DEED' AND (recorded_datetime > ${timestamp}` +
-      ` OR (recorded_datetime = ${timestamp} AND document_id > ${documentId}))`,
-    $order: "recorded_datetime,document_id",
+      `doc_type='DEED' AND recorded_datetime >= ${soqlText(oldestNewDeed.toISOString().slice(0, 10))}` +
+      ` AND (good_through_date > ${extractDate}` +
+      ` OR (good_through_date = ${extractDate} AND document_id > ${soqlText(position.documentId)}))`,
+    $order: "good_through_date,document_id",
     $limit: String(DEEDS_PER_REQUEST),
   });
   return fetchJson<DeedRow[]>(fetchImpl, url);
@@ -433,12 +457,12 @@ async function fetchDeedLots(fetchImpl: typeof fetch, deeds: DeedRow[]): Promise
 }
 
 /**
- * Returns how many buildings got a new deed date. A lot without a building in our tables is left out, as in the importer,
+ * Returns how many rows it wrote. A building with several deeds can count more than once. A lot without a building in our tables is left out, as in the importer,
  * and so is a deed older than the stored one. It is one statement for all lots, because D1 limits the statements of a run.
  */
 async function saveDeeds(
   db: D1Database,
-  deedsByLot: Array<{ bbl: string; recordedOn: string; documentId: string }>,
+  lotDeeds: Array<{ bbl: string; recordedOn: string; documentId: string }>,
   retrievedOn: string,
 ): Promise<number> {
   const result = await db
@@ -458,7 +482,7 @@ async function saveDeeds(
        WHERE building_attributes_and_freshness.last_deed_date IS NULL
          OR excluded.last_deed_date >= building_attributes_and_freshness.last_deed_date`,
     )
-    .bind(ACRIS_MASTER_BASE, retrievedOn, JSON.stringify(deedsByLot))
+    .bind(ACRIS_MASTER_BASE, retrievedOn, JSON.stringify(lotDeeds))
     .run();
   return result.meta.changes;
 }
@@ -472,21 +496,23 @@ const runAcrisRecentDeeds: PipelineHandler = async (ctx) => {
   let reachedLastDeed = false;
 
   for (let request = 0; request < MAX_DEED_REQUESTS_PER_RUN && !reachedLastDeed; request += 1) {
-    const deeds = await fetchDeedsAfter(ctx.fetchImpl, position);
+    const deeds = await fetchDeedsAfter(ctx.fetchImpl, position, ctx.nowIso);
     reachedLastDeed = deeds.length < DEEDS_PER_REQUEST;
     const lastDeed = deeds.at(-1);
+    // The request for the lots would fail on an empty list.
     if (!lastDeed) break;
 
     const recordedOnByDocument = new Map(deeds.map((deed) => [deed.document_id, deed.recorded_datetime.slice(0, 10)]));
     const lots = await fetchDeedLots(ctx.fetchImpl, deeds);
-    const deedsByLot = lots.flatMap(({ document_id: documentId = "", borough, block, lot }) => {
+    const lotDeeds = lots.flatMap(({ document_id: documentId = "", borough, block, lot }) => {
       const bbl = makeBbl(borough, block, lot);
       const recordedOn = recordedOnByDocument.get(documentId);
       return bbl && recordedOn ? [{ bbl, recordedOn, documentId }] : [];
     });
-    recordsUpserted += ctx.dryRun ? deedsByLot.length : await saveDeeds(ctx.db, deedsByLot, retrievedOn);
+    // A dry run does not look for the building or the stored deed, so it counts every lot.
+    recordsUpserted += ctx.dryRun ? lotDeeds.length : await saveDeeds(ctx.db, lotDeeds, retrievedOn);
 
-    position = { sinceTimestamp: lastDeed.recorded_datetime, sinceDocumentId: lastDeed.document_id };
+    position = { extractDate: lastDeed.good_through_date, documentId: lastDeed.document_id };
     deedsRead += deeds.length;
     recordsFetched += lots.length;
   }
@@ -495,9 +521,10 @@ const runAcrisRecentDeeds: PipelineHandler = async (ctx) => {
     recordsFetched,
     recordsUpserted,
     recordsSkipped: recordsFetched - recordsUpserted,
+    // The copy gives the interface the index signature that a cursor needs.
     nextCursor: { ...position },
     summary:
-      `Read ${deedsRead} ACRIS deeds for ${recordsFetched} lots, up to ${position.sinceTimestamp.slice(0, 10)}.` +
+      `Read ${deedsRead} ACRIS deeds for ${recordsFetched} lots, up to the extract of ${position.extractDate.slice(0, 10)}.` +
       (reachedLastDeed ? "" : " The next run reads the rest."),
     sourceTable: "building_attributes_and_freshness",
     sourceTitle: "NYC ACRIS Real Property Master & Legals (Socrata)",
