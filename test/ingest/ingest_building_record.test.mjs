@@ -3,9 +3,51 @@ import {
   aggregateBuildingRecords,
   composeBblFromParts,
   computeManagerViolationRates,
-  fetchSocrataBatches,
+  fetchRecordInputs,
   isHeatOrHotWaterComplaint,
 } from "../../scripts/ingest/ingest_building_record.mjs";
+import { fetchSocrataBatches } from "../../scripts/ingest/socrata.mjs";
+
+/** The columns that each dataset published on 2026-12-31, of those near what the import asks for. */
+const PUBLISHED_COLUMNS = {
+  "wvxf-dwi5": "violationid buildingid boroid boro block lot class inspectiondate violationstatus bin bbl",
+  "ygpa-z7cr": "received_date complaint_id building_id borough block lot major_category minor_category bin bbl",
+  "wz6d-d3jb":
+    "building_id borough infested_dwelling_unit_count filing_date filing_period_start_date filling_period_end_date bin bbl",
+};
+
+/** Answers as the city's server does: one row, or an error that names a column it does not have. */
+async function answerLikeSocrata(rawUrl) {
+  const url = new URL(rawUrl);
+  const datasetId = url.pathname.match(/resource\/(.+)\.json/)[1];
+  const published = PUBLISHED_COLUMNS[datasetId].split(" ");
+  const unknown = url.searchParams
+    .get("$select")
+    .split(",")
+    .find((column) => !published.includes(column));
+  if (unknown) return new Response(`No such column: ${unknown}`, { status: 400 });
+  return Response.json([{ datasetId }]);
+}
+
+describe("building record download", () => {
+  it("asks each dataset only for columns that the city publishes", async () => {
+    const inputs = await fetchRecordInputs("2026-12-31", { fetchImpl: answerLikeSocrata });
+    expect(inputs).toEqual({
+      violations: [{ datasetId: "wvxf-dwi5" }],
+      complaints: [{ datasetId: "ygpa-z7cr" }],
+      bedbugs: [{ datasetId: "wz6d-d3jb" }],
+    });
+  });
+
+  it("names the missing column when the city renames one", async () => {
+    const download = fetchSocrataBatches(
+      "https://data.cityofnewyork.us/resource/wz6d-d3jb.json",
+      { $select: "building_id,old_name" },
+      { fetchImpl: answerLikeSocrata },
+    );
+    await expect(download).rejects.toThrow(/HTTP 400.*No such column: old_name/);
+  });
+});
 
 describe("building record aggregation edge cases", () => {
   it("stores 0 with checked_at dates for registered buildings with no violations or complaints", () => {
@@ -40,7 +82,7 @@ describe("building record aggregation edge cases", () => {
       complaints: [
         { complaint_id: "C1", bbl: "3001000001", major_category: "HEAT/HOT WATER", received_date: "2026-11-01" },
       ],
-      bedbugs: [{ bbl: "3001000001", infested_dwelling_unit_count: 2, filing_period_end_date: "2025-11-01" }],
+      bedbugs: [{ bbl: "3001000001", infested_dwelling_unit_count: 2, filling_period_end_date: "2025-11-01" }],
       checkedAt: "2026-12-31",
     });
     expect(records[0]).toMatchObject({
@@ -99,8 +141,8 @@ describe("building record aggregation edge cases", () => {
     const buildings = [{ bbl: "4002000005", hpd_registration_id: "R3", hpd_building_id: "88001", units_res: 50 }];
     const records = aggregateBuildingRecords(buildings, {
       bedbugs: [
-        { building_id: "88001", infested_dwelling_unit_count: "3", filing_period_end_date: "2023-11-01" },
-        { building_id: "88001", infested_dwelling_unit_count: "1", filing_period_end_date: "2024-11-01" },
+        { building_id: "88001", infested_dwelling_unit_count: "3", filling_period_end_date: "2023-11-01" },
+        { building_id: "88001", infested_dwelling_unit_count: "1", filling_period_end_date: "2024-11-01" },
       ],
       checkedAt: "2026-12-31",
     });
