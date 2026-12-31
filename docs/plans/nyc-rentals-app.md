@@ -5,7 +5,7 @@
 - **Baseline:** `main` at `8ed963a`, inspected 2026-12-31
 - **Asked for by:** Laurence
 - **Builds on:** [hosted-map.md](../guides/hosted-map.md), research corpus in `~/git/research/nyc-rentals` (synced 2026-12-31), `recipes/nychdc-rerentals/` (2026-12-31)
-- **Todos:** `R1`, `R2`, `R2b`, `R2c`, `R2d`, `R3`, `R4`, `R5`, `R6`, `R7a`, `R7b`, `R8`, `R9`, `R9a`, `R9b`, `R9c`, `R9d`, `R9g`, `R9i`, `R10`, `R11`, `R12a`, `S2`, `S3`; `make todos PLAN=nyc-rentals-app` prints their state
+- **Todos:** `R1`, `R2`, `R2b`, `R2c`, `R2d`, `R3`, `R4`, `R5`, `R6`, `R7a`, `R7b`, `R8`, `R9`, `R9a`, `R9b`, `R9c`, `R9d`, `R9g`, `R9i`, `R10`, `R11`, `R12a`, `S2`, `S3`, `S4`; `make todos PLAN=nyc-rentals-app` prints their state
 
 ## 1. Goal
 
@@ -92,6 +92,7 @@ Hard-to-reverse decisions receive an ADR (architecture decision record) in `docs
 | `R12a` | Add five direct-operator Cloudflare Cron ingestion pipelines (`avalonbay-communities`, `rockrose`, `related-rentals`, `stonehenge-nyc`, `udr`) | `R9a` | M |
 | `S2` | Give buildings and managers pages with their content in the first HTML, descriptions, structured data and sitemaps, so search engines find them | `R7a`, `R11` | L |
 | `S3` | Limit how fast one visitor can read the data, and keep the API out of search results | `S2` | M |
+| `S4` | Say at the bottom of every page who made the app | — | S |
 
 ## 6. Risks and open questions
 

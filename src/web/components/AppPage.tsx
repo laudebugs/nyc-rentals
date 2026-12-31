@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { BottomBar } from "../../components/BottomBar";
 import { IconButton } from "../../components/IconButton";
+import { Link } from "../../components/Link";
 import { SkipLink } from "../../components/SkipLink";
 import { useTheme } from "../../components/ThemeProvider";
 import { type NavPage, TopNav } from "../../components/TopNav";
@@ -40,7 +41,7 @@ interface AppPageProps {
   children: ReactNode;
 }
 
-/** The frame of every page: the ways around at the top, or at the bottom of a phone. */
+/** The frame of every page: the ways around at the top, or at the bottom of a phone, and who made it. */
 export function AppPage({ currentHref, className = "", toast, children }: AppPageProps) {
   return (
     <div className="app-page">
@@ -51,6 +52,9 @@ export function AppPage({ currentHref, className = "", toast, children }: AppPag
       <main id="main" tabIndex={-1} className={className}>
         {children}
       </main>
+      <footer className="made-by">
+        A project by <Link href="https://laudebugs.me">Laurence Bugasu Ininda</Link>
+      </footer>
       <div className="toast-place">
         {toast}
         <HeldBackToast />
