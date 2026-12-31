@@ -26,6 +26,17 @@
 | `node scripts/draw-icons.mjs` | Redraws the home-screen icons in `public/` from the logo component; `public/icon.svg` is edited by hand |
 | `scripts/map/extract.sh <YYYYMMDD>` | Extracts NYC Protomaps PMTiles (`-74.30,40.48,-73.68,40.93`) via the `pmtiles` CLI |
 
+## Run the app on real data
+
+A fresh checkout has empty tables and no map. `pnpm dev` still opens the app, with a notice in place of the map. To fill both:
+
+1. **Tables:** run the importers in `scripts/ingest/`, then `scripts/ingest/load_d1_local.sh`.
+2. **Streets:** run `OUT=.wrangler/r2/nyc.pmtiles scripts/map/extract.sh <YYYYMMDD>`. The file is about 100 MB.
+3. **Styles:** run `python3 scripts/map/build-styles.py`, then the upload command in the table above.
+4. **Local bucket:** store `nyc.pmtiles` and each file of `.wrangler/r2/transit/` with `wrangler r2 object put nyc-rentals-map/<name> --local --file <path>`.
+
+The styles name port 5173, so run the dev server there. `vite.config.ts` gives the bucket to the dev server only, because the real one does not exist yet.
+
 ## Pin tool versions in one place
 
 Pin runtimes and package managers in a file CI also reads (`.nvmrc`, `rust-toolchain.toml`, `packageManager` in `package.json`), and have `make doctor` verify them.
