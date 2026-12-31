@@ -5,7 +5,7 @@
 - **Baseline:** `main` at `8ed963a`, inspected 2026-12-31
 - **Asked for by:** Laurence
 - **Builds on:** [hosted-map.md](../guides/hosted-map.md), research corpus in `~/git/research/nyc-rentals` (synced 2026-12-31), `recipes/nychdc-rerentals/` (2026-12-31)
-- **Todos:** `R1`, `R2`, `R2b`, `R2c`, `R2d`, `R3`, `R4`, `R5`, `R6`, `R7a`, `R7b`, `R8`, `R9a`, `R9b`; `make todos PLAN=nyc-rentals-app` prints their state
+- **Todos:** `R1`, `R2`, `R2b`, `R2c`, `R2d`, `R3`, `R4`, `R5`, `R6`, `R7a`, `R7b`, `R8`, `R9a`, `R9b`, `R9c`; `make todos PLAN=nyc-rentals-app` prints their state
 
 ## 1. Goal
 
@@ -82,6 +82,7 @@ Hard-to-reverse decisions receive an ADR (architecture decision record) in `docs
 | `R8` | Phase 2: Ingest NYC Open Data building signals (HPD litigations, DOB permits, evictions) and GitHub Actions scheduled listing refresh | `R2`, `R7b` | M |
 | `R9a` | Build Cloudflare Cron ingestion pipelines, D1 run-log schema, and Cloudflare Access-protected `/api/admin/*` endpoints | `R5` | M |
 | `R9b` | Build `/admin` ingestion monitoring dashboard UI behind Cloudflare Access | `R9a` | M |
+| `R9c` | Make the daily HPD pipeline write the same building record as the importer | `R2d`, `R9a` | M |
 
 ## 6. Risks and open questions
 
