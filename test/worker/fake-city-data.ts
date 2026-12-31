@@ -35,6 +35,12 @@ function toSocrataJson(row: Record<string, unknown>): CityRow {
   );
 }
 
+/** Socrata quotes every value, and leaves an empty column without quotes. */
+function toSocrataCsv(columns: string[], rows: Record<string, unknown>[]): string {
+  const lines = rows.map((row) => columns.map((column) => (row[column] === null ? "" : `"${row[column]}"`)).join(","));
+  return [columns.map((column) => `"${column}"`).join(","), ...lines].map((line) => `${line}\n`).join("");
+}
+
 /**
  * Stands in for data.cityofnewyork.us. It holds raw rows in SQLite and runs each query on them, because the SoQL
  * that the pipelines use is also valid SQL. An unknown column gives HTTP 400, as it does live.
@@ -55,11 +61,8 @@ export function createFakeCityFetch(rowsByDataset: Partial<Record<CityDatasetId,
 
   return async (input) => {
     const url = new URL(input instanceof Request ? input.url : input);
-    const datasetId = url.pathname.match(/^\/resource\/(.+)\.json$/)?.[1];
+    const datasetId = url.pathname.match(/^\/resource\/(.+)\.(?:json|csv)$/)?.[1];
     if (!isCityDatasetId(datasetId)) return new Response("Not found", { status: 404 });
-
-    // SQLite accepts an empty list, but Socrata does not.
-    if (url.searchParams.get("$where")?.includes("in()")) return new Response("Empty list", { status: 400 });
 
     const clause = (keyword: string, parameter: string) => {
       const value = url.searchParams.get(parameter);
@@ -73,7 +76,16 @@ export function createFakeCityFetch(rowsByDataset: Partial<Record<CityDatasetId,
       clause("ORDER BY", "$order").replace(":id", "rowid") +
       ` LIMIT ${url.searchParams.get("$limit") ?? "1000"}`;
     try {
-      return Response.json(city.prepare(sql).all().map(toSocrataJson));
+      const statement = city.prepare(sql);
+      if (url.pathname.endsWith(".csv")) {
+        return new Response(
+          toSocrataCsv(
+            statement.columns().map(({ name }) => name),
+            statement.all(),
+          ),
+        );
+      }
+      return Response.json(statement.all().map(toSocrataJson));
     } catch (error) {
       return new Response(String(error), { status: 400 });
     }
