@@ -43,8 +43,11 @@ export function SearchField<Value>({
   const isSearching = listbox.isOpen && hasEnoughLetters;
   const hasSuggestions = isSearching && suggestions.length > 0;
   let announcement = "";
-  if (isSearching)
-    announcement = hasSuggestions ? `${suggestions.length} found` : (nothingFoundText && "Nothing found") || "";
+  if (hasSuggestions) {
+    announcement = `${suggestions.length} found`;
+  } else if (isSearching && nothingFoundText) {
+    announcement = "Nothing found";
+  }
   return (
     <div className={`field ${frameClass ?? ""}`}>
       <label htmlFor={id} className={isLabelHidden ? "sr" : undefined}>

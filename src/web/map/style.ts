@@ -4,7 +4,7 @@ import { MAP_PALETTES, type MapLook, type MapPalette } from "./palettes";
 // Without a `glyphs` address, MapLibre draws the labels with the page's own web font.
 const FONT = ["Inter Tight Variable"];
 // MapLibre reads the weight from the first name. That name is no real font, so the letters come from the second.
-const FONT_BOLD = ["Inter Tight Variable Bold", "Inter Tight Variable"];
+export const FONT_BOLD = ["Inter Tight Variable Bold", "Inter Tight Variable"];
 
 const ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors | Transit: MTA, NYC Ferry, Citi Bike';
@@ -25,7 +25,7 @@ const WORKS_KINDS = ["aerodrome", "runway", "railway", "industrial"];
 const kindIn = (kinds: readonly string[]): FilterSpecification => ["in", ["get", "kind"], ["literal", [...kinds]]];
 const isArea: FilterSpecification = ["==", ["geometry-type"], "Polygon"];
 
-/** Widths in pixels by zoom, such as `[10, 0.5, 14, 2]`. */
+/** Sizes in pixels, as pairs of a zoom and a size: `byZoom(10, 0.5, 14, 2)`. The type cannot follow a spread list. */
 const byZoom = (...stops: number[]): ExpressionSpecification =>
   ["interpolate", ["exponential", 1.4], ["zoom"], ...stops] as unknown as ExpressionSpecification;
 
@@ -85,11 +85,15 @@ function groundLayers(palette: MapPalette): LayerSpecification[] {
   ];
 }
 
+/** What the edges add to the width of a road, both sides together. */
+const EDGE_WIDTH = 1.6;
+
 interface RoadLook {
   id: string;
   kind: string;
   color: string;
   edge: string;
+  /** Pairs of a zoom and a width. */
   width: number[];
   minzoom?: number;
 }
@@ -102,7 +106,7 @@ function roadLayers(palette: MapPalette): LayerSpecification[] {
     { id: "major", kind: "major_road", color: road, edge: roadLine, width: [10, 0.8, 14, 4.5, 17, 18] },
     { id: "highway", kind: "highway", color: highway, edge: highwayLine, width: [9, 1.2, 14, 5, 17, 18] },
   ];
-  const drawLine = ({ kind, minzoom = 0 }: RoadLook, id: string) => ({
+  const roadLayerBase = ({ kind, minzoom = 0 }: RoadLook, id: string) => ({
     ...fromTiles(id, "roads"),
     type: "line" as const,
     minzoom,
@@ -110,15 +114,15 @@ function roadLayers(palette: MapPalette): LayerSpecification[] {
     layout: { "line-cap": "round" as const, "line-join": "round" as const },
   });
   const edges = roads.map((look): LayerSpecification => {
-    const widthWithEdge = look.width.map((value, index) => (index % 2 === 0 ? value : value + 1.6));
+    const widthWithEdge = look.width.map((value, index) => (index % 2 === 0 ? value : value + EDGE_WIDTH));
     return {
-      ...drawLine(look, `road-${look.id}-edges`),
+      ...roadLayerBase(look, `road-${look.id}-edges`),
       paint: { "line-color": look.edge, "line-width": byZoom(...widthWithEdge) },
     };
   });
   const surfaces = roads.map(
     (look): LayerSpecification => ({
-      ...drawLine(look, `road-${look.id}`),
+      ...roadLayerBase(look, `road-${look.id}`),
       paint: { "line-color": look.color, "line-width": byZoom(...look.width) },
     }),
   );
@@ -133,7 +137,7 @@ function roadLayers(palette: MapPalette): LayerSpecification[] {
 }
 
 function labelLayers(palette: MapPalette): LayerSpecification[] {
-  const halo = (color: string, ground: string) => ({
+  const labelPaint = (color: string, ground: string) => ({
     "text-color": color,
     "text-halo-color": ground,
     "text-halo-width": 1.6,
@@ -150,7 +154,7 @@ function labelLayers(palette: MapPalette): LayerSpecification[] {
         "text-letter-spacing": 0.08,
         "text-max-width": 7,
       },
-      paint: halo(palette.waterLabel, palette.water),
+      paint: labelPaint(palette.waterLabel, palette.water),
     },
     {
       ...fromTiles("park-labels", "pois"),
@@ -158,7 +162,7 @@ function labelLayers(palette: MapPalette): LayerSpecification[] {
       minzoom: 13,
       filter: kindIn(NAMED_GREEN_KINDS),
       layout: { "text-field": ["get", "name"], "text-font": FONT_BOLD, "text-size": 12, "text-max-width": 7 },
-      paint: halo(palette.parkLabel, palette.park),
+      paint: labelPaint(palette.parkLabel, palette.park),
     },
     {
       ...fromTiles("road-labels", "roads"),
@@ -171,7 +175,7 @@ function labelLayers(palette: MapPalette): LayerSpecification[] {
         "text-font": FONT,
         "text-size": byZoom(13, 10.5, 17, 14),
       },
-      paint: halo(palette.roadLabel, palette.road),
+      paint: labelPaint(palette.roadLabel, palette.road),
     },
     {
       ...fromTiles("place-labels", "places"),
@@ -182,7 +186,7 @@ function labelLayers(palette: MapPalette): LayerSpecification[] {
         "text-size": ["interpolate", ["linear"], ["zoom"], 10, 12, 15, 16],
         "text-max-width": 8,
       },
-      paint: halo(palette.label, palette.land),
+      paint: labelPaint(palette.label, palette.land),
     },
   ];
 }

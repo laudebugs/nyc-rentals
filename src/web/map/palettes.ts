@@ -100,7 +100,6 @@ export const MAP_PALETTES: Record<MapLook, MapPalette> = {
     buildingLine: "#aab6c2",
     waterLine: "#8fd2fb",
     parkLine: "#8fe0b0",
-    road: "#697682",
     rail: "#b5c0ca",
     label: "#ffffff",
     roadLabel: "#ffffff",

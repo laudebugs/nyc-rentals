@@ -103,7 +103,7 @@ export function ExplorerPage({ search, onChange, onClear }: ExplorerPageProps) {
   const [linkedBuilding] = useState(search.building);
   /** On a phone, whether the details were opened from the map, which is then where to go back to. */
   const [cameFromMap, setCameFromMap] = useState(false);
-  const place = useHere();
+  const hereState = useHere();
   const summary = list.data?.summary;
   const count = (value: number | undefined) => value?.toLocaleString("en-US") ?? "…";
 
@@ -115,7 +115,7 @@ export function ExplorerPage({ search, onChange, onClear }: ExplorerPageProps) {
     [onChange],
   );
   const choose = useCallback((building: string | undefined) => onChange({ building }), [onChange]);
-  const { setHere } = place;
+  const { setHere } = hereState;
   const router = useRouter();
   const followSuggestion = useCallback(
     (picked: Suggestion) => {
@@ -187,7 +187,7 @@ export function ExplorerPage({ search, onChange, onClear }: ExplorerPageProps) {
           zoom={frame?.view.zoom ?? startView.zoom}
           target={target}
           onRest={rememberView}
-          place={place}
+          hereState={hereState}
           onOpenCluster={openCluster}
           overlays={overlays}
           onOverlaysChange={(modes) => onChange({ layers: writeOverlays(modes) })}

@@ -69,11 +69,11 @@ function toChoice(found: Suggestion): Choice<Suggestion> {
   };
 }
 
-/** What the words so far may mean, each with a tag that says what it is. `kinds` keeps only some of them. */
-export function useSuggestions(words: string, kinds?: readonly Suggestion["kind"][]): readonly Choice<Suggestion>[] {
+/** What the words so far may mean, each with a tag that says what it is. */
+export function useSuggestions(words: string): readonly Choice<Suggestion>[] {
   const text = useSettled(words.trim(), TYPING_PAUSE_MS);
   const isLongEnough = text.length >= FEWEST_LETTERS;
   const { data } = useJson<SuggestResponse>(isLongEnough ? `/api/suggest?${new URLSearchParams({ text })}` : null);
   if (!isLongEnough || !data) return [];
-  return data.suggestions.filter(({ kind }) => !kinds || kinds.includes(kind)).map(toChoice);
+  return data.suggestions.map(toChoice);
 }

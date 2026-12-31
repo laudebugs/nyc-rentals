@@ -41,7 +41,7 @@ interface PinMapProps {
   /** Runs once the map is ready and each time it comes to rest. */
   onRest?: (frame: MapFrame) => void;
   /** Adds a button that finds the person, and marks the place on the map. */
-  place?: HereState;
+  hereState?: HereState;
   /** Lies over the map, such as a line that says it holds only part of the buildings. */
   children?: ReactNode;
 }
@@ -124,7 +124,7 @@ export function PinMap({
   overlays = NO_OVERLAYS,
   busClasses,
   onRest,
-  place,
+  hereState,
   children,
 }: PinMapProps) {
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -136,7 +136,7 @@ export function PinMap({
   const keepAt = usePinPositions(map);
   useFrameReports(map, onRest);
   useTarget(map, target);
-  useGoToHere(map, place?.here);
+  useGoToHere(map, hereState?.here);
   useStopPopup(map);
 
   return (
@@ -160,7 +160,9 @@ export function PinMap({
                 <MapPin pin={pin} />
               </button>
             ))}
-            {place?.here && <span ref={keepAt(place.here)} className="here" role="img" aria-label={place.here.label} />}
+            {hereState?.here && (
+              <span ref={keepAt(hereState.here)} className="here" role="img" aria-label={hereState.here.label} />
+            )}
           </div>,
           map.getCanvasContainer(),
         )}
@@ -170,19 +172,19 @@ export function PinMap({
             <IconButton label="Zoom in" icon="plus" onClick={() => map.zoomIn()} />
             <IconButton label="Zoom out" icon="minus" onClick={() => map.zoomOut()} />
           </ButtonGroup>
-          {place && (
+          {hereState && (
             <IconButton
-              label={place.isLocating ? "Finding you" : "Show my location"}
+              label={hereState.isLocating ? "Finding you" : "Show my location"}
               icon="locate"
-              aria-busy={place.isLocating}
-              onClick={place.locate}
+              aria-busy={hereState.isLocating}
+              onClick={hereState.locate}
             />
           )}
         </div>
       )}
-      {place?.problem && (
+      {hereState?.problem && (
         <p className="map-problem" role="alert">
-          {place.problem}
+          {hereState.problem}
         </p>
       )}
       {loadError && (

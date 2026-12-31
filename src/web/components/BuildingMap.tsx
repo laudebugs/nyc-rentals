@@ -50,7 +50,7 @@ interface BuildingMapProps {
   zoom: number;
   target: MapTarget | undefined;
   onRest: (frame: MapFrame) => void;
-  place: HereState;
+  hereState: HereState;
   onOpenCluster: (cluster: BuildingClusterItem) => void;
   overlays: readonly TransitOverlayMode[];
   onOverlaysChange: (overlays: TransitOverlayMode[]) => void;
@@ -121,7 +121,7 @@ function hintFor({ found, zoom, overlays }: BuildingMapProps): string | null {
 
 export function BuildingMap(props: BuildingMapProps) {
   const { startView, target, onRest, overlays, onOverlaysChange, busClasses, onBusClassesChange } = props;
-  const { found, chosen, onChoose, onOpenCluster, place } = props;
+  const { found, chosen, onChoose, onOpenCluster, hereState } = props;
   const pins = useMemo(
     () => placePins(found, chosen, onChoose, onOpenCluster),
     [found, chosen, onChoose, onOpenCluster],
@@ -139,7 +139,7 @@ export function BuildingMap(props: BuildingMapProps) {
         overlays={overlays}
         busClasses={busClasses}
         onRest={onRest}
-        place={place}
+        hereState={hereState}
       >
         {hint && <p className="map-hint">{hint}</p>}
       </PinMap>

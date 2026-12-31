@@ -28,13 +28,13 @@ export interface HereState {
 
 /** Holds one place to measure from. It stays in the page: neither the address bar nor storage keeps it. */
 export function useHere(): HereState {
-  const [here, setPlace] = useState<Here | null>(null);
+  const [here, storeHere] = useState<Here | null>(null);
   const [isLocating, setIsLocating] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
   const setHere = useCallback((place: Here | null) => {
     setProblem(null);
-    setPlace(place);
+    storeHere(place);
   }, []);
   const locate = useCallback(() => {
     if (!navigator.geolocation) {
@@ -46,7 +46,7 @@ export function useHere(): HereState {
     navigator.geolocation.getCurrentPosition(
       ({ coords: { latitude, longitude } }) => {
         setIsLocating(false);
-        if (isInCity({ latitude, longitude })) setPlace({ latitude, longitude, label: "Your location" });
+        if (isInCity({ latitude, longitude })) storeHere({ latitude, longitude, label: "Your location" });
         else setProblem(OUTSIDE);
       },
       ({ code, PERMISSION_DENIED }) => {

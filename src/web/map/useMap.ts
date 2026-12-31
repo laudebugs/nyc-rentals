@@ -146,7 +146,9 @@ export function useMap(containerRef: RefObject<HTMLDivElement | null>, options: 
   }, [map, look]);
 
   useEffect(() => {
-    if (map?.getLayer("background")) {
+    // Between two themes the map has no style yet, and the new one brings the transit with it.
+    const hasStyle = map?.getLayer("background") !== undefined;
+    if (map && hasStyle) {
       showTransit(map, MAP_PALETTES[appliedLookRef.current], { visibleOverlays, busClasses });
     }
   }, [map, visibleOverlays, busClasses]);

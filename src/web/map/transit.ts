@@ -1,7 +1,7 @@
 import type { FilterSpecification, LayerSpecification, Map as MapLibreMap } from "maplibre-gl";
 import type { MapPalette } from "./palettes";
 import { STOP_IMAGE } from "./stop-images";
-import { FIRST_LABEL_LAYER } from "./style";
+import { FIRST_LABEL_LAYER, FONT_BOLD } from "./style";
 
 export const TRANSIT_MODES = ["subway", "bus", "rail", "ferry", "citibike"] as const;
 export type TransitOverlayMode = (typeof TRANSIT_MODES)[number];
@@ -124,7 +124,7 @@ function transitLayers(palette: MapPalette): { mode: TransitOverlayMode; layer: 
           "icon-size": ["interpolate", ["linear"], ["zoom"], 12.5, 0.6, 15, 1],
           "icon-allow-overlap": true,
           "text-field": ["step", ["zoom"], "", 14.5, ["get", "name"]],
-          "text-font": ["Inter Tight Variable Bold", "Inter Tight Variable"],
+          "text-font": FONT_BOLD,
           "text-size": 12,
           "text-anchor": "top",
           "text-offset": [0, 1],
@@ -143,13 +143,18 @@ export interface ShownTransit {
   busClasses: readonly string[] | undefined;
 }
 
-/** The layer to draw this one below: the next kind of transit on the map. Lines also stay below every name. */
+/**
+ * The layer that this one goes below. Undefined means on top. A stop goes below the next stop on the map. A line goes
+ * below the next line, and below every name.
+ */
 function layerAbove(map: MapLibreMap, layers: ReturnType<typeof transitLayers>, index: number): string | undefined {
-  const isStop = STOP_LAYERS.includes(layers[index]?.layer.id ?? "");
-  const next = layers.slice(index + 1).find(({ layer }) => map.getLayer(layer.id))?.layer.id;
-  const isNextStop = next !== undefined && STOP_LAYERS.includes(next);
-  if (next && isStop === isNextStop) return next;
-  return !isStop && map.getLayer(FIRST_LABEL_LAYER) ? FIRST_LABEL_LAYER : undefined;
+  const isStop = (id: string) => STOP_LAYERS.includes(id);
+  const laterOnMap = layers
+    .slice(index + 1)
+    .map(({ layer }) => layer.id)
+    .filter((id) => map.getLayer(id));
+  if (isStop(layers[index]?.layer.id ?? "")) return laterOnMap.find(isStop);
+  return laterOnMap.find((id) => !isStop(id)) ?? FIRST_LABEL_LAYER;
 }
 
 /**
