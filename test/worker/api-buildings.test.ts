@@ -310,6 +310,11 @@ describe("D1 REST API endpoints (/api/*)", () => {
     ]);
   });
 
+  it("gives no rent paid when only the figure of some other census tract is known", async () => {
+    const { data } = await fetchJson<BuildingDetailResponse>("/api/buildings/3020000010");
+    expect(data.benchmarks.acsRentPaid).toBeNull();
+  });
+
   it("returns 404 for unknown BBL and unknown manager slug", async () => {
     expect((await fetchJson("/api/buildings/9999999999")).status).toBe(404);
     expect((await fetchJson("/api/managers/unknown-firm")).status).toBe(404);

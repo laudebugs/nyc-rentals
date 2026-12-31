@@ -193,9 +193,10 @@ async function fetchBuildingDetailRows(db: D1Database, bbl: string, borough: str
     .prepare("SELECT * FROM building_nearest_transit WHERE bbl = ? ORDER BY walk_minutes ASC")
     .bind(bbl)
     .all<Record<string, unknown>>();
+  // Most rows are for one census tract. No building knows its tract yet, so only a figure for the borough may show.
   const acsQuery = db
     .prepare(
-      "SELECT * FROM rent_benchmarks WHERE source_kind = 'acs_rent_paid' AND LOWER(borough) = LOWER(?) AND rent_all IS NOT NULL ORDER BY fiscal_year DESC LIMIT 1",
+      "SELECT * FROM rent_benchmarks WHERE source_kind = 'acs_rent_paid' AND geo_level = 'borough' AND LOWER(borough) = LOWER(?) AND rent_all IS NOT NULL ORDER BY fiscal_year DESC LIMIT 1",
     )
     .bind(borough)
     .first<Record<string, unknown>>();
