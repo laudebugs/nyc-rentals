@@ -38,6 +38,7 @@ export const HOME: BuildingListingItem = {
   sqft: null,
   listerName: null,
   listerContact: null,
+  addressRaw: null,
   listerRole: "broker",
   listerMatchesAgent: false,
   applyUrl: null,

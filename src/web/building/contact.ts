@@ -16,17 +16,18 @@ export interface Recipient {
   isFromDirectory: boolean;
 }
 
+/** A company's name as people type it, whatever the capitals and dots. */
+const comparable = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
+
 export const canBeReached = ({ phone, email, site }: Recipient): boolean => Boolean(phone || email || site);
 
 /** The firm that city records name as the manager. A mortgage servicer looks after the loan, not the homes. */
 export function findAgent({ entities }: BuildingDetailResponse): BuildingEntityItem | null {
-  const agents = entities.filter(
-    ({ role, isMortgageServicer }) => role.toLowerCase() === "agent" && !isMortgageServicer,
-  );
+  const agents = entities.filter(({ role, isMortgageServicer }) => role === "agent" && !isMortgageServicer);
   return agents.find(({ businessPhone, businessEmail }) => businessPhone || businessEmail) ?? agents[0] ?? null;
 }
 
-/** The manager's leasing contact, or the registered agent's when only that is known. */
+/** The manager's leasing contact. Without a known policy: the registered agent's, the building's leasing page, or both. */
 export function findManager(detail: BuildingDetailResponse): Recipient | null {
   const { applicationPolicy, leasingPortals } = detail;
   const [portal] = leasingPortals;
@@ -57,6 +58,22 @@ export function findManager(detail: BuildingDetailResponse): Recipient | null {
   };
 }
 
+/** Whether anybody can be asked about homes that are not listed. */
+export function canAskManager(detail: BuildingDetailResponse): boolean {
+  const manager = findManager(detail);
+  return manager !== null && canBeReached(manager) && !detail.building.isMortgageServicer;
+}
+
+/** The manager may list under the name people know, which city records spell differently. */
+export function isListedByManager(
+  detail: BuildingDetailResponse,
+  { listerName, listerMatchesAgent }: BuildingListingItem,
+) {
+  if (listerMatchesAgent) return true;
+  const names = [findManager(detail)?.name, ...detail.leasingPortals.map(({ firmName }) => firmName)];
+  return listerName !== null && names.some((name) => name && comparable(name) === comparable(listerName));
+}
+
 /** Listings give one contact, which may be a phone number, an email address or a stray word. */
 function readListerContact(contact: string | null): Pick<Recipient, "phone" | "email"> {
   const words = contact?.trim() ?? "";
@@ -73,7 +90,7 @@ export function findRecipient(detail: BuildingDetailResponse, home: BuildingList
   const manager = findManager(detail);
   if (!home) return manager;
   const listingPage = home.applyUrl ?? home.listingUrl;
-  if (home.listerMatchesAgent && manager) return { ...manager, site: listingPage };
+  if (manager && isListedByManager(detail, home)) return { ...manager, site: listingPage };
   return {
     name: home.listerName ?? "Whoever lists this home",
     page: null,

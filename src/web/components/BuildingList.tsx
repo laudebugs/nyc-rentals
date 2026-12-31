@@ -2,10 +2,8 @@ import { Tag } from "../../components/Tag";
 import type { BuildingSearchItem } from "../../shared/types";
 import { rentsToShow, rentWords } from "../explorer/rents";
 import { formatAddress } from "../lib/address";
+import { countOf } from "../lib/count";
 import { ListPager, ResultState, type ResultStateProps } from "./ResultState";
-
-const countOf = (count: number, one: string, many: string) =>
-  `${count.toLocaleString("en-US")} ${count === 1 ? one : many}`;
 
 /** The row to give the keyboard back to when the building's panel closes. */
 export const rowIdOf = (bbl: string) => `building-${bbl}`;

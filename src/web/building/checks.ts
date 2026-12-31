@@ -1,9 +1,9 @@
 import type { Check } from "../../components/CheckList";
 import type { Fact } from "../../components/FactList";
 import { formatDay } from "../../lib/days";
-import type { BuildingDetailResponse, BuildingRecordSummary } from "../../shared/types";
+import type { BuildingDetailResponse, BuildingListingItem, BuildingRecordSummary } from "../../shared/types";
 import { formatCapitals } from "../lib/address";
-import { findAgent } from "./contact";
+import { findAgent, isListedByManager } from "./contact";
 
 /** The city's own pages about a building. A BBL is one digit of borough, five of block and four of lot. */
 export function cityPages({ bbl, hpdBuildingId }: Pick<BuildingDetailResponse["building"], "bbl" | "hpdBuildingId">) {
@@ -29,7 +29,10 @@ export function cityPages({ bbl, hpdBuildingId }: Pick<BuildingDetailResponse["b
 export function checksBeforeApplying(detail: BuildingDetailResponse): Check[] {
   const { freshness, listings } = detail;
   const agent = findAgent(detail);
-  const otherLister = listings.find(({ listerName, listerMatchesAgent }) => listerName && !listerMatchesAgent);
+  const isByOther = (home: BuildingListingItem) => home.listerName !== null && !isListedByManager(detail, home);
+  // A broker is never the manager, so only another kind of lister can have a name that differs.
+  const broker = listings.find((home) => home.listerRole === "broker" && isByOther(home));
+  const otherLister = listings.find((home) => home.listerRole !== "broker" && isByOther(home));
   const checks: (Check | false | null | undefined)[] = [
     freshness?.newDeedFlag && {
       result: "ask",
@@ -39,7 +42,12 @@ export function checksBeforeApplying(detail: BuildingDetailResponse): Check[] {
     freshness?.hpdStaleFlag && {
       result: "ask",
       title: "The owner may have changed",
-      note: "The deed is newer than the owner's registration with the city. Ask who the landlord is now.",
+      note: "The owner's registration with the city has run out, or is older than the deed. Ask who the landlord is now.",
+    },
+    broker && {
+      result: "ask",
+      title: "A broker lists homes here",
+      note: `${broker.listerName} is a broker. Ask who signs the lease, and who pays the broker.`,
     },
     agent &&
       otherLister && {

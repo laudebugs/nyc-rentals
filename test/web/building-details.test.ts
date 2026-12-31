@@ -3,8 +3,14 @@ import type { BuildingDetailResponse, BuildingEntityItem, BuildingListingItem } 
 import { checksBeforeApplying, cityPages, recordFacts } from "../../src/web/building/checks";
 import { canBeReached, findManager, findRecipient } from "../../src/web/building/contact";
 import { applicationFacts, describeAccess, ownershipOf } from "../../src/web/building/facts";
-import { mailtoHref, moveInMonths, writeMessage } from "../../src/web/building/inquiry";
-import { benchmarkSources, compareWithLimit, rentsBySize, yearlyRents } from "../../src/web/building/rents";
+import { mailtoHref, moveInMonths, otherStreets, smsHref, writeMessage } from "../../src/web/building/inquiry";
+import {
+  benchmarkSources,
+  compareWithLimit,
+  describeOpening,
+  rentsBySize,
+  yearlyRents,
+} from "../../src/web/building/rents";
 import { AGENT, BENCHMARK, buildingDetail, HOME } from "./building-detail-fixture";
 
 const withAgent = (agent: Partial<BuildingEntityItem>) => buildingDetail({ entities: [{ ...AGENT, ...agent }] });
@@ -20,6 +26,16 @@ describe("findRecipient", () => {
   it("asks the manager about their own listing, and about any home that opens", () => {
     expect(findRecipient(withAgent({}), home({ listerMatchesAgent: true }))?.phone).toBe("212-210-6666");
     expect(findRecipient(withAgent({}), null)?.phone).toBe("212-210-6666");
+  });
+
+  it("knows the manager under the name they list with, whatever the city writes", () => {
+    const detail = { ...withAgent({ displayName: "ROSE PROPERTY MGMT GRP LLC" }) };
+    detail.leasingPortals = [
+      { portalUrl: "https://rose.test", portalType: null, firmName: "Rose Co.", matchConfidence: null },
+    ];
+    const listed = home({ listerName: "ROSE CO", listerRole: "manager", listerMatchesAgent: false });
+    expect(findRecipient(detail, listed)?.phone).toBe("212-210-6666");
+    expect(checksBeforeApplying({ ...detail, listings: [listed] })).toEqual([]);
   });
 
   it("reads an email address, and leaves out a contact that is neither", () => {
@@ -54,6 +70,17 @@ describe("the inquiry", () => {
     expect(writeMessage({ ...inquiry, home: listed })).toContain("66 Pine Street, Apt 12B, $3,200?");
   });
 
+  it("uses the street that the lister uses for a building on a corner", () => {
+    const listed = home({ addressRaw: "88 Leonard Street, Apt 300" });
+    expect(writeMessage({ ...inquiry, address: "343 Broadway", home: listed })).toContain("88 Leonard Street, Apt 12B");
+    expect(otherStreets("343 Broadway", [listed, listed, home({})])).toEqual(["88 Leonard Street"]);
+    expect(otherStreets("516 East 80 Street", [home({ addressRaw: "516 East 80th Street, Apt 2" })])).toEqual([]);
+  });
+
+  it("writes a text message without the extension of the number", () => {
+    expect(smsHref("tel:+12122106666,152", "Hi & bye")).toBe("sms:+12122106666?&body=Hi%20%26%20bye");
+  });
+
   it("keeps every character of the message in the email link", () => {
     const href = mailtoHref("info@firm.test", "Homes & rent", "Hello,\n\nIs 5% off?");
     expect(href).toBe("mailto:info@firm.test?subject=Homes%20%26%20rent&body=Hello%2C%0D%0A%0D%0AIs%205%25%20off%3F");
@@ -69,7 +96,7 @@ describe("checks before applying", () => {
   it("asks who the landlord is after a new deed, and who signs when the names differ", () => {
     const detail: BuildingDetailResponse = {
       ...withAgent({}),
-      listings: [home({ listerName: "Olivia Illouz", listerMatchesAgent: false })],
+      listings: [home({ listerName: "Olivia Illouz" }), home({ listerName: "Pine LLC", listerRole: "owner" })],
       freshness: {
         amenities: [],
         lastDeedDate: "2026-02-25",
@@ -83,6 +110,7 @@ describe("checks before applying", () => {
     expect(checks.map(({ title }) => title)).toEqual([
       "New deed filed",
       "The owner may have changed",
+      "A broker lists homes here",
       "The names differ",
     ]);
     expect(checks.every(({ result }) => result === "ask")).toBe(true);
@@ -146,6 +174,12 @@ describe("rents", () => {
   it("shows no trend for too few years", () => {
     expect(yearlyRents([])).toBeNull();
     expect(yearlyRents([month("2025-01", 3000), month("2026-01", 3100)])).toBeNull();
+  });
+
+  it("says a home is free once its opening day has passed", () => {
+    const opening = { availableImmediate: false, availableDate: "2027-01-10", moveOutDate: null };
+    expect(describeOpening(opening, "2026-12-31")).toBe("Opens 10 January 2027");
+    expect(describeOpening(opening, "2027-01-10")).toBe("Free now");
   });
 
   it("compares a rent with the voucher limit for its size", () => {

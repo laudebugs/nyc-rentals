@@ -18,7 +18,7 @@ import {
 } from "./query-helpers";
 
 const BBL_RE = /^\d{10}$/;
-/** The classes that the agent research gives to firms. `person` is the only other one. */
+/** The classes that the agent research gives to firms. `person` is the only other one, and most firms have none (null). */
 const FIRM_ENTITY_CLASSES = new Set([
   "organization",
   "company",
@@ -57,7 +57,8 @@ const MISSING_OWNER_NAMES = new Set(["UNAVAILABLE OWNER", "NAME NOT ON FILE"]);
  * only for a name that is not a person's. Without either, the address on file may be someone's home.
  */
 function isKnownFirm({ entity_class: entityClass, contact_source_type: contactSource }: Record<string, unknown>) {
-  if (entityClass === null) return contactSource !== "none";
+  const hasPublishedContact = contactSource !== "none";
+  if (entityClass === null) return hasPublishedContact;
   return FIRM_ENTITY_CLASSES.has(String(entityClass).trim().toLowerCase());
 }
 
@@ -66,7 +67,7 @@ function mapEntities(rows: Record<string, unknown>[]): BuildingEntityItem[] {
     const redactContacts = !isKnownFirm(row);
     return {
       entityId: String(row.entity_id),
-      role: String(row.role),
+      role: String(row.role).toLowerCase(),
       entityKind: String(row.entity_kind),
       displayName: String(row.display_name),
       entityClass: nullableString(row.entity_class),
@@ -127,7 +128,7 @@ function mapBuildingRecord(row: Record<string, unknown> | null): BuildingRecordS
 function mapBuildingListings(rows: Record<string, unknown>[], entities: BuildingEntityItem[]): BuildingListingItem[] {
   const agentNames = new Set(
     entities
-      .filter((e) => e.role.toLowerCase() === "agent" || e.entityKind === "agent")
+      .filter((e) => e.role === "agent" || e.entityKind === "agent")
       .map((e) => normalizeCompareName(e.displayName))
       .filter(Boolean),
   );
@@ -145,6 +146,7 @@ function mapBuildingListings(rows: Record<string, unknown>[], entities: Building
       sqft: nullableNumber(row.sqft),
       listerName,
       listerContact: nullableString(row.lister_contact),
+      addressRaw: nullableString(row.address_raw),
       listerRole: String(row.lister_role ?? "unknown"),
       listerMatchesAgent: Boolean(normalizedLister && agentNames.has(normalizedLister)),
       applyUrl: nullableString(row.apply_url),
@@ -259,8 +261,9 @@ export async function handleBuildingDetail(bbl: string, db: D1Database, omitBody
   const rows = await fetchBuildingDetailRows(db, bbl, borough, zipcode);
 
   const entityRows = rows.entityRows.results ?? [];
-  const namedEntityRows = entityRows.filter((row) => !MISSING_OWNER_NAMES.has(String(row.display_name)));
-  const isOwnerMissing = namedEntityRows.length < entityRows.length;
+  const isNamed = (row: Record<string, unknown>) => !MISSING_OWNER_NAMES.has(String(row.display_name));
+  const namedEntityRows = entityRows.filter(isNamed);
+  const isOwnerMissing = entityRows.some((row) => row.entity_kind === "owner" && !isNamed(row));
   const entities = mapEntities(namedEntityRows);
   const leasingPortals = (rows.portalRows.results ?? []).map((row) => ({
     portalUrl: String(row.portal_url),

@@ -17,11 +17,14 @@ import {
   applicationFacts,
   describeAccess,
   financedHomes,
+  isPublicHousing,
   ownershipOf,
   programsOf,
   TIER_WORDS,
 } from "../building/facts";
+import { otherStreets } from "../building/inquiry";
 import { formatAddress, formatCapitals } from "../lib/address";
+import { countOf } from "../lib/count";
 import { useJson } from "../lib/useJson";
 import { BuildingContact } from "./BuildingContact";
 import { BuildingHomes } from "./BuildingHomes";
@@ -40,11 +43,13 @@ function BuildingHead({ detail }: DetailProps) {
   const { building, freshness, applicationPolicy } = detail;
   const ownership = ownershipOf(building);
   const amenities = freshness?.amenities ?? [];
+  const alsoListedAs = otherStreets(formatAddress(building.address), detail.listings);
   return (
     <>
       <p className="soft">
         {building.borough} {building.zipcode}. {describeAccess(building)}
       </p>
+      {alsoListedAs.length > 0 && <p className="soft">Also listed as {alsoListedAs.join(", ")}</p>}
       <p className="building-tags">
         <Tag kind="framed">{ownership}</Tag>
         {programsOf(detail).map((program) => (
@@ -91,26 +96,20 @@ function GettingThere({ stops }: { stops: readonly NearestTransitItem[] }) {
 
 function BeforeApplying({ detail }: DetailProps) {
   const { building, applicationPolicy, freshness } = detail;
-  const isPublicHousing = detail.affordablePathways.some((pathway) => pathway.isNycha);
   const policySource = applicationPolicy?.policySourceUrl ?? applicationPolicy?.sourceUrl;
   return (
     <>
-      <section className="policy-facts">
-        <SectionHead title="What they ask for" />
-        {isPublicHousing ? (
-          <p>
-            Rent here follows your income, and the Housing Authority keeps a waiting list.{" "}
-            <Link href="https://www.nyc.gov/site/nycha/eligibility/apply.page">How to apply</Link>
-          </p>
-        ) : (
+      {!isPublicHousing(detail) && (
+        <section className="policy-facts">
+          <SectionHead title="What they ask for" />
           <FactList facts={applicationFacts(detail)} />
-        )}
-        {policySource && (
-          <p className="note">
-            From <Link href={policySource}>the company’s own site</Link>
-          </p>
-        )}
-      </section>
+          {policySource && (
+            <p className="note">
+              From <Link href={policySource}>the company’s own site</Link>
+            </p>
+          )}
+        </section>
+      )}
       <section>
         <SectionHead title="Check before you apply" />
         <CheckList checks={checksBeforeApplying(detail)} />
@@ -144,8 +143,6 @@ function BuildingRecord({ record }: Pick<BuildingDetailResponse, "record">) {
   );
 }
 
-const countOf = (count: number, thing: string) => `${count.toLocaleString("en-US")} ${thing}${count === 1 ? "" : "s"}`;
-
 const PORTFOLIO_NAMES: Readonly<Record<string, string>> = { owner: "Owner", agent: "Manager" };
 
 function OwnerAndManager({ detail }: DetailProps) {
@@ -164,7 +161,7 @@ function OwnerAndManager({ detail }: DetailProps) {
           ...portfolios.map(({ role, displayName, entityClass, buildingsCount, unitsCount }) => ({
             label: PORTFOLIO_NAMES[role] ?? role,
             value: entityClass === "person" ? "Name not shown" : formatCapitals(displayName),
-            note: `${countOf(buildingsCount, "building")} and ${countOf(unitsCount, "home")} under this name`,
+            note: `${countOf(buildingsCount, "building", "buildings")} and ${countOf(unitsCount, "home", "homes")} under this name`,
           })),
         ]}
       />
@@ -201,7 +198,7 @@ function BuildingDetails({ detail }: DetailProps) {
       <FactStrip
         facts={[
           { label: "Homes", value: building.unitsRes.toLocaleString("en-US") },
-          { label: "To rent now", value: String(listings.length) },
+          { label: "To rent", value: String(listings.length) },
           { label: "Built", value: building.yearBuilt ? String(building.yearBuilt) : null },
           { label: "Floors", value: building.numFloors === null ? null : String(building.numFloors) },
         ]}
@@ -210,7 +207,7 @@ function BuildingDetails({ detail }: DetailProps) {
       <GettingThere stops={nearestTransit} />
       <BeforeApplying detail={detail} />
       <BuildingRecord record={record} />
-      <BuildingRents detail={detail} />
+      {!isPublicHousing(detail) && <BuildingRents detail={detail} />}
       {financed.length > 0 && (
         <section>
           <SectionHead title="Homes with income limits" />
@@ -225,40 +222,50 @@ function BuildingDetails({ detail }: DetailProps) {
 
 interface BuildingDrawerProps {
   bbl: string;
-  /** False while a phone shows the map instead. */
-  isShown: boolean;
+  /** On a phone, whether the list side shows instead of the map. A wide screen shows both and does not use this. */
+  isListView: boolean;
+  /** False for a building that the link itself named, when nobody has pressed anything yet. */
+  takesFocus: boolean;
+  backWords: string;
   onClose: () => void;
 }
 
+const isTextField = (target: EventTarget) =>
+  target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
+
 /** Everything about one building. It takes the place of the list, so the map stays in use beside it. */
-export function BuildingDrawer({ bbl, isShown, onClose }: BuildingDrawerProps) {
-  const { data, isLoading, hasFailed, retry } = useJson<BuildingDetailResponse>(`/api/buildings/${bbl}`);
+export function BuildingDrawer({ bbl, isListView, takesFocus, backWords, onClose }: BuildingDrawerProps) {
+  const { data, isLoading, hasFailed, isMissing, retry } = useJson<BuildingDetailResponse>(`/api/buildings/${bbl}`);
   const headingRef = useRef<HTMLHeadingElement>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: on a phone the heading takes the focus only once it shows.
-  useEffect(() => headingRef.current?.focus(), [isShown]);
-  const title = data ? formatAddress(data.building.address) : "Building";
+  useEffect(() => {
+    if (takesFocus) headingRef.current?.focus();
+  }, [isListView, takesFocus]);
+  const address = !isLoading && !hasFailed && data ? formatAddress(data.building.address) : "Building";
   return (
     <section
       className="building-drawer"
       aria-label="Building details"
       onKeyDown={(event) => {
-        if (event.key === "Escape") onClose();
+        // In a text field Escape would throw away the message being written.
+        if (event.key === "Escape" && !isTextField(event.target)) onClose();
       }}
     >
       <Button kind="text" icon="back" onClick={onClose}>
-        Back to the list
+        {backWords}
       </Button>
       <h2 ref={headingRef} tabIndex={-1}>
-        {title}
+        {isMissing ? "No such building" : address}
       </h2>
       {isLoading && <LoadingRows label="Looking for the building" count={4} />}
-      {hasFailed && (
+      {isMissing && <p>We have no building at this link. Search for its address instead.</p>}
+      {hasFailed && !isMissing && (
         <Notice
           kind="error"
           title="This building did not load"
           actions={<Button onClick={retry}>Load it again</Button>}
         >
-          Check your connection. The link may also name a building we do not have.
+          Check your connection, then try again.
         </Notice>
       )}
       {!isLoading && !hasFailed && data && <BuildingDetails detail={data} />}

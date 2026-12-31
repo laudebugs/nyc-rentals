@@ -6,6 +6,8 @@ interface JsonState<Data> {
   /** The address that last answered or failed. */
   settledAddress: string | null;
   hasFailed: boolean;
+  /** The API answered that it holds no such thing, so asking again is no use. */
+  isMissing: boolean;
 }
 
 /**
@@ -13,7 +15,12 @@ interface JsonState<Data> {
  * newer one. `null` reads nothing yet. While `isLoading` is false, `data` belongs to `address`.
  */
 export function useJson<Data>(address: string | null) {
-  const [state, setState] = useState<JsonState<Data>>({ data: null, settledAddress: null, hasFailed: false });
+  const [state, setState] = useState<JsonState<Data>>({
+    data: null,
+    settledAddress: null,
+    hasFailed: false,
+    isMissing: false,
+  });
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => {
     setState((last) => ({ ...last, settledAddress: null }));
@@ -26,18 +33,28 @@ export function useJson<Data>(address: string | null) {
     const request = new AbortController();
     fetch(address, { signal: request.signal })
       .then(async (response) => {
+        if (response.status === 404) {
+          setState((last) => ({ ...last, settledAddress: address, hasFailed: true, isMissing: true }));
+          return;
+        }
         if (!response.ok) throw new Error(`${address} answered ${response.status}`);
         const data = (await response.json()) as Data;
-        if (!request.signal.aborted) setState({ data, settledAddress: address, hasFailed: false });
+        if (!request.signal.aborted) setState({ data, settledAddress: address, hasFailed: false, isMissing: false });
       })
       .catch((error: unknown) => {
         if (request.signal.aborted) return;
         console.error("Could not read from the API", error);
-        setState((last) => ({ ...last, settledAddress: address, hasFailed: true }));
+        setState((last) => ({ ...last, settledAddress: address, hasFailed: true, isMissing: false }));
       });
     return () => request.abort();
   }, [address, attempt]);
 
   const isLoading = address === null || state.settledAddress !== address;
-  return { data: state.data, isLoading, hasFailed: !isLoading && state.hasFailed, retry };
+  return {
+    data: state.data,
+    isLoading,
+    hasFailed: !isLoading && state.hasFailed,
+    isMissing: !isLoading && state.isMissing,
+    retry,
+  };
 }

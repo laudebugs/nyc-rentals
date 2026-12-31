@@ -56,6 +56,7 @@ test("a broker's listing says so, and a question about it goes to the broker", a
   await expect(drawer).toContainText("Ask who signs the lease");
   await drawer.getByRole("button", { name: "Ask about Apt 12B" }).click();
   await expect(drawer.getByRole("heading", { name: "Write to Olivia Illouz" })).toBeInViewport();
+  await expect(drawer.getByRole("link", { name: "Text it" })).toHaveAttribute("href", /^sms:\+19174508178/);
   await expect(drawer.getByRole("link", { name: "Call" })).toHaveAttribute("href", "tel:+19174508178");
 });
 

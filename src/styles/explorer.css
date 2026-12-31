@@ -283,9 +283,6 @@
 .building-row.chosen {
   border-bottom-color: var(--ink);
 }
-.building-facts {
-  padding: 0 0 14px;
-}
 .is-stale {
   opacity: 0.55;
 }
@@ -433,16 +430,13 @@
 .manager-matches {
   margin-top: 10px;
 }
-.building-contact {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 16px;
-  align-items: baseline;
-  padding-bottom: 8px;
-}
 @media (pointer: coarse) {
   .ui .contact-links a,
-  .ui .building-contact a,
+  .ui .building-drawer .area-row a.name,
+  .ui .building-drawer .city-pages a,
+  .ui .building-drawer .contact > :is(a, p) > a,
+  .ui .building-drawer .contact > a,
+  .ui .building-drawer .inquiry .actions a:not(.btn),
   .ui .manager-matches a,
   .ui .manager-row a.name {
     display: inline-flex;
@@ -547,9 +541,6 @@
   line-height: 1.05;
   letter-spacing: -0.03em;
 }
-.building-drawer :is(h2, .contact > div):focus {
-  outline: none;
-}
 /* Listings and policies hold long words and addresses. */
 .building-drawer :is(dd, li) .note {
   overflow-wrap: anywhere;
@@ -583,6 +574,9 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   gap: 12px;
+}
+.inquiry-home {
+  grid-column: 1 / -1;
 }
 .ui .inquiry textarea {
   min-height: 210px;

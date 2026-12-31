@@ -33,6 +33,9 @@ export function formatShortDay(day: Day): string {
   return `${date.getUTCDate()} ${monthName(date.getUTCMonth()).slice(0, 3)}`;
 }
 
+/** "January" for 1. */
+export const formatMonthNumber = (month: number): string => monthName(month - 1);
+
 export function addDays(day: Day, count: number): Day {
   return toDay(new Date(utc(day).getTime() + count * MS_PER_DAY));
 }

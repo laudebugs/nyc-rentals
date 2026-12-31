@@ -175,7 +175,10 @@ export function changeSearch(search: ExplorerSearch, change: ExplorerSearch): Ex
   });
 }
 
-/** Whether a change opens a building's details, so the Back button closes them again. */
+/**
+ * Whether a change opens the details, so the Back button closes them again. Going from one building to another adds no
+ * step, or Back would walk through every building seen.
+ */
 export function opensBuilding(last: ExplorerSearch, next: ExplorerSearch): boolean {
   if (next.building === undefined) return false;
   // On a phone the details show only in place of the list.
