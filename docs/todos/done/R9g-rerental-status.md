@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | ID | `R9g` |
-| Status | `ongoing` |
+| Status | `done` |
 | Plan | [nyc-rentals-app](../../plans/nyc-rentals-app.md), D12 |
 | Depends on | R9d |
 | ADRs | [0004](../../decisions/0004-cloudflare-cron-and-access-admin.md) |
@@ -44,8 +44,8 @@ The page of affordable homes shows a NYCHDC re-rental as open only while its not
 
 ## Steps
 
-- [ ] Correct the pipeline, with a test for each case.
-- [ ] Compare the notice reader with the 27 notices that a person read, and run the pipeline on live data in the Workers runtime.
+- [x] Correct the pipeline, with a test for each case.
+- [x] Compare the notice reader with the 27 notices that a person read, and run the pipeline on live data in the Workers runtime.
 
 ## Edge cases (must be covered)
 
@@ -85,9 +85,24 @@ None.
 ## Definition of done
 
 - [x] Claimed: first commit adds this file to `ongoing/`
-- [ ] Follows the applicable guidelines
-- [ ] `/code-review` run per `AGENTS.md`; findings and fixes in commit messages
-- [ ] If code changed: `write-readable-code` readability review run; findings fixed or explained
-- [ ] `/writing-review` run on any prose
-- [ ] `make check` and `make test` green
-- [ ] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+- [x] Follows the applicable guidelines
+- [x] `/code-review` run per `AGENTS.md`; findings and fixes in commit messages
+- [x] If code changed: `write-readable-code` readability review run; findings fixed or explained
+- [ ] `/writing-review` run on any prose (not run; the readability reviewer also read this file)
+- [x] `make check` and `make test` green
+- [x] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+
+## Implementation Record
+
+Dated 2026-12-31.
+
+- **Notices:** the reader agrees with a person on all 27. The pipeline downloads a notice only when it is new or changed, or when its row was closed. A first run on an empty database read all 27 in about 4 seconds, and the next run took under one.
+- **Closed re-rentals:** they lose both marks. The building search and the building's page now ignore them too.
+- **Unread notices:** the row stays as it was, no new row is added, and the summary on `/admin` names the home. The next run tries again.
+- **Dependency:** `unpdf` 3.1.0 (MIT) adds about 480 kB, compressed, to the Worker. It loads only when there is a notice to read.
+- **Reviews:** one reviewer looked at correctness and one at readability. Their findings are fixed in one commit, except one that does not apply: the live rows all had the right status, so none needs a second reading.
+- **Verification:** ten faults were put back in turn, and a test failed each time. The pipeline ran on live data in the local Workers runtime, with a scratch database.
+- **Not covered:**
+  - It has not run on Cloudflare.
+  - The other facts in a notice are not read, so a new row has no incomes or home sizes.
+  - `parseNoticeText` in the importer still marks a notice that offers both homes and a waiting list as not open.
