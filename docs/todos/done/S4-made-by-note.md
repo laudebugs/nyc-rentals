@@ -10,7 +10,7 @@
 | Branch | `feat/made-by-note` |
 | PR title | `feat(web): say at the bottom of every page who made the app` |
 | Size | S |
-| PR | PRLINK |
+| PR | [laudebugs/nyc-rentals#45](https://github.com/laudebugs/nyc-rentals/pull/45) |
 
 ## Goal
 
