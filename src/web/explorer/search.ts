@@ -16,7 +16,7 @@ type Labels = Readonly<Record<string, string>>;
 const labelsOf = (terms: Readonly<Record<string, Term>>): Labels =>
   Object.fromEntries(Object.entries(terms).map(([key, { label }]) => [key, label]));
 
-export const OWNER_SIZES = labelsOf(SIZE_TERMS);
+const OWNER_SIZES = labelsOf(SIZE_TERMS);
 export const MANAGER_SIZES: Labels = {
   "self-managed": "No company named",
   small: "Small manager",
@@ -30,9 +30,9 @@ export const OPENINGS: Labels = {
   "1-3": "In 1 to 3 months",
   "3-6": "In 3 to 6 months",
 };
-export const AFFORDABLE_KINDS = labelsOf(PROGRAM_TERMS);
+const AFFORDABLE_KINDS = labelsOf(PROGRAM_TERMS);
 const { ami: _middle, ...INCOME_BAND_TERMS } = INCOME_TERMS;
-export const INCOME_BANDS = labelsOf(INCOME_BAND_TERMS);
+const INCOME_BANDS = labelsOf(INCOME_BAND_TERMS);
 
 /** The API's owner sizes behind each choice. A landlord with one building is a small one. */
 const OWNER_TIERS: Labels = { small: "single-building,small", mid: "mid-size", large: "large" };

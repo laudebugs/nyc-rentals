@@ -11,6 +11,7 @@ const ATTRIBUTION =
 
 export const PARK_PATTERN = "park-dots";
 /** The first layer of labels. Transit is drawn below it. */
+const WIDE_WATER_KINDS = ["ocean", "sea", "bay", "strait"];
 export const FIRST_LABEL_LAYER = "water-labels";
 
 const GREEN_KINDS = [
@@ -22,7 +23,7 @@ const NAMED_GREEN_KINDS = ["park", "cemetery", "golf_course", "nature_reserve", 
 const SAND_KINDS = ["beach", "sand"];
 const WORKS_KINDS = ["aerodrome", "runway", "railway", "industrial"];
 
-const kindIn = (kinds: readonly string[]): FilterSpecification => ["in", ["get", "kind"], ["literal", [...kinds]]];
+const kindIn = (kinds: readonly string[]): ExpressionSpecification => ["in", ["get", "kind"], ["literal", [...kinds]]];
 const isArea: FilterSpecification = ["==", ["geometry-type"], "Polygon"];
 
 /** Sizes in pixels, as pairs of a zoom and a size: `byZoom(10, 0.5, 14, 2)`. The type cannot follow a spread list. */
@@ -146,7 +147,8 @@ function labelLayers(palette: MapPalette): LayerSpecification[] {
     {
       ...fromTiles(FIRST_LABEL_LAYER, "water"),
       type: "symbol",
-      filter: ["has", "name"],
+      // Seen from far out, the names of creeks would cover the names of places.
+      filter: ["all", ["has", "name"], ["any", kindIn(WIDE_WATER_KINDS), [">=", ["zoom"], 13]]],
       layout: {
         "text-field": ["get", "name"],
         "text-font": FONT_BOLD,

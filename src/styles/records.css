@@ -248,6 +248,10 @@
   border: 0;
   flex: 1;
 }
+.top-nav > .tabs a {
+  min-width: 44px;
+  justify-content: center;
+}
 .top-nav > strong {
   display: inline-flex;
   align-items: center;

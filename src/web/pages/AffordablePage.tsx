@@ -228,8 +228,9 @@ export function AffordablePage({ search, onChange, onClear }: AffordablePageProp
     `/api/affordable?${affordableQuery(search)}&limit=${MOST_BUILDINGS}`,
   );
   const hereState = useHere();
+  const { here } = hereState;
   const [isMapLarge, setIsMapLarge] = useState(false);
-  const rows = useMemo(() => sortByDistance(data?.opportunities ?? [], hereState.here), [data, hereState.here]);
+  const rows = useMemo(() => sortByDistance(data?.opportunities ?? [], here), [data, here]);
   const [chosenId, setChosenId] = useState<string>();
   const pins = useMemo(
     () =>
@@ -240,10 +241,9 @@ export function AffordablePage({ search, onChange, onClear }: AffordablePageProp
     [data, hasRoomForRents],
   );
   const points = useMemo(() => {
-    const { here } = hereState;
     const shown = here ? rows.slice(0, NEAREST_SHOWN) : rows;
     return [...(here ? [here] : []), ...pointsOf(shown.map(({ opportunity }) => opportunity))];
-  }, [rows, hereState.here]);
+  }, [rows, here]);
   const total = data?.total;
   const unplaced = (data?.opportunities.length ?? 0) - pins.length;
   return (
