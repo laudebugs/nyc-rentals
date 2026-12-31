@@ -85,6 +85,8 @@ export function Records() {
           <Tag kind="accent">New today</Tag>
           <Tag>Waiting for a reply</Tag>
           <Tag kind="framed">By a broker</Tag>
+          <Tag icon="steady-rent">Rent-stabilized homes</Tag>
+          <Tag icon="city-hall">City-financed homes</Tag>
           <Count value={1200} />
           <SubwayLines lines={EVERY_FAMILY} />
         </Samples>
