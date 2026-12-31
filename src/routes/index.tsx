@@ -9,10 +9,21 @@ import {
 } from "../web/explorer/search";
 import { useWriteSearch } from "../web/lib/useWriteSearch";
 import { ExplorerPage } from "../web/pages/ExplorerPage";
+import { pageHead } from "../web/seo/page-head";
+import { WEBSITE_SCHEMA } from "../web/seo/structured-data";
 
 export const Route = createFileRoute("/")({
   validateSearch: readExplorerSearch,
-  head: () => ({ meta: [{ title: "Search buildings — NYC Rentals" }] }),
+  head: ({ match }) =>
+    pageHead({
+      title: "New York apartments and who runs them",
+      description:
+        "Search 172,000 New York apartment buildings on a map. See homes to rent, who manages each building and how to reach them, trains, rent-stabilized homes and city records.",
+      path: "/",
+      // The panel names agents, and the building has a page of its own to find.
+      isHiddenFromSearch: match.search.building !== undefined,
+      structuredData: [WEBSITE_SCHEMA],
+    }),
   component: SearchRoute,
 });
 

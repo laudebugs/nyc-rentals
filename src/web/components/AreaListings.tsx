@@ -3,11 +3,11 @@ import { Link } from "../../components/Link";
 import { formatDay, formatShortDay } from "../../lib/days";
 import { formatUsd } from "../../lib/money";
 import type { AreaListingItem, AreaListingsResponse } from "../../shared/types";
-import { areaListingsQuery, type ExplorerSearch, formatBeds } from "../explorer/search";
+import { areaListingsQuery, type ExplorerSearch, formatBeds, PAGE_SIZE } from "../explorer/search";
 import { formatAddress } from "../lib/address";
 import { todayInNewYork } from "../lib/today";
 import { useJson } from "../lib/useJson";
-import { ListPager, PAGE_SIZE, ResultState } from "./ResultState";
+import { ListPager, ResultState } from "./ResultState";
 
 const SITE_NAMES: Record<string, string> = {
   housinganywhere: "HousingAnywhere",

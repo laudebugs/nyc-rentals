@@ -5,6 +5,7 @@ import { SkipLink } from "../../components/SkipLink";
 import { useTheme } from "../../components/ThemeProvider";
 import { type NavPage, TopNav } from "../../components/TopNav";
 import { LOOKS, type Look } from "../../lib/theme";
+import { HeldBackToast } from "./HeldBackToast";
 import { ShortlistToast } from "./ShortlistToast";
 
 const PAGES: readonly NavPage[] = [
@@ -52,6 +53,7 @@ export function AppPage({ currentHref, className = "", toast, children }: AppPag
       </main>
       <div className="toast-place">
         {toast}
+        <HeldBackToast />
         <ShortlistToast isOnSavedPage={currentHref === "/saved"} />
       </div>
       <BottomBar label="Main pages, at the bottom" pages={PAGES} currentHref={currentHref} />
