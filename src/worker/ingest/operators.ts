@@ -8,6 +8,7 @@ import {
   parseBeds,
   parseIsoDate,
   parseMoney,
+  parseSqft,
   syncOperatorListings,
   walkJson,
 } from "./operator-utils";
@@ -20,17 +21,25 @@ const STONEHENGE_URL = "https://www.stonehengenyc.com/apartments";
 const UDR_INDEX_URL = "https://www.udr.com/new-york-city-apartments/";
 const UDR_FALLBACK_URL = "https://www.udr.com/new-york-city-apartments/chelsea/21-chelsea/apartments-pricing/";
 const UDR_MAX_COMMUNITY_PAGES = 12;
+// Bound each Rockrose card slice so regex matches never bleed into the next grid card.
+const MAX_ROCKROSE_CARD_CHARS = 3000;
 
 function safeAbsoluteUrl(raw: string | undefined, base: string, allowedHost: string): string | null {
   const trimmed = raw?.trim();
   if (!trimmed || trimmed.startsWith("//")) return null;
   try {
     const resolved = new URL(trimmed, base);
-    if (resolved.protocol !== "https:" || !resolved.hostname.endsWith(allowedHost)) return null;
+    const hostOk = resolved.hostname === allowedHost || resolved.hostname.endsWith(`.${allowedHost}`);
+    if (resolved.protocol !== "https:" || !hostOk) return null;
     return resolved.toString();
   } catch {
     return null;
   }
+}
+
+function isAvailableStatus(status: string): boolean {
+  const lower = status.toLowerCase();
+  return lower.includes("available") && !lower.replace(/\s+/g, "").includes("notavailable");
 }
 
 function cleanAvalonStreet(rawLine1: string, unitName: string): string {
@@ -61,8 +70,7 @@ export const runAvalonBay: PipelineHandler = async (ctx) => {
   const listings: OperatorListing[] = [];
   for (const node of walkJson(data)) {
     if (typeof node.unitId !== "string" || typeof node.unitStatus !== "string") continue;
-    const statusLower = node.unitStatus.toLowerCase();
-    if (!statusLower.includes("available") || statusLower.replace(/\s+/g, "").includes("notavailable")) continue;
+    if (!isAvailableStatus(node.unitStatus)) continue;
 
     const addr = (node.address && typeof node.address === "object" ? node.address : {}) as Record<string, unknown>;
     const zip = String(addr.zip ?? "").slice(0, 5);
@@ -91,7 +99,7 @@ export const runAvalonBay: PipelineHandler = async (ctx) => {
       rent,
       beds: parseBeds(node.bedroomNumber),
       baths: parseBaths(node.bathroomNumber),
-      sqft: parseMoney(node.squareFeet),
+      sqft: parseSqft(node.squareFeet),
       availableDate: avail,
       listerName: "AvalonBay Communities",
     });
@@ -118,7 +126,7 @@ export const runRockrose: PipelineHandler = async (ctx) => {
   const chunks = html.split("grid-card__card-content");
 
   for (const rawChunk of chunks.slice(1)) {
-    const chunk = rawChunk.slice(0, 3000);
+    const chunk = rawChunk.slice(0, MAX_ROCKROSE_CARD_CHARS);
     const addressMatch = chunk.match(/<span class='address'>([^<]+),<br\s*\/?>([^<]+)<\/span>/);
     const linkMatch = chunk.match(/href="(https:\/\/rockrose\.com\/listing\/[^"]+)"/);
     const priceMatch = chunk.match(/<li class='price'>\s*\$([\d,]+)/);
@@ -160,7 +168,14 @@ export const runRockrose: PipelineHandler = async (ctx) => {
 
 export const runRelatedRentals: PipelineHandler = async (ctx) => {
   const html = await fetchHtml(ctx.fetchImpl, RELATED_URL);
-  const cards: Array<{ apiId: string; price: number | null; url: string; title: string; avail: string | null }> = [];
+  const cards: Array<{
+    apiId: string;
+    price: number | null;
+    url: string;
+    buildingUrl: string;
+    title: string;
+    avail: string | null;
+  }> = [];
   const articleRegex = /<article[^>]*node--type-unit[^>]*>[\s\S]*?<\/article>/g;
   let match = articleRegex.exec(html);
   while (match !== null) {
@@ -173,10 +188,13 @@ export const runRelatedRentals: PipelineHandler = async (ctx) => {
     const avail = plain.match(/Available:\s*(\d{1,2}\/\d{1,2})/);
     const url = href?.[1] ? safeAbsoluteUrl(href[1], RELATED_URL, "relatedrentals.com") : null;
     if (api?.[1] && url) {
+      // Related unit URLs sit one path segment below their parent building page.
+      const buildingUrl = url.slice(0, url.lastIndexOf("/"));
       cards.push({
         apiId: api[1],
         price: price?.[1] ? parseMoney(price[1]) : null,
         url,
+        buildingUrl,
         title: title?.[1] ?? "",
         avail: avail?.[1] ?? null,
       });
@@ -190,34 +208,35 @@ export const runRelatedRentals: PipelineHandler = async (ctx) => {
 
   const addrByBuilding = new Map<string, string | null>();
   for (const card of cards) {
-    const buildingUrl = card.url.slice(0, card.url.lastIndexOf("/"));
-    if (addrByBuilding.has(buildingUrl)) continue;
+    if (addrByBuilding.has(card.buildingUrl)) continue;
     let resolvedAddr: string | null = null;
     try {
-      const buildingHtml = await fetchHtml(ctx.fetchImpl, buildingUrl);
+      const buildingHtml = await fetchHtml(ctx.fetchImpl, card.buildingUrl);
+      // Example: "450 West 42nd Street, New York, NY 10036"
       const fullMatch = buildingHtml.match(
         /(\d{1,5}\s+[^<,]{3,60},\s*(?:New York|Brooklyn|Queens|Bronx|Staten Island),\s*NY\s*\d{5})/,
       );
       if (fullMatch?.[1]) {
         resolvedAddr = fullMatch[1];
       } else {
+        // Example fallback without ZIP: "450 West 42nd Street"
         const shortMatch = buildingHtml.match(
           /(\d{1,5}\s+(?:West|East)\s+\d+(?:st|nd|rd|th)?\s+Street|\d{1,5}\s+[A-Z][A-Za-z ]+?\s+(?:Avenue|Boulevard|Street|Place|Road|Drive))/,
         );
         if (shortMatch?.[1]) resolvedAddr = `${shortMatch[1]}, New York, NY`;
       }
     } catch {
+      // Fall back to the building slug when an individual building detail page fails to load.
       resolvedAddr = null;
     }
-    addrByBuilding.set(buildingUrl, resolvedAddr);
+    addrByBuilding.set(card.buildingUrl, resolvedAddr);
   }
 
   const listings: OperatorListing[] = cards.map((card) => {
-    const buildingUrl = card.url.slice(0, card.url.lastIndexOf("/"));
-    const slugTitle = (buildingUrl.split("/").pop() ?? "Related")
+    const slugTitle = (card.buildingUrl.split("/").pop() ?? "Related")
       .replace(/-/g, " ")
       .replace(/\b\w/g, (ch) => ch.toUpperCase());
-    const addressRaw = addrByBuilding.get(buildingUrl) ?? `${slugTitle}, New York, NY`;
+    const addressRaw = addrByBuilding.get(card.buildingUrl) ?? `${slugTitle}, New York, NY`;
     const titleMatch = card.title.match(/^([\d.]+)\s*Bedroom,\s*([\d.]+)\s*Bath/i);
     return {
       platformListingId: card.apiId,
@@ -258,6 +277,7 @@ export const runStonehengeNyc: PipelineHandler = async (ctx) => {
       }
       const name = String(node.name ?? "");
       const desc = String(node.description ?? "");
+      // Example: "Stonehenge LIC 004B - Studio" -> [building, unit, bedLabel]
       const nameMatch = name.match(/^(.*?)\s+(\S+)\s+-\s+(.+)$/);
       const addrMatch = desc.match(/at\s+(.+?),\s*(?:NY|New York)\b/);
       if (!nameMatch?.[2] || !nameMatch[3] || !addrMatch?.[1]) continue;
@@ -274,7 +294,7 @@ export const runStonehengeNyc: PipelineHandler = async (ctx) => {
         unit,
         rent: parseMoney(offers.price),
         beds: parseBeds(nameMatch[3]),
-        sqft: sqftMatch?.[1] ? parseMoney(sqftMatch[1]) : null,
+        sqft: sqftMatch?.[1] ? parseSqft(sqftMatch[1]) : null,
         listerName: "Stonehenge NYC",
       });
     }
@@ -317,6 +337,7 @@ export const runUdr: PipelineHandler = async (ctx) => {
     try {
       html = await fetchHtml(ctx.fetchImpl, pageUrl);
     } catch {
+      // Skip individual community pages that fail transiently while collecting the rest.
       continue;
     }
     const marker = html.indexOf('"floorPlans":');
@@ -325,6 +346,7 @@ export const runUdr: PipelineHandler = async (ctx) => {
     try {
       plans = extractBalancedJson(html, marker + '"floorPlans":'.length);
     } catch {
+      // Skip malformed floorPlans JSON on a single community page.
       continue;
     }
     if (!Array.isArray(plans)) continue;
@@ -341,6 +363,7 @@ export const runUdr: PipelineHandler = async (ctx) => {
       const rec = plan as Record<string, unknown>;
       if (rec.id == null) continue;
       const rawDate = String(rec.availableDate ?? "");
+      // ASP.NET JSON date format, e.g. "/Date(1802908800000)/"
       const msMatch = rawDate.match(/Date\((\d+)/);
       const availableDate = msMatch?.[1]
         ? new Date(Number(msMatch[1])).toISOString().slice(0, 10)
@@ -354,9 +377,10 @@ export const runUdr: PipelineHandler = async (ctx) => {
         rent: parseMoney(rec.rentMin),
         beds: parseBeds(rec.bedRooms),
         baths: parseBaths(rec.bathRooms),
-        sqft: parseMoney(rec.sqFtMin),
+        sqft: parseSqft(rec.sqFtMin),
         availableDate,
         listerName: "UDR",
+        // Store the floor plan label in fees_as_stated so renters know this row is a floor-plan tier.
         feesAsStated: typeof rec.Name === "string" && rec.Name.trim() ? `Floor plan: ${rec.Name.trim()}` : null,
       });
     }

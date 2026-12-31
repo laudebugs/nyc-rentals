@@ -21,9 +21,10 @@ describe("Direct-operator utilities", () => {
     expect(extractBalancedJson(text, text.indexOf("="))).toEqual({ a: 'hello "} world', b: [1, { c: 2 }] });
   });
 
-  it("resolves MM/DD availability dates across year boundaries", () => {
+  it("resolves MM/DD availability dates across forward and backward year boundaries", () => {
     expect(nextOccurrenceMmDd("01/08", "2026-12-31T07:00:00Z")).toBe("2027-01-08");
     expect(nextOccurrenceMmDd("12/20", "2026-12-31T07:00:00Z")).toBe("2026-12-20");
+    expect(nextOccurrenceMmDd("12/20", "2027-01-05T00:00:00Z")).toBe("2026-12-20");
     expect(nextOccurrenceMmDd("02/31", "2026-12-31T07:00:00Z")).toBeNull();
   });
 });
@@ -100,7 +101,7 @@ describe("Five direct-operator Cron pipelines", () => {
     });
   });
 
-  it("closes missing listings on full-pass operators while preserving unseen listings on partial-surface operators", async () => {
+  it("closes missing listings on full-pass operators while preserving unseen listings on partial-pass operators", async () => {
     db.exec(`
       INSERT INTO listings (
         listing_key, platform_id, platform_listing_id, listing_url, address_raw, borough,
@@ -129,5 +130,46 @@ describe("Five direct-operator Cron pipelines", () => {
       .prepare("SELECT status, off_market_date FROM listings WHERE listing_key = 'stonehenge-nyc:unseen-page-2'")
       .get() as { status: string; off_market_date: string | null };
     expect(preserved).toEqual({ status: "active", off_market_date: null });
+  });
+
+  it("leaves listings unchanged during dry runs", async () => {
+    const fetchImpl = createStrictOperatorFetch();
+    const run = await runPipelineById(d1, "avalonbay-communities", {
+      trigger: "manual",
+      dryRun: true,
+      fetchImpl,
+      nowMs: Date.parse("2026-12-31T07:00:00Z"),
+    });
+    expect(run?.status).toBe("dry_run");
+    expect(run?.recordsUpserted).toBe(1);
+    const count = (db.prepare("SELECT COUNT(*) AS n FROM listings").get() as { n: number }).n;
+    expect(count).toBe(0);
+  });
+
+  it("aborts full-pass closure when upstream drops more than half of active listings", async () => {
+    db.exec(`
+      INSERT INTO listings (
+        listing_key, platform_id, platform_listing_id, listing_url, address_raw, borough,
+        rent, beds, lister_role, availability_tier, status, first_seen, last_seen, episode_count
+      ) VALUES
+        ('rockrose:215-2', 'rockrose', '215-2', 'https://rockrose.com/listing/215-2/', '110 Horatio St', 'Manhattan', 5325, 0, 'manager', 'operator-confirmed', 'active', '2026-12-20', '2026-12-30', 1),
+        ('rockrose:a', 'rockrose', 'a', 'https://rockrose.com/listing/a/', '110 Horatio St', 'Manhattan', 4500, 1, 'manager', 'operator-confirmed', 'active', '2026-12-20', '2026-12-30', 1),
+        ('rockrose:b', 'rockrose', 'b', 'https://rockrose.com/listing/b/', '110 Horatio St', 'Manhattan', 4600, 1, 'manager', 'operator-confirmed', 'active', '2026-12-20', '2026-12-30', 1),
+        ('rockrose:c', 'rockrose', 'c', 'https://rockrose.com/listing/c/', '110 Horatio St', 'Manhattan', 4700, 1, 'manager', 'operator-confirmed', 'active', '2026-12-20', '2026-12-30', 1);
+    `);
+
+    const run = await runPipelineById(d1, "rockrose", {
+      trigger: "cron",
+      fetchImpl: createStrictOperatorFetch(),
+      nowMs: Date.parse("2026-12-31T07:00:00Z"),
+    });
+    expect(run?.status).toBe("failed");
+
+    const stillActive = (
+      db.prepare("SELECT COUNT(*) AS n FROM listings WHERE platform_id = 'rockrose' AND status = 'active'").get() as {
+        n: number;
+      }
+    ).n;
+    expect(stillActive).toBe(4);
   });
 });

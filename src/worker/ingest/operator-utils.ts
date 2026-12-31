@@ -9,6 +9,10 @@ import { dateInNewYork, type PipelineExecutionResult, runStatementChunks } from 
 
 export const NYC_ZIP3_PREFIXES = new Set(["100", "101", "102", "103", "104", "110", "111", "112", "113", "114", "116"]);
 
+// Dates up to 30 days in the past stay in the current/previous year rather than rolling forward ~11 months.
+const RECENT_PAST_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
+const FAR_FUTURE_WRAP_MS = 335 * 24 * 60 * 60 * 1000;
+
 export interface OperatorListing {
   platformListingId: string;
   listingUrl: string;
@@ -99,7 +103,7 @@ export function extractJsonLdBlocks(html: string): unknown[] {
   return blocks;
 }
 
-export function parseMoney(raw: unknown): number | null {
+function parseRoundedPositive(raw: unknown): number | null {
   if (typeof raw === "number" && Number.isFinite(raw) && raw > 0) return Math.round(raw);
   if (typeof raw === "string") {
     const cleaned = raw.replace(/[$,\s]/g, "");
@@ -110,24 +114,34 @@ export function parseMoney(raw: unknown): number | null {
   return null;
 }
 
-export function parseBeds(raw: unknown): number | null {
-  if (typeof raw === "number" && Number.isFinite(raw) && raw >= 0) return raw;
-  if (typeof raw !== "string") return null;
-  const lower = raw.toLowerCase();
-  if (lower.includes("studio") || lower.includes("alcove")) return 0;
-  const match = lower.match(/(\d+(?:\.\d+)?)/);
-  if (!match?.[1]) return null;
-  const parsed = Number(match[1]);
-  return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+export function parseMoney(raw: unknown): number | null {
+  return parseRoundedPositive(raw);
 }
 
-export function parseBaths(raw: unknown): number | null {
-  if (typeof raw === "number" && Number.isFinite(raw) && raw > 0) return raw;
+export function parseSqft(raw: unknown): number | null {
+  return parseRoundedPositive(raw);
+}
+
+function parseLeadingNumber(raw: unknown, allowZero: boolean): number | null {
+  const isValid = (n: number) => Number.isFinite(n) && (allowZero ? n >= 0 : n > 0);
+  if (typeof raw === "number") return isValid(raw) ? raw : null;
   if (typeof raw !== "string") return null;
   const match = raw.match(/(\d+(?:\.\d+)?)/);
   if (!match?.[1]) return null;
   const parsed = Number(match[1]);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  return isValid(parsed) ? parsed : null;
+}
+
+export function parseBeds(raw: unknown): number | null {
+  if (typeof raw === "string") {
+    const lower = raw.toLowerCase();
+    if (lower.includes("studio") || lower.includes("alcove")) return 0;
+  }
+  return parseLeadingNumber(raw, true);
+}
+
+export function parseBaths(raw: unknown): number | null {
+  return parseLeadingNumber(raw, false);
 }
 
 export function parseIsoDate(raw: unknown): string | null {
@@ -139,7 +153,7 @@ export function parseIsoDate(raw: unknown): string | null {
   return null;
 }
 
-/** Resolves an operator's `MM/DD` availability date to the next plausible `YYYY-MM-DD` relative to `referenceIso`. */
+/** Resolves an operator's `MM/DD` availability date to the nearest plausible `YYYY-MM-DD` relative to `referenceIso`. */
 export function nextOccurrenceMmDd(mmdd: string | null | undefined, referenceIso: string): string | null {
   const match = /^(\d{1,2})\/(\d{1,2})$/.exec(mmdd?.trim() ?? "");
   if (!match?.[1] || !match[2]) return null;
@@ -152,15 +166,17 @@ export function nextOccurrenceMmDd(mmdd: string | null | undefined, referenceIso
   let candidate = new Date(Date.UTC(year, month - 1, day));
   if (candidate.getUTCMonth() !== month - 1 || candidate.getUTCDate() !== day) return null;
 
-  const cutoff = new Date(ref.getTime() - 30 * 24 * 60 * 60 * 1000);
-  if (candidate < cutoff) {
+  if (ref.getTime() - candidate.getTime() > RECENT_PAST_WINDOW_MS) {
     candidate = new Date(Date.UTC(year + 1, month - 1, day));
+  } else if (candidate.getTime() - ref.getTime() > FAR_FUTURE_WRAP_MS) {
+    candidate = new Date(Date.UTC(year - 1, month - 1, day));
   }
   return candidate.toISOString().slice(0, 10);
 }
 
 function extractNycZip(addressRaw: string, zipHint?: string | null): string | null {
-  const candidate = zipHint?.trim().slice(0, 5) ?? addressRaw.match(/\b(1[01]\d{3})\b/)?.[1] ?? null;
+  const trimmedHint = zipHint?.trim().slice(0, 5) || null;
+  const candidate = trimmedHint ?? addressRaw.match(/\b(1[01]\d{3})\b/)?.[1] ?? null;
   if (!candidate || !/^\d{5}$/.test(candidate)) return null;
   return NYC_ZIP3_PREFIXES.has(candidate.slice(0, 3)) ? candidate : null;
 }
@@ -181,6 +197,71 @@ function inferBorough(addressRaw: string, zip: string | null): string | null {
     if (p3 === "110" || p3 === "111" || p3 === "113" || p3 === "114" || p3 === "116") return "Queens";
   }
   return null;
+}
+
+function buildOperatorUpsertStatement(
+  db: D1Database,
+  platformId: string,
+  listingKey: string,
+  id: string,
+  item: OperatorListing,
+  today: string,
+): D1PreparedStatement {
+  const zip = extractNycZip(item.addressRaw, item.zipHint);
+  const borough = inferBorough(item.addressRaw, zip);
+  const addressNormalised = item.addressRaw.replace(/\s+/g, " ").trim().toUpperCase();
+  // Direct operators omit move-in dates on immediately vacant units, so absent dates default to immediate.
+  const availableImmediate = !item.availableDate || item.availableDate <= today ? 1 : 0;
+
+  return db
+    .prepare(
+      `INSERT INTO listings (
+         listing_key, platform_id, platform_listing_id, listing_url, bbl, geo_valid,
+         address_raw, address_normalised, unit, borough, zip, rent, beds, baths, sqft,
+         lister_name, lister_role, apply_url, available_date, available_immediate,
+         fees_as_stated, availability_tier, status, first_seen, last_seen, episode_count
+       ) VALUES (?, ?, ?, ?, NULL, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'manager', ?, ?, ?, ?, 'operator-confirmed', 'active', ?, ?, 1)
+       ON CONFLICT(listing_key) DO UPDATE SET
+         listing_url = excluded.listing_url,
+         address_raw = excluded.address_raw,
+         address_normalised = excluded.address_normalised,
+         unit = excluded.unit,
+         borough = excluded.borough,
+         zip = excluded.zip,
+         rent = excluded.rent,
+         beds = excluded.beds,
+         baths = excluded.baths,
+         sqft = excluded.sqft,
+         lister_name = excluded.lister_name,
+         apply_url = excluded.apply_url,
+         available_date = excluded.available_date,
+         available_immediate = excluded.available_immediate,
+         fees_as_stated = excluded.fees_as_stated,
+         availability_tier = 'operator-confirmed',
+         ${MARK_LISTING_SEEN_SQL}`,
+    )
+    .bind(
+      listingKey,
+      platformId,
+      id,
+      item.listingUrl,
+      item.addressRaw,
+      addressNormalised,
+      item.unit ?? null,
+      borough,
+      zip,
+      item.rent,
+      item.beds,
+      item.baths ?? null,
+      item.sqft ?? null,
+      item.listerName,
+      item.listingUrl,
+      item.availableDate ?? null,
+      availableImmediate,
+      item.feesAsStated ?? null,
+      today,
+      today,
+    );
 }
 
 export async function syncOperatorListings(
@@ -213,65 +294,10 @@ export async function syncOperatorListings(
       continue;
     }
     seenKeys.add(listingKey);
-    const zip = extractNycZip(item.addressRaw, item.zipHint);
-    const borough = inferBorough(item.addressRaw, zip);
-    const addressNormalised = item.addressRaw.replace(/\s+/g, " ").trim().toUpperCase();
-    const availableImmediate = !item.availableDate || item.availableDate <= today ? 1 : 0;
-
     recordsUpserted += 1;
-    if (options.dryRun) continue;
-
-    statements.push(
-      db
-        .prepare(
-          `INSERT INTO listings (
-             listing_key, platform_id, platform_listing_id, listing_url, bbl, geo_valid,
-             address_raw, address_normalised, unit, borough, zip, rent, beds, baths, sqft,
-             lister_name, lister_role, apply_url, available_date, available_immediate,
-             fees_as_stated, availability_tier, status, first_seen, last_seen, episode_count
-           ) VALUES (?, ?, ?, ?, NULL, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'manager', ?, ?, ?, ?, 'operator-confirmed', 'active', ?, ?, 1)
-           ON CONFLICT(listing_key) DO UPDATE SET
-             listing_url = excluded.listing_url,
-             address_raw = excluded.address_raw,
-             address_normalised = excluded.address_normalised,
-             unit = excluded.unit,
-             borough = excluded.borough,
-             zip = excluded.zip,
-             rent = excluded.rent,
-             beds = excluded.beds,
-             baths = excluded.baths,
-             sqft = excluded.sqft,
-             lister_name = excluded.lister_name,
-             apply_url = excluded.apply_url,
-             available_date = excluded.available_date,
-             available_immediate = excluded.available_immediate,
-             fees_as_stated = excluded.fees_as_stated,
-             availability_tier = 'operator-confirmed',
-             ${MARK_LISTING_SEEN_SQL}`,
-        )
-        .bind(
-          listingKey,
-          options.platformId,
-          id,
-          item.listingUrl,
-          item.addressRaw,
-          addressNormalised,
-          item.unit ?? null,
-          borough,
-          zip,
-          item.rent,
-          item.beds,
-          item.baths ?? null,
-          item.sqft ?? null,
-          item.listerName,
-          item.listingUrl,
-          item.availableDate ?? null,
-          availableImmediate,
-          item.feesAsStated ?? null,
-          today,
-          today,
-        ),
-    );
+    if (!options.dryRun) {
+      statements.push(buildOperatorUpsertStatement(db, options.platformId, listingKey, id, item, today));
+    }
   }
 
   if (options.closeMissing) {

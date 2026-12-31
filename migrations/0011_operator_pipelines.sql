@@ -1,12 +1,12 @@
--- Seed five direct no-fee NYC residential operator pipelines ported from round-2 recipes.
+-- Register five direct no-fee NYC residential operator Cloudflare Cron pipelines.
 
 INSERT OR IGNORE INTO ingestion_pipelines (
   pipeline_id, name, description, cadence, cadence_hours, enabled, source_url
 ) VALUES
   (
     'avalonbay-communities',
-    'AvalonBay Communities (Direct)',
-    'Daily unit-level sync of available NYC apartments and forward move-in dates from AvalonBay Communities.',
+    'AvalonBay Communities',
+    'Syncs available no-fee NYC apartments and move-in dates daily.',
     'daily',
     24,
     1,
@@ -14,8 +14,8 @@ INSERT OR IGNORE INTO ingestion_pipelines (
   ),
   (
     'rockrose',
-    'Rockrose Development (Direct)',
-    'Daily availability sync of direct no-fee apartments from Rockrose Development.',
+    'Rockrose Development',
+    'Syncs available no-fee NYC apartments daily.',
     'daily',
     24,
     1,
@@ -23,8 +23,8 @@ INSERT OR IGNORE INTO ingestion_pipelines (
   ),
   (
     'related-rentals',
-    'Related Rentals (Direct)',
-    'Daily NYC availability sync of direct no-fee apartments and move-in dates from Related Rentals.',
+    'Related Rentals',
+    'Syncs available no-fee NYC apartments and move-in dates daily.',
     'daily',
     24,
     1,
@@ -32,8 +32,8 @@ INSERT OR IGNORE INTO ingestion_pipelines (
   ),
   (
     'stonehenge-nyc',
-    'Stonehenge NYC (Direct)',
-    'Daily JSON-LD availability sync of direct no-fee apartments from Stonehenge NYC.',
+    'Stonehenge NYC',
+    'Syncs available no-fee NYC apartments daily.',
     'daily',
     24,
     1,
@@ -41,8 +41,8 @@ INSERT OR IGNORE INTO ingestion_pipelines (
   ),
   (
     'udr',
-    'UDR NYC Apartments (Direct)',
-    'Daily floor-plan availability sync across UDR New York City apartment communities.',
+    'UDR NYC Apartments',
+    'Syncs available no-fee NYC floor plans and move-in dates daily.',
     'daily',
     24,
     1,
