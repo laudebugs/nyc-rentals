@@ -5,11 +5,13 @@ import { SkipLink } from "../../components/SkipLink";
 import { useTheme } from "../../components/ThemeProvider";
 import { type NavPage, TopNav } from "../../components/TopNav";
 import { LOOKS, type Look } from "../../lib/theme";
+import { RemovalToast } from "./RemovalToast";
 
 const PAGES: readonly NavPage[] = [
   { label: "Search", href: "/", icon: "search" },
   { label: "Affordable", href: "/affordable", icon: "key" },
   { label: "Managers", href: "/managers", icon: "person" },
+  { label: "Saved", href: "/saved", icon: "bookmark" },
   { label: "Terms", href: "/terms", icon: "book" },
 ];
 const LOOK_ICONS = { light: "sun", dark: "moon", auto: "auto" } as const;
@@ -46,6 +48,7 @@ export function AppPage({ currentHref, className = "", children }: AppPageProps)
       <main id="main" className={className}>
         {children}
       </main>
+      <RemovalToast />
       <BottomBar label="Main pages, at the bottom" pages={PAGES} currentHref={currentHref} />
     </div>
   );

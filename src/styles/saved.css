@@ -1,0 +1,169 @@
+/* Saving a building, and the page of saved ones. */
+.building-row.can-save {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px;
+  align-items: start;
+}
+.ui .building-row.can-save > button {
+  width: calc(100% + 8px);
+  margin-right: 0;
+}
+.save-mark {
+  padding-top: 4px;
+}
+.ui .save-mark .btn.save[aria-pressed="true"] {
+  border-color: transparent;
+}
+/* The buttons sit at the edge of the list, where a centered tip would be cut off. */
+.save-mark .tip {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+.save-building {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.save-building .pop {
+  min-width: 170px;
+}
+.toast-place {
+  position: fixed;
+  z-index: 40;
+  inset: auto 16px 24px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.toast-place > * {
+  pointer-events: auto;
+}
+.saved-month {
+  margin-top: 28px;
+}
+.saved-month h2 {
+  font-size: var(--t-section);
+  letter-spacing: -0.015em;
+}
+.saved-month h2 .soft {
+  font-weight: 400;
+}
+.saved-month > .note {
+  max-width: 80ch;
+}
+.saved-month .building-rows {
+  margin-top: 10px;
+  border-top: 1px solid var(--ink);
+}
+.saved-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 32px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.saved-row .name {
+  font-size: var(--t-row);
+  font-weight: 600;
+}
+.ui .saved-row a.name,
+.ui .compare-head a.name {
+  color: var(--ink);
+}
+.saved-what > .note {
+  display: block;
+}
+.saved-note {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  max-width: 60ch;
+}
+.saved-note > p {
+  margin-top: 6px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.saved-note > .field {
+  width: 100%;
+  margin-top: 8px;
+}
+.ui .saved-note > .btn.text {
+  margin-left: -8px;
+}
+.saved-plan {
+  display: grid;
+  grid-template-columns: 170px 140px auto auto;
+  gap: 8px 16px;
+  align-items: end;
+  align-self: start;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.compare-full p {
+  margin-top: 16px;
+  font-weight: 600;
+}
+.saved .compare {
+  margin-top: 20px;
+}
+.saved .compare :is(th, td) {
+  vertical-align: top;
+  min-width: 190px;
+  overflow-wrap: anywhere;
+}
+.saved .compare :is(th, td):first-child {
+  position: sticky;
+  left: 0;
+  background: var(--paper);
+  min-width: 150px;
+  overflow-wrap: normal;
+}
+.saved .compare td {
+  font-weight: 500;
+}
+.saved .compare .contact-links {
+  display: grid;
+}
+.compare-head {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+/* The home takes the width of its column, and never sets it. */
+.compare-head .pop {
+  width: 0;
+  min-width: 100%;
+}
+.ui .compare-head > .btn.text {
+  margin-left: -8px;
+}
+@media (max-width: 1000px) {
+  .saved-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 600px) {
+  .saved-plan {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+  }
+  .saved-plan > .btn {
+    justify-self: end;
+  }
+  .toast-place {
+    bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+  .saved .compare :is(th, td) {
+    min-width: 148px;
+  }
+  .saved .compare :is(th, td):first-child {
+    min-width: 104px;
+    width: 104px;
+  }
+}

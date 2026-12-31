@@ -8,6 +8,8 @@ import type {
   RentBenchmarkItem,
   RentTrendPoint,
 } from "../../shared/types";
+import { formatBeds } from "../explorer/search";
+import { countOf } from "../lib/count";
 
 const FEWEST_YEARS = 3;
 
@@ -113,4 +115,13 @@ export function describeOpening({ availableImmediate, availableDate, moveOutDate
   if (availableImmediate || (availableDate && availableDate <= today)) return "Free now";
   if (availableDate) return `Opens ${formatDay(availableDate)}`;
   return moveOutDate ? `Tenant leaves ${formatDay(moveOutDate)}` : "Opening day not stated";
+}
+
+export function describeSize({ beds, baths, sqft }: BuildingListingItem): string {
+  const parts = [
+    beds === null ? "Size not stated" : formatBeds(beds),
+    baths !== null && countOf(baths, "bath", "baths"),
+    sqft !== null && countOf(sqft, "sq ft", "sq ft"),
+  ];
+  return parts.filter(Boolean).join(", ");
 }

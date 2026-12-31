@@ -92,7 +92,10 @@ export function Renting() {
         <Part title="CompareTable">
           <CompareTable
             label="Compare two homes"
-            homes={["250 West 50 St, 08J", "10 Barclay St, 38F"]}
+            homes={[
+              { id: "250", name: "250 West 50 St, 08J" },
+              { id: "10", name: "10 Barclay St, 38F" },
+            ]}
             rows={[
               { label: "Rent", icon: "rent", values: ["$4,574", "$4,595"], best: { index: 0, label: "Lowest" } },
               { label: "Nearest train", icon: "train", values: ["1 min", "1 min"] },

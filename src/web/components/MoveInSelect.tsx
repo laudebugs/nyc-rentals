@@ -1,0 +1,26 @@
+import { Select } from "../../components/Select";
+import { formatMonth } from "../../lib/days";
+import { moveInMonths } from "../building/inquiry";
+import { todayInNewYork } from "../lib/today";
+import type { SavedBuilding } from "../state/shortlist";
+import { changeSaved } from "../state/useShortlist";
+
+const NO_MONTH = "";
+
+/** The month to move into a saved building. A month that has passed stays in the list until another is picked. */
+export function MoveInSelect({ saved, hasVisibleLabel }: { saved: SavedBuilding; hasVisibleLabel?: boolean }) {
+  const months = moveInMonths(todayInNewYork());
+  const all = saved.moveIn && !months.includes(saved.moveIn) ? [saved.moveIn, ...months] : months;
+  return (
+    <Select
+      label="Move in"
+      hasVisibleLabel={hasVisibleLabel}
+      choices={[
+        { value: NO_MONTH, label: "No month yet" },
+        ...all.map((month) => ({ value: month, label: formatMonth(month) })),
+      ]}
+      value={saved.moveIn ?? NO_MONTH}
+      onChange={(month) => changeSaved(saved.bbl, { moveIn: month || null })}
+    />
+  );
+}
