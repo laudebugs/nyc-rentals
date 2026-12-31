@@ -6,6 +6,7 @@ import { type AdminRouteEnv, handleAdminRoute } from "../../src/worker/api/admin
 import { runDuePipelines, runPipelineById } from "../../src/worker/ingest/runner";
 import { createPdf } from "./create-pdf";
 import { type CityRow, createFakeCityFetch } from "./fake-city-data";
+import { matchOperatorFixtureResponse } from "./operator-fixtures";
 import { createMigratedDb, createSqliteD1Adapter } from "./sqlite-d1";
 
 function createDbWithOneBuilding(): DatabaseSync {
@@ -377,6 +378,8 @@ function createMockUpstreamFetch(options: { failAcris?: boolean } = {}): typeof 
         { status: 200, headers: { "content-type": "application/json" } },
       );
     }
+    const operatorRes = matchOperatorFixtureResponse(url);
+    if (operatorRes) return operatorRes;
     return new Response("Not mocked", { status: 404 });
   };
 }
@@ -430,7 +433,7 @@ describe("Ingestion runner & /api/admin endpoints", () => {
       fetchImpl: createMockUpstreamFetch(),
       nowMs,
     });
-    expect(runs).toHaveLength(7);
+    expect(runs).toHaveLength(12);
     expect(runs.every((r) => r.status === "succeeded")).toBe(true);
 
     // 1. NYCHDC re-rentals (multi-page JSON API + the notice as fallback lottery_url)
@@ -580,18 +583,18 @@ describe("Ingestion runner & /api/admin endpoints", () => {
       fetchImpl: createMockUpstreamFetch({ failAcris: true }),
       nowMs: Date.parse("2026-12-31T07:00:00Z"),
     });
-    expect(runs).toHaveLength(7);
+    expect(runs).toHaveLength(12);
     const failed = runs.filter((r) => r.status === "failed");
     const succeeded = runs.filter((r) => r.status === "succeeded");
     expect(failed.map((r) => r.pipelineId)).toEqual(["acris-recent-deeds"]);
-    expect(succeeded).toHaveLength(6);
+    expect(succeeded).toHaveLength(11);
 
     // GET /api/admin/overview
     const overviewReq = new Request("http://localhost:3000/api/admin/overview");
     const overviewRes = await handleAdminRoute(overviewReq, env);
     expect(overviewRes.status).toBe(200);
     const overview = (await overviewRes.json()) as AdminOverviewResponse;
-    expect(overview.summary.totalPipelines).toBe(7);
+    expect(overview.summary.totalPipelines).toBe(12);
     expect(overview.summary.failingPipelines).toBe(1);
     expect(overview.sources.length).toBeGreaterThanOrEqual(5);
 
@@ -600,7 +603,7 @@ describe("Ingestion runner & /api/admin endpoints", () => {
     const pipelinesRes = await handleAdminRoute(pipelinesReq, env);
     expect(pipelinesRes.status).toBe(200);
     const pipelinesBody = (await pipelinesRes.json()) as { pipelines: IngestionPipelineItem[] };
-    expect(pipelinesBody.pipelines).toHaveLength(7);
+    expect(pipelinesBody.pipelines).toHaveLength(12);
 
     // GET /api/admin/runs?pipeline_id=acris-recent-deeds&status=failed
     const runsReq = new Request(
