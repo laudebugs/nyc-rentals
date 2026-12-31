@@ -1,6 +1,6 @@
 import type { AreaListingItem, AreaListingsResponse } from "../../shared/types";
-import { badRequest, jsonResponse, parseOptionalIntParam, parseOptionalMonthParam } from "./http";
-import { nullableNumber, nullableString } from "./query-helpers";
+import { badRequest, jsonResponse, parseOptionalEnumParam, parseOptionalIntParam, parseOptionalMonthParam } from "./http";
+import { nullableNumber, nullableString, OPENING_WINDOW_KEYS, openingClause } from "./query-helpers";
 
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 200;
@@ -41,6 +41,8 @@ export async function handleAreaListings(request: Request, db: D1Database, omitB
   if (!beds.ok) return badRequest(beds.error, omitBody);
   const moveInMonth = parseOptionalMonthParam(params, "moveInMonth");
   if (!moveInMonth.ok) return badRequest(moveInMonth.error, omitBody);
+  const opens = parseOptionalEnumParam(params, "opens", OPENING_WINDOW_KEYS);
+  if (!opens.ok) return badRequest(opens.error, omitBody);
   const limit = parseOptionalIntParam(params, "limit", { min: 1, max: MAX_LIMIT });
   if (!limit.ok) return badRequest(limit.error, omitBody);
   const offset = parseOptionalIntParam(params, "offset", { min: 0 });
@@ -85,6 +87,8 @@ export async function handleAreaListings(request: Request, db: D1Database, omitB
     binds.push(moveInMonth.value, moveInMonth.value);
   }
 
+  if (opens.value) clauses.push(openingClause("", opens.value));
+
   const whereSql = `WHERE ${clauses.join(" AND ")}`;
   const effectiveLimit = limit.value ?? DEFAULT_LIMIT;
   const effectiveOffset = offset.value ?? 0;
@@ -101,7 +105,7 @@ export async function handleAreaListings(request: Request, db: D1Database, omitB
                 fees_as_stated, status
          FROM listings
          ${whereSql}
-         ORDER BY available_date ASC, rent ASC
+         ORDER BY available_date IS NULL, available_date ASC, rent ASC
          LIMIT ? OFFSET ?`,
       )
       .bind(...binds, effectiveLimit, effectiveOffset)

@@ -7,7 +7,7 @@
  * Usage:
  *   node scripts/ingest/ingest_enrichment.mjs --research-dir <path> --out-dir <path> [--reference-date YYYY-MM-DD]
  */
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { assertAllowedSourceUrl, parseNoticeText } from "../recipes/run-recipe.mjs";
@@ -146,6 +146,11 @@ function emptyAffordablePathway(overrides) {
     waiting_list: 0,
     income_min: null,
     income_max: null,
+    rent_min: null,
+    rent_max: null,
+    bed_sizes: null,
+    min_age: null,
+    adapted_for: null,
     reserved_for: null,
     apply_email: null,
     apply_phone: null,
@@ -282,6 +287,14 @@ export function transformNychaRows(rows, retrievedOn = DEFAULT_REFERENCE_DATE) {
   return [...byBbl.values()];
 }
 
+/** Turns ["1-Bedroom", "Studio"] into "|0|1|", the form the API filters on. */
+function encodeBedSizes(bedOptions) {
+  const sizes = (bedOptions ?? [])
+    .map((option) => (/studio/i.test(option) ? 0 : Number.parseInt(option, 10)))
+    .filter(Number.isInteger);
+  return sizes.length ? `|${[...new Set(sizes)].sort((a, b) => a - b).join("|")}|` : null;
+}
+
 function resolveNoticeFields(item, noticeText) {
   if (noticeText !== undefined && noticeText !== null) {
     return parseNoticeText(noticeText, item.accessibility);
@@ -308,7 +321,7 @@ export function transformNychdcRerental(item, options = {}) {
     pathway_id: stableId("hdc", item.listingKey ?? item.platformListingId ?? item.addressRaw ?? ""),
     bbl: matchedBbl,
     pathway_kind: "nychdc-rerental",
-    project_name: item.buildingName ?? item.title ?? null,
+    project_name: item.displayName ?? item.buildingName ?? item.title ?? null,
     address_raw: item.addressRaw ? String(item.addressRaw).trim() : null,
     borough: item.borough ? normalizeBorough(item.borough) : null,
     zip: item.zip ? String(item.zip).trim() : null,
@@ -318,6 +331,11 @@ export function transformNychdcRerental(item, options = {}) {
     waiting_list: notice.waiting_list,
     income_min: notice.income_min,
     income_max: notice.income_max,
+    rent_min: parseOptionalInt(item.rentMin),
+    rent_max: parseOptionalInt(item.rentMax),
+    bed_sizes: encodeBedSizes(item.bedOptions),
+    min_age: item.minAge ?? parseOptionalInt(Number.parseInt(item.ageRestriction, 10) || null),
+    adapted_for: item.adaptedFor ?? item.accessibility ?? null,
     reserved_for: notice.reserved_for,
     apply_email: notice.apply_email,
     apply_phone: notice.apply_phone,
@@ -448,8 +466,13 @@ async function runCli() {
     ...transformNychaRows(await readJsonlIfExists(join(enrichDir, "nycha-bbls.jsonl")), opts.referenceDate),
   );
 
+  // Facts read by hand from the notices, for the listings whose notice text was not collected.
+  const { notices } = JSON.parse(readFileSync(new URL("./nychdc-notice-facts.json", import.meta.url), "utf8"));
+  const noticeFactsByKey = new Map(notices.map((facts) => [facts.listingKey, facts]));
+
   const amenitiesByBbl = new Map();
-  for (const item of await readJsonlIfExists(join(enrichDir, "nychdc-rerentals.jsonl"))) {
+  for (const row of await readJsonlIfExists(join(enrichDir, "nychdc-rerentals.jsonl"))) {
+    const item = { ...row, ...noticeFactsByKey.get(row.listingKey) };
     const noticeText = noticeTextByKey.get(item.listingKey) ?? noticeTextByKey.get(item.platformListingId);
     const pathway = transformNychdcRerental(item, { validBbls, noticeText, retrievedOn: opts.referenceDate });
     pathways.push(pathway);

@@ -41,10 +41,18 @@ export interface BuildingClusterItem {
   maxRent: number | null;
 }
 
+/** Counts over every building that passes the filters, not only the page of them that is sent. */
+export interface BuildingSearchSummary {
+  rentStabilized: number;
+  withListings: number;
+  withContact: number;
+}
+
 export type BuildingSearchResponse =
   | {
       mode: "clusters";
       total: number;
+      summary: BuildingSearchSummary;
       limit: number;
       offset: number;
       clusters: BuildingClusterItem[];
@@ -52,6 +60,7 @@ export type BuildingSearchResponse =
   | {
       mode: "buildings";
       total: number;
+      summary: BuildingSearchSummary;
       limit: number;
       offset: number;
       buildings: BuildingSearchItem[];
@@ -224,6 +233,16 @@ export interface AffordableOpportunityItem {
   waitingList: boolean;
   incomeMin: number | null;
   incomeMax: number | null;
+  rentMin: number | null;
+  rentMax: number | null;
+  /** Bedroom counts on offer, 0 for a studio. Empty when the source does not say. */
+  bedSizes: number[];
+  minAge: number | null;
+  /** What some of the homes are adapted for. `reservedFor` holds it when every home is. */
+  adaptedFor: string | null;
+  /** From the matched building. Null when no building matched. */
+  latitude: number | null;
+  longitude: number | null;
   reservedFor: string | null;
   applyEmail: string | null;
   applyPhone: string | null;

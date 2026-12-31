@@ -307,7 +307,9 @@ export async function handleBuildingDetail(bbl: string, db: D1Database, omitBody
       entities,
       leasingPortals.map((p) => p.firmName ?? ""),
     ),
-    affordablePathways: (rows.affordableRows.results ?? []).map(mapAffordablePathwayRow),
+    affordablePathways: (rows.affordableRows.results ?? []).map((row) =>
+      mapAffordablePathwayRow({ ...row, latitude: building.latitude, longitude: building.longitude }),
+    ),
     freshness: rows.freshnessRow
       ? {
           amenities: parseJsonStringArray(nullableString(rows.freshnessRow.amenities_json)),

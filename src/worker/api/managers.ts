@@ -54,7 +54,7 @@ export async function handleManagerDetail(slug: string, db: D1Database, omitBody
   const aliases = parseJsonStringArray(nullableString(matchedPolicy.aliases_json));
   const targetNormNames = new Set([manager.entityName, ...aliases].map(normalizeCompareName).filter(Boolean));
 
-  const [portalRows, entityRows] = await Promise.all([
+  const [portalRows, agentRows] = await Promise.all([
     db
       .prepare(
         `SELECT b.bbl, b.borough, b.address, b.latitude, b.longitude, b.units_res, p.portal_url, p.firm_name
@@ -65,27 +65,30 @@ export async function handleManagerDetail(slug: string, db: D1Database, omitBody
       )
       .all<Record<string, unknown>>(),
     db
-      .prepare(
-        `SELECT DISTINCT b.bbl, b.borough, b.address, b.latitude, b.longitude, b.units_res, NULL AS portal_url, e.display_name
-         FROM building_entities be
-         JOIN entities e ON e.entity_id = be.entity_id
-         JOIN buildings b ON b.bbl = be.bbl
-         WHERE e.entity_kind = 'agent'
-         ORDER BY b.units_res DESC`,
-      )
-      .all<Record<string, unknown>>(),
+      .prepare("SELECT entity_id, display_name FROM entities WHERE entity_kind = 'agent'")
+      .all<{ entity_id: string; display_name: string }>(),
   ]);
-
   const matchingPortals = (portalRows.results ?? []).filter((row) =>
     targetNormNames.has(normalizeCompareName(nullableString(row.firm_name))),
   );
-  const matchingEntities = (entityRows.results ?? []).filter((row) =>
-    targetNormNames.has(normalizeCompareName(nullableString(row.display_name))),
-  );
+  // One firm is registered under a few spellings. Their ids go in as JSON because D1 allows only 100 bound values.
+  const agentIds = (agentRows.results ?? [])
+    .filter((row) => targetNormNames.has(normalizeCompareName(row.display_name)))
+    .map((row) => row.entity_id);
+  const entityRows = await db
+    .prepare(
+      `SELECT DISTINCT b.bbl, b.borough, b.address, b.latitude, b.longitude, b.units_res, NULL AS portal_url
+       FROM building_entities be
+       JOIN buildings b ON b.bbl = be.bbl
+       WHERE be.entity_id IN (SELECT value FROM json_each(?))
+       ORDER BY b.units_res DESC`,
+    )
+    .bind(JSON.stringify(agentIds))
+    .all<Record<string, unknown>>();
 
   // Portal rows must precede entity rows so a known portalUrl takes precedence over NULL.
   const byBbl = new Map<string, ManagerDetailResponse["buildings"][number]>();
-  for (const row of [...matchingPortals, ...matchingEntities]) {
+  for (const row of [...matchingPortals, ...(entityRows.results ?? [])]) {
     const bbl = String(row.bbl);
     if (byBbl.has(bbl)) continue;
     byBbl.set(bbl, {

@@ -14,6 +14,21 @@ export const AMI_COLUMNS: Record<string, string> = {
 export const TRANSIT_MODES = new Set(["subway", "bus", "rail", "ferry", "citibike"]);
 export const BUS_CLASSES = new Set(["local", "sbs", "express"]);
 
+/** When a home opens, as how far from today. `soon` also holds the homes that are open already. */
+const OPENING_WINDOWS: Record<string, string> = {
+  soon: "<= date('now', '+1 month')",
+  "1-3": "BETWEEN date('now', '+1 month', '+1 day') AND date('now', '+3 months')",
+  "3-6": "BETWEEN date('now', '+3 months', '+1 day') AND date('now', '+6 months')",
+};
+export const OPENING_WINDOW_KEYS = new Set(Object.keys(OPENING_WINDOWS));
+
+/** The SQL that keeps the listings of one window. A listing without any date passes none of them. */
+export function openingClause(prefix: string, window: string): string {
+  const col = (name: string) => (prefix ? `${prefix}.${name}` : name);
+  const opensInWindow = `COALESCE(${col("available_date")}, ${col("move_out_date")}) ${OPENING_WINDOWS[window]}`;
+  return window === "soon" ? `(${col("available_immediate")} = 1 OR ${opensInWindow})` : opensInWindow;
+}
+
 export function nullableString(value: unknown): string | null {
   return value == null ? null : String(value);
 }
@@ -125,6 +140,13 @@ export function mapAffordablePathwayRow(row: Record<string, unknown>): Affordabl
     waitingList: Number(row.waiting_list) === 1,
     incomeMin: nullableNumber(row.income_min),
     incomeMax: nullableNumber(row.income_max),
+    rentMin: nullableNumber(row.rent_min),
+    rentMax: nullableNumber(row.rent_max),
+    bedSizes: (nullableString(row.bed_sizes) ?? "").split("|").filter(Boolean).map(Number),
+    minAge: nullableNumber(row.min_age),
+    adaptedFor: nullableString(row.adapted_for),
+    latitude: nullableNumber(row.latitude),
+    longitude: nullableNumber(row.longitude),
     reservedFor: nullableString(row.reserved_for),
     applyEmail: nullableString(row.apply_email),
     applyPhone: nullableString(row.apply_phone),
