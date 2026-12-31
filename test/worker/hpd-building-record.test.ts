@@ -56,6 +56,9 @@ const bedbugReport = (columns: CityRow): CityRow => ({
   ...columns,
 });
 
+const datedBedbugReport = (columns: CityRow): CityRow =>
+  bedbugReport({ filling_period_end_date: "2026-10-31", ...columns });
+
 let db: DatabaseSync;
 
 beforeEach(() => {
@@ -285,6 +288,39 @@ describe("daily HPD building record", () => {
       complaints_checked_at: "2027-01-01",
       bedbug_checked_at: "2027-01-01",
     });
+  });
+
+  it("updates a row when only its bedbug report is new, or only the report's year", async () => {
+    addBuildings([registered(BBL, HPD_ID)]);
+    const report = (year: number) => bedbugReport({ filling_period_end_date: `${year}-10-31` });
+    await runPipeline({});
+    await runPipeline({ "wz6d-d3jb": [report(2025)] });
+    expect(readRecord(BBL)).toMatchObject({ bedbug_infested_units: 0, bedbug_filing_year: 2025 });
+    await runPipeline({ "wz6d-d3jb": [report(2025), report(2026)] });
+    expect(readRecord(BBL)).toMatchObject({ bedbug_infested_units: 0, bedbug_filing_year: 2026 });
+  });
+
+  it.each([
+    ["wvxf-dwi5", violation, "The city sent 1 open violations, but the table holds 3"],
+    ["ygpa-z7cr", heatProblem, "The city sent 1 heat complaints, but the table holds 3"],
+    ["wz6d-d3jb", datedBedbugReport, "The city sent 1 buildings with a bedbug report, but the table holds 3"],
+  ] as const)("keeps the old rows when %s suddenly holds less than half", async (datasetId, cityRow, errorMessage) => {
+    const buildings = ["100", "101", "102"].map((id) => registered(`1000010${id}`, id));
+    addBuildings(buildings);
+    const rows = buildings.map(({ bbl, hpd_building_id: id }) =>
+      cityRow({ bbl, [datasetId === "wvxf-dwi5" ? "buildingid" : "building_id"]: String(id) }),
+    );
+    await runPipeline({ [datasetId]: rows });
+    const before = readRecords();
+
+    const run = await runPipeline({ [datasetId]: rows.slice(0, 1) }, { now: "2027-01-01T07:00:00Z" });
+
+    expect(run).toMatchObject({ status: "failed", errorMessage });
+    expect(readRecords()).toEqual(before);
+  });
+
+  it("fails when there are no buildings", async () => {
+    expect(await runPipeline({})).toMatchObject({ status: "failed", errorMessage: "The buildings table is empty" });
   });
 
   it("dates an evening run with New York's day, and looks back one year from it", async () => {

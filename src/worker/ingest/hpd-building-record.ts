@@ -288,6 +288,37 @@ async function fetchCityFindings(
   return findings;
 }
 
+/**
+ * Fails when a total is less than half of what the table holds. The city then sent only part of a dataset, and the
+ * buildings without rows would get counts of 0.
+ */
+async function assertNoSharpDrop(db: D1Database, findings: CityFindings): Promise<void> {
+  const stored = await db
+    .prepare(
+      `SELECT TOTAL(open_violations_total) AS violations, TOTAL(heat_complaints_12m) AS complaints,
+              COUNT(bedbug_filing_year) AS bedbug_buildings
+       FROM building_record`,
+    )
+    .first<{ violations: number; complaints: number; bedbug_buildings: number }>();
+  if (!stored) return;
+
+  let violations = 0;
+  for (const counts of findings.violations.values()) violations += counts.total;
+  let complaints = 0;
+  for (const count of findings.heatComplaints.values()) complaints += count;
+
+  const totals = [
+    { name: "open violations", found: violations, stored: stored.violations },
+    { name: "heat complaints", found: complaints, stored: stored.complaints },
+    { name: "buildings with a bedbug report", found: findings.bedbugReports.size, stored: stored.bedbug_buildings },
+  ];
+  for (const total of totals) {
+    if (total.found < total.stored / 2) {
+      throw new Error(`The city sent ${total.found} ${total.name}, but the table holds ${total.stored}`);
+    }
+  }
+}
+
 function toRecord({ bbl, isRegistered }: Building, findings: CityFindings): BuildingRecord {
   if (!isRegistered) {
     // No counts, so the page says "no record" and never "none".
@@ -360,7 +391,9 @@ async function writeRecords(
 export const runHpdBuildingRecord: PipelineHandler = async (ctx) => {
   const checkedOn = dateInNewYork(ctx.nowIso);
   const buildings = await loadBuildings(ctx.db);
+  if (buildings.length === 0) throw new Error("The buildings table is empty");
   const findings = await fetchCityFindings(ctx.fetchImpl, createBblFinder(buildings), checkedOn);
+  await assertNoSharpDrop(ctx.db, findings);
   if (!ctx.dryRun) await writeRecords(ctx.db, buildings, findings, checkedOn);
 
   const registeredCount = buildings.filter((building) => building.isRegistered).length;

@@ -46,14 +46,14 @@ One daily run of `hpd-building-record` refreshes all 172,630 buildings, with the
 
 - [x] Measure the city's answers, and D1's count of written rows.
 - [x] Change the pipeline and its tests.
-- [ ] Run it on live city data against a scratch database, and compare every row with the importer.
+- [x] Run it on live city data against a scratch database, and compare every row with the importer.
 
 ## Edge cases (must be covered)
 
 | Input | Expected |
 |---|---|
 | An answer that arrives in pieces | Lines cut between two pieces are read whole |
-| An answer that is cut off in a line, an empty dataset, or a line that the parser does not support | The run fails and writes nothing |
+| An answer that is cut off in a line, a dataset that is empty or half gone, or a line that the parser does not support | The run fails and writes nothing |
 | One dataset fails | The run fails and writes nothing |
 | A building whose counts did not change | New dates, and the counts are not rewritten |
 | More buildings than one write holds | All are written |
