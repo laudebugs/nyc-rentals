@@ -61,11 +61,15 @@ describe("Cloudflare Access JWT verification", () => {
     const publicJwk = (await crypto.subtle.exportKey("jwk", pair.publicKey)) as JsonWebKey & { kid?: string };
     publicJwk.kid = "test-kid-1";
 
-    const mockFetch: typeof fetch = async () =>
-      new Response(JSON.stringify({ keys: [publicJwk] }), {
+    const mockFetch: typeof fetch = async function strictJwksFetch(this: unknown) {
+      if (this !== undefined && this !== globalThis) {
+        throw new TypeError("Illegal invocation");
+      }
+      return new Response(JSON.stringify({ keys: [publicJwk] }), {
         status: 200,
         headers: { "content-type": "application/json" },
       });
+    };
 
     const env = { CF_ACCESS_TEAM_DOMAIN: "taji-test.cloudflareaccess.com", CF_ACCESS_AUD: "aud-tag-123" };
     const nowMs = Date.parse("2026-12-31T12:00:00Z");
@@ -233,21 +237,43 @@ const CITY_ROWS = {
 
 function createMockUpstreamFetch(options: { failAcris?: boolean } = {}): typeof fetch {
   const cityFetch = createFakeCityFetch(CITY_ROWS);
-  return async (input) => {
+  // Mirrors Cloudflare Workers' native `fetch`, which throws Illegal invocation if called as a method on a context object.
+  return async function strictWorkerFetch(this: unknown, input) {
+    if (this !== undefined && this !== globalThis) {
+      throw new TypeError("Illegal invocation: function called with incorrect `this` reference.");
+    }
     const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
     if (url.includes("nychdc.com/api/re-rentals")) {
-      return Response.json({
-        json: [
-          {
-            nid: "9001",
-            title: "Harlem River Towers",
-            address: "100 W 145th St, New York, NY 10039",
-            borough: "Manhattan",
-            pdf: "/sites/default/files/9001.pdf",
-          },
-        ],
-        pagination: { "page-count": 1 },
-      });
+      const page = new URL(url).searchParams.get("current-page") ?? "1";
+      const pageJson =
+        page === "1"
+          ? [
+              {
+                nid: "9001",
+                title: "Harlem River Towers",
+                address: "100 W 145th St, New York, NY 10039",
+                borough: "Manhattan",
+                lat: "40.8211",
+                lng: "-73.9389",
+                size: ["1BR", "2BR"],
+                pdf: "/sites/default/files/9001.pdf",
+              },
+            ]
+          : [
+              {
+                nid: "9002",
+                title: "River Rock Apartments",
+                address: "200 Kent Ave, Brooklyn, NY 11249",
+                borough: "Brooklyn",
+              },
+            ];
+      return new Response(
+        JSON.stringify({
+          pagination: { "page-count": 2, "total-results": 2 },
+          json: pageJson,
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
     }
     if (url.includes("station_information.json")) {
       return new Response(
@@ -385,11 +411,21 @@ describe("Ingestion runner & /api/admin endpoints", () => {
     expect(runs).toHaveLength(6);
     expect(runs.every((r) => r.status === "succeeded")).toBe(true);
 
-    // 1. NYCHDC re-rentals (must set open_now = 1 so /api/affordable surfaces them)
+    // 1. NYCHDC re-rentals (multi-page JSON API + human-facing fallback lottery_url)
     const nychdcRow = db
       .prepare("SELECT project_name, open_now, borough FROM affordable_pathways WHERE pathway_kind = 'nychdc-rerental'")
       .get() as { project_name: string; open_now: number; borough: string };
     expect(nychdcRow).toEqual({ project_name: "Harlem River Towers", open_now: 1, borough: "Manhattan" });
+    const nychdcPage2 = db
+      .prepare(
+        "SELECT project_name, lottery_url, source_url FROM affordable_pathways WHERE project_name = 'River Rock Apartments'",
+      )
+      .get() as { project_name: string; lottery_url: string; source_url: string };
+    expect(nychdcPage2).toEqual({
+      project_name: "River Rock Apartments",
+      lottery_url: "https://www.nychdc.com/find-re-rentals",
+      source_url: "https://www.nychdc.com/find-re-rentals",
+    });
 
     // 2. Housing Connect lotteries (must read the city's unit counts, and preserve what the city does not publish)
     const hcRow = db
@@ -532,6 +568,7 @@ describe("Ingestion runner & /api/admin endpoints", () => {
     const runsBody = (await runsRes.json()) as { runs: IngestionRunItem[] };
     expect(runsBody.runs).toHaveLength(1);
     expect(runsBody.runs[0]?.errorMessage).toContain("HTTP 503");
+    expect(runsBody.runs[0]?.errorMessage).toContain("Upstream 503");
 
     // PATCH /api/admin/pipelines/:id toggle + cross-site mutation guard
     const csrfReq = new Request("http://localhost:3000/api/admin/pipelines/acris-recent-deeds", {
@@ -565,5 +602,19 @@ describe("Ingestion runner & /api/admin endpoints", () => {
     const badHaBody = (await badHaRes.json()) as { run: IngestionRunItem };
     expect(badHaBody.run.status).toBe("failed");
     expect(badHaBody.run.errorMessage).toContain("__PRELOADED_CONFIG__");
+
+    // Malformed JSON on HTTP 200 reports a clear Invalid JSON error
+    const badJsonReq = new Request("http://localhost:3000/api/admin/pipelines/citibike-stations/run", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ dryRun: false }),
+    });
+    const badJsonRes = await handleAdminRoute(badJsonReq, env, {
+      fetchImpl: async () => new Response("<html>not json</html>", { status: 200 }),
+    });
+    expect(badJsonRes.status).toBe(502);
+    const badJsonBody = (await badJsonRes.json()) as { run: IngestionRunItem };
+    expect(badJsonBody.run.status).toBe("failed");
+    expect(badJsonBody.run.errorMessage).toContain("Invalid JSON from");
   });
 });

@@ -1,8 +1,14 @@
 import { createHash } from "node:crypto";
 
+/**
+ * Standalone fetch signature with `this: void` so TypeScript rejects method calls like `ctx.fetchImpl(...)`,
+ * which throw `TypeError: Illegal invocation` against Cloudflare Workers' native `fetch`.
+ */
+export type StandaloneFetch = (this: void, input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+
 interface PipelineExecutionContext {
   db: D1Database;
-  fetchImpl: typeof fetch;
+  fetchImpl: StandaloneFetch;
   cursor: Record<string, unknown> | null;
   dryRun: boolean;
   nowIso: string;
@@ -22,7 +28,9 @@ export interface PipelineExecutionResult {
 export type PipelineHandler = (ctx: PipelineExecutionContext) => Promise<PipelineExecutionResult>;
 
 const D1_STATEMENT_CHUNK_SIZE = 50;
-export const FETCH_TIMEOUT_MS = 15_000;
+const FETCH_TIMEOUT_MS = 15_000;
+const ERROR_SNIPPET_MAX_CHARS = 160;
+const ERROR_SNIPPET_MAX_BYTES = 1024;
 
 export const BOROUGH_BY_CODE: Record<string, string> = {
   "1": "Manhattan",
@@ -31,6 +39,12 @@ export const BOROUGH_BY_CODE: Record<string, string> = {
   "4": "Queens",
   "5": "Staten Island",
 };
+
+/** Wraps native or injected `fetch` in an arrow function so `this` is never bound to a context object. */
+export function bindSafeFetch(raw?: typeof fetch): StandaloneFetch {
+  const fn = raw ?? fetch;
+  return (input, init) => fn(input, init);
+}
 
 export function toFiniteNumber(raw: unknown): number | null {
   if (typeof raw === "number" && Number.isFinite(raw)) return raw;
@@ -80,13 +94,82 @@ export async function runStatementChunks(db: D1Database, statements: D1PreparedS
   }
 }
 
-export async function fetchJson<T>(fetchImpl: typeof fetch, url: string): Promise<T> {
+function buildHeaders(defaults: Record<string, string>, overrides: Record<string, string> = {}): Headers {
+  const headers = new Headers(defaults);
+  for (const [key, value] of Object.entries(overrides)) {
+    headers.set(key, value);
+  }
+  return headers;
+}
+
+async function readBoundedErrorSnippet(response: Response): Promise<string> {
+  try {
+    if (response.body) {
+      const reader = response.body.getReader();
+      const { value } = await reader.read();
+      await reader.cancel().catch(() => undefined);
+      if (value) {
+        return new TextDecoder().decode(value.subarray(0, ERROR_SNIPPET_MAX_BYTES)).replace(/\s+/g, " ").trim();
+      }
+      return "";
+    }
+    return (await response.text()).replace(/\s+/g, " ").trim();
+  } catch {
+    return "";
+  }
+}
+
+async function formatHttpError(response: Response, url: string): Promise<Error> {
+  const raw = await readBoundedErrorSnippet(response);
+  const snippet = raw ? `: ${raw.slice(0, ERROR_SNIPPET_MAX_CHARS)}` : "";
+  return new Error(`HTTP ${response.status} from ${url}${snippet}`);
+}
+
+export async function fetchHtml(
+  fetchImpl: StandaloneFetch,
+  url: string,
+  headers: Record<string, string> = {},
+): Promise<string> {
   const response = await fetchImpl(url, {
-    headers: { accept: "application/json", "user-agent": "nyc-rentals-ingest/1.0" },
+    headers: buildHeaders({ accept: "text/html", "user-agent": "nyc-rentals-ingest/1.0" }, headers),
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   });
   if (!response.ok) {
-    throw new Error(`HTTP ${response.status} from ${url}`);
+    throw await formatHttpError(response, url);
   }
-  return (await response.json()) as T;
+  return response.text();
+}
+
+async function readJsonResponse<T>(response: Response, url: string): Promise<T> {
+  if (!response.ok) {
+    throw await formatHttpError(response, url);
+  }
+  try {
+    return (await response.json()) as T;
+  } catch (err) {
+    throw new Error(`Invalid JSON from ${url}: ${err instanceof Error ? err.message : String(err)}`, { cause: err });
+  }
+}
+
+export async function fetchJson<T>(fetchImpl: StandaloneFetch, url: string): Promise<T> {
+  const response = await fetchImpl(url, {
+    headers: buildHeaders({ accept: "application/json", "user-agent": "nyc-rentals-ingest/1.0" }),
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  });
+  return readJsonResponse<T>(response, url);
+}
+
+export async function postJson<T>(
+  fetchImpl: StandaloneFetch,
+  url: string,
+  body: unknown,
+  headers: Record<string, string> = {},
+): Promise<T> {
+  const response = await fetchImpl(url, {
+    method: "POST",
+    headers: buildHeaders({ "content-type": "application/json", "user-agent": "nyc-rentals-ingest/1.0" }, headers),
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    body: JSON.stringify(body),
+  });
+  return readJsonResponse<T>(response, url);
 }
