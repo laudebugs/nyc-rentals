@@ -66,15 +66,13 @@ function followOtherTabs({ key }: StorageEvent) {
   if (key === STORAGE_KEY || key === null) setState({ ...NOTHING_SAVED, buildings: readStorage() });
 }
 
+/** The page keeps following other tabs without a listener, so the state and its undo last from one page to the next. */
 function subscribe(listener: () => void) {
-  if (listeners.size === 0) window.addEventListener("storage", followOtherTabs);
+  // Adding the same function again changes nothing.
+  window.addEventListener("storage", followOtherTabs);
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
-    if (listeners.size > 0) return;
-    window.removeEventListener("storage", followOtherTabs);
-    // Nobody hears of changes from here on, so the next reader looks again. A list that was not stored has only this copy.
-    if (state?.isKept) state = null;
   };
 }
 

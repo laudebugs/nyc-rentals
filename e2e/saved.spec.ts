@@ -58,7 +58,11 @@ test("a saved building keeps its month, outreach and note, and comes back after 
   await expect(page.getByText("Quiet street")).toBeVisible();
   await page.getByRole("button", { name: "Remove 1 Pine Street" }).click();
   await expect(page.getByRole("heading", { name: "No saved buildings yet" })).toBeVisible();
+  // The chance to undo lasts on the next page too.
+  await page.getByRole("link", { name: "Terms" }).first().click();
+  await expect(page.getByRole("heading", { name: "Terms", level: 1 })).toBeVisible();
   await page.getByRole("button", { name: "Undo" }).click();
+  await page.getByRole("link", { name: "Saved" }).first().click();
   await expect(page.getByText("Quiet street")).toBeVisible();
 });
 

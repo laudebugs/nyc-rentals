@@ -79,7 +79,7 @@ export const writeShortlist = (buildings: Shortlist): string => JSON.stringify({
 export function withBuilding(list: Shortlist, { bbl, address, borough }: BuildingToSave, today: Day): Shortlist {
   if (list.some((saved) => saved.bbl === bbl)) return withChange(list, bbl, { address, borough });
   const lastMonth = list.flatMap(({ moveIn }) => moveIn ?? []).at(-1);
-  const moveIn = lastMonth && lastMonth > today ? lastMonth : null;
+  const moveIn = lastMonth && lastMonth >= firstOfMonth(today) ? lastMonth : null;
   return [
     ...list,
     { bbl, address, borough, moveIn, outreach: "Interested", note: "", isCompared: false, comparedListingKey: null },
