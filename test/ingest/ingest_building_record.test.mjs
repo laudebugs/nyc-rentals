@@ -25,7 +25,7 @@ async function answerLikeSocrata(rawUrl) {
   const unknown = url.searchParams
     .get("$select")
     .split(",")
-    .find((column) => !published.includes(column));
+    .find((column) => column !== ":id" && !published.includes(column));
   if (unknown) return new Response(`No such column: ${unknown}`, { status: 400 });
   return Response.json([{ datasetId }]);
 }
@@ -197,35 +197,28 @@ describe("building record aggregation edge cases", () => {
     expect(composeBblFromParts(boro, block, lot)).toBe(expected);
   });
 
-  it("paginates Socrata batches with deterministic $order=:id and throws on maxPages truncation", async () => {
+  it("starts each page after the last row of the page before, and throws rather than cut the rows short", async () => {
+    const ids = ["row-a", "row-b", "row-c"];
     const seenUrls = [];
-    const rows = await fetchSocrataBatches(
-      "https://data.cityofnewyork.us/resource/wvxf-dwi5.json",
-      { $where: "violationstatus='Open'" },
-      {
-        pageSize: 2,
-        fetchImpl: async (url) => {
-          seenUrls.push(new URL(url));
-          const offset = Number(new URL(url).searchParams.get("$offset"));
-          const batch = offset === 0 ? [{ violationid: "1" }, { violationid: "2" }] : [{ violationid: "3" }];
-          return { ok: true, status: 200, json: async () => batch };
-        },
-      },
-    );
-    expect(seenUrls.map((u) => u.searchParams.get("$offset"))).toEqual(["0", "2"]);
-    expect(seenUrls[0].searchParams.get("$order")).toBe(":id");
-    expect(rows).toHaveLength(3);
+    const answerPage = async (rawUrl) => {
+      const url = new URL(rawUrl);
+      seenUrls.push(url);
+      const lastRowId = url.searchParams.get("$where").match(/:id > '(.+)'/)?.[1] ?? "";
+      const rows = ids.filter((id) => id > lastRowId).map((id) => ({ ":id": id }));
+      return Response.json(rows.slice(0, Number(url.searchParams.get("$limit"))));
+    };
+    const endpoint = "https://data.cityofnewyork.us/resource/wvxf-dwi5.json";
+    const query = { $select: "violationid", $where: "class='A' OR class='B'" };
 
-    await expect(
-      fetchSocrataBatches(
-        "https://data.cityofnewyork.us/resource/wvxf-dwi5.json",
-        {},
-        {
-          pageSize: 1,
-          maxPages: 1,
-          fetchImpl: async () => ({ ok: true, status: 200, json: async () => [{ violationid: "1" }] }),
-        },
-      ),
-    ).rejects.toThrow(/maxPages/);
+    const rows = await fetchSocrataBatches(endpoint, query, { pageSize: 2, fetchImpl: answerPage });
+    expect(rows.map((row) => row[":id"])).toEqual(ids);
+    expect(seenUrls.map((url) => url.searchParams.get("$where"))).toEqual([
+      "(class='A' OR class='B')",
+      "(class='A' OR class='B') AND :id > 'row-b'",
+    ]);
+    expect(seenUrls[0].searchParams.get("$order")).toBe(":id");
+
+    const cutShort = fetchSocrataBatches(endpoint, query, { pageSize: 1, maxPages: 1, fetchImpl: answerPage });
+    await expect(cutShort).rejects.toThrow(/maxPages/);
   });
 });
