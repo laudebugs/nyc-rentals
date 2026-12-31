@@ -21,6 +21,10 @@
 | `node scripts/worktree-write-request.mjs` | Enforces and logs cross-worktree write-lock permissions per `project-policy.json` |
 | `make doctor` | Verifies required tools are installed |
 | `make ci` | `check` + `test` + `test-browser`: the whole fast lane |
+| `python3 scripts/map/build-styles.py` | Generates light, dark, and high-contrast MapLibre style JSON files into `.wrangler/r2/styles` |
+| `MAP_ORIGIN=http://localhost:5173/map node scripts/map/upload-styles.mjs --local` | Rewrites `{origin}` and uploads MapLibre styles into the local R2 bucket (`--dry-run` previews without writing) |
+| `scripts/map/extract.sh <YYYYMMDD>` | Extracts NYC Protomaps PMTiles (`-74.30,40.48,-73.68,40.93`) via the `pmtiles` CLI |
+| `node scripts/map/build-glyphs.mjs --font "Name:/path/to/font.ttf"` | Generates 256 `fontnik` SDF glyph PBF ranges for self-hosted map labels |
 
 ## Pin tool versions in one place
 

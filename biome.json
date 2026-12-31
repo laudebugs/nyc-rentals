@@ -11,6 +11,7 @@
       "e2e/**",
       "test/**",
       "scripts/ingest/**",
+      "scripts/map/**",
       "scripts/recipes/**",
       "*.json",
       "*.ts",

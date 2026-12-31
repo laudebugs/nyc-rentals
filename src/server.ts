@@ -1,14 +1,15 @@
 import startEntry from "@tanstack/react-start/server-entry";
 import { type ApiEnv, handleApiRoute } from "./worker/api-router";
+import { handleMapRoute, type MapEnv } from "./worker/map/files";
 
-export interface Env extends ApiEnv {}
+export interface Env extends ApiEnv, MapEnv {}
 
 /**
- * Cloudflare Worker entrypoint: handles `/api/*` directly, then delegates page requests to TanStack Start.
- * Self-hosted `/map/*` R2 byte-range routes mount ahead of Start once the map bucket is bound.
+ * Cloudflare Worker entrypoint: serves `/map/*` R2 byte-range assets and `/api/*` directly,
+ * then delegates page requests to TanStack Start.
  */
 export default {
   fetch(request, env) {
-    return handleApiRoute(request, env) ?? startEntry.fetch(request);
+    return handleMapRoute(request, env) ?? handleApiRoute(request, env) ?? startEntry.fetch(request);
   },
 } satisfies ExportedHandler<Env>;
