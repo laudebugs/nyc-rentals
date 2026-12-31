@@ -1,40 +1,12 @@
-/** Which color family of tokens.css each line belongs to. */
-const FAMILY = {
-  "1": "123",
-  "2": "123",
-  "3": "123",
-  "4": "456",
-  "5": "456",
-  "6": "456",
-  "7": "7",
-  A: "ace",
-  C: "ace",
-  E: "ace",
-  B: "bdfm",
-  D: "bdfm",
-  F: "bdfm",
-  M: "bdfm",
-  G: "g",
-  J: "jz",
-  Z: "jz",
-  L: "l",
-  S: "l",
-  N: "nqrw",
-  Q: "nqrw",
-  R: "nqrw",
-  W: "nqrw",
-} as const;
+import { familyOf, type SubwayLine } from "../lib/subway";
 
-export type SubwayLine = keyof typeof FAMILY;
-
-export const isSubwayLine = (line: string): line is SubwayLine => Object.hasOwn(FAMILY, line);
-
-/** The bullets of the lines that stop at a station. */
+/** The round signs of the lines that stop at a station, in the colors that riders know. */
 export function SubwayLines({ lines }: { lines: readonly SubwayLine[] }) {
+  const label = lines.length === 1 ? `Line ${lines[0]}` : `Lines ${lines.join(", ")}`;
   return (
-    <span className="bullets" role="img" aria-label={`Lines ${lines.join(", ")}`}>
+    <span className="bullets" role="img" aria-label={label}>
       {lines.map((line) => (
-        <span key={line} className={`bullet bullet-${FAMILY[line]}`}>
+        <span key={line} className={`bullet bullet-${familyOf(line)}`}>
           {line}
         </span>
       ))}

@@ -19,8 +19,15 @@ export function Select<Value extends string | number>({
   choices,
   ...rest
 }: SelectProps<Value>) {
-  const text = choices.find((choice) => choice.value === value)?.label ?? emptyText;
+  const chosen = choices.find((choice) => choice.value === value);
   return (
-    <ListboxButton {...rest} choices={choices} chosen={value === null ? [] : [value]} onPick={onChange} text={text} />
+    <ListboxButton
+      {...rest}
+      choices={choices}
+      chosen={value === null ? [] : [value]}
+      onPick={onChange}
+      text={chosen?.label ?? emptyText}
+      look={chosen?.look}
+    />
   );
 }

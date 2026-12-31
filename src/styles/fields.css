@@ -282,6 +282,12 @@ input:checked + .rail::after {
   border-style: dashed;
   color: var(--soft);
 }
+/* A sign and words on one line, such as a train line. */
+.look {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
 .token {
   display: inline-flex;
   align-items: center;

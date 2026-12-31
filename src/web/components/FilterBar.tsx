@@ -3,8 +3,11 @@ import { BottomSheet } from "../../components/BottomSheet";
 import { Button } from "../../components/Button";
 import { Chips } from "../../components/Chips";
 import { FilterTokens } from "../../components/FilterTokens";
-import { SearchBox } from "../../components/SearchBox";
+import { SearchField } from "../../components/SearchField";
+import { SubwayLines } from "../../components/SubwayLines";
 import { useApplyAfterPause } from "../../components/useApplyAfterPause";
+import { signsOf } from "../../lib/subway";
+import type { PlaceItem } from "../../shared/types";
 import {
   AFFORDABLE_KINDS,
   chosenFilters,
@@ -18,6 +21,7 @@ import {
   SUBWAY_LINES,
   writeList,
 } from "../explorer/search";
+import { usePlaces } from "../lib/usePlaces";
 import { AmountFilter, BedsFilter, BoroughFilter, CountFilter, OptionalSelect } from "./filter-fields";
 
 const WALK_CHOICES = [3, 5, 10, 15].map((minutes) => ({ value: String(minutes), label: `${minutes} minutes` }));
@@ -25,8 +29,21 @@ const choicesOf = (labels: Readonly<Record<string, string>>) =>
   Object.entries(labels).map(([value, label]) => ({ value, label }));
 const TRAIN_CHOICES = SUBWAY_LINES.map((line) => ({
   value: line,
-  label: line === "SIR" ? "Staten Island Railway" : line,
+  label: line === "SIR" ? "Staten Island Railway" : `${line} train`,
+  look: (
+    <>
+      <SubwayLines lines={[line]} /> {line === "SIR" ? "Staten Island Railway" : "train"}
+    </>
+  ),
 }));
+
+/** A chosen train keeps its sign. The other filters are words alone. */
+const lookOfToken = (id: string, line: string | undefined) =>
+  id === "line" && line ? (
+    <>
+      <SubwayLines lines={signsOf([line])} /> at the nearest station
+    </>
+  ) : undefined;
 
 const YES_NO = [
   { value: "toRent", label: "Has homes to rent" },
@@ -42,6 +59,8 @@ interface FilterBarProps {
   search: ExplorerSearch;
   onChange: (change: ExplorerSearch) => void;
   onClear: () => void;
+  /** Runs for an address picked from the list of the city's addresses. */
+  onGoTo: (place: PlaceItem) => void;
   /** Grows with each "Clear all", which starts the fields afresh. */
   clearCount: number;
   /** The year of the federal rent limits, once the voucher filter has an answer. */
@@ -137,30 +156,39 @@ function MoreFields({ search, onChange }: FieldsProps) {
 }
 
 /** The address box. It keeps its own draft, because the address bar changes only once typing pauses. */
-function AddressSearch({ search, onChange }: FieldsProps) {
+function AddressSearch({ search, onChange, onGoTo }: FieldsProps & Pick<FilterBarProps, "onGoTo">) {
   const [draft, setDraft] = useState(search.q ?? "");
   const [lastAppliedQ, setLastAppliedQ] = useState(search.q);
-  const { applyLater } = useApplyAfterPause((q: string) => onChange({ q: q.trim() || undefined }));
+  const { applyLater, cancel } = useApplyAfterPause((q: string) => onChange({ q: q.trim() || undefined }));
+  const suggestions = usePlaces(draft);
   // Another control may change the words, such as "Clear all".
   if (search.q !== lastAppliedQ) {
     setLastAppliedQ(search.q);
     if ((search.q ?? "") !== draft.trim()) setDraft(search.q ?? "");
   }
   return (
-    <SearchBox
-      aria-label="Address, ZIP code or manager"
+    <SearchField
+      label="Address, ZIP code or manager"
+      isLabelHidden
       placeholder="Address, ZIP code or manager"
       frameClass="address-search"
-      value={draft}
-      onChange={(words) => {
+      words={draft}
+      onWordsChange={(words) => {
         setDraft(words);
         applyLater(words);
+      }}
+      suggestions={suggestions}
+      fewestLetters={3}
+      onPick={(picked) => {
+        cancel();
+        setDraft("");
+        onGoTo(picked);
       }}
     />
   );
 }
 
-export function FilterBar({ search, onChange, onClear, clearCount, voucherFiscalYear }: FilterBarProps) {
+export function FilterBar({ search, onChange, onClear, onGoTo, clearCount, voucherFiscalYear }: FilterBarProps) {
   const [isMoreOpen, setIsMoreOpen] = useState(false);
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const filters = chosenFilters(search);
@@ -168,7 +196,7 @@ export function FilterBar({ search, onChange, onClear, clearCount, voucherFiscal
   return (
     <section className="filter-bar" aria-label="Filters">
       <div className="filter-row">
-        <AddressSearch key={clearCount} {...fields} />
+        <AddressSearch key={clearCount} {...fields} onGoTo={onGoTo} />
         <div className="wide-only filter-row">
           <MainFields {...fields} />
           <Button
@@ -199,7 +227,12 @@ export function FilterBar({ search, onChange, onClear, clearCount, voucherFiscal
       </BottomSheet>
       {filters.length > 0 && (
         <FilterTokens
-          tokens={filters.map(({ id, label, without }) => ({ id, label, onRemove: () => onChange(without) }))}
+          tokens={filters.map(({ id, label, without }) => ({
+            id,
+            label,
+            look: lookOfToken(id, search.line),
+            onRemove: () => onChange(without),
+          }))}
         >
           <Button kind="text" onClick={onClear}>
             Clear all

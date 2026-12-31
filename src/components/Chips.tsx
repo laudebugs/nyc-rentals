@@ -1,6 +1,8 @@
+import { Icon, type IconName } from "./Icon";
+
 interface ChipsProps<Value> {
   label: string;
-  choices: readonly { value: Value; label: string }[];
+  choices: readonly { value: Value; label: string; icon?: IconName }[];
   values: readonly Value[];
   onChange: (values: Value[]) => void;
 }
@@ -20,6 +22,7 @@ export function Chips<Value extends string | number>({ label, choices, values, o
           aria-pressed={values.includes(choice.value)}
           onClick={() => toggle(choice.value)}
         >
+          {choice.icon && <Icon name={choice.icon} />}
           {choice.label}
         </button>
       ))}

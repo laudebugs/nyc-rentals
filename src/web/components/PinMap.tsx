@@ -1,5 +1,6 @@
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ButtonGroup } from "../../components/ButtonGroup";
 import { IconButton } from "../../components/IconButton";
 import { MapPin, type Pin } from "../../components/MapPin";
@@ -7,7 +8,8 @@ import { Notice } from "../../components/Notice";
 import { useTheme } from "../../components/ThemeProvider";
 import type { Bbox } from "../../shared/types";
 import type { MapView } from "../explorer/search";
-import type { TransitOverlayMode } from "../map/maplibre";
+import type { HereState } from "../lib/useHere";
+import type { TransitOverlayMode } from "../map/transit";
 import { useMap } from "../map/useMap";
 import { type MapPoint, usePinPositions } from "../map/usePinPositions";
 import { useStopPopup } from "../map/useStopPopup";
@@ -38,12 +40,16 @@ interface PinMapProps {
   busClasses?: readonly string[];
   /** Runs once the map is ready and each time it comes to rest. */
   onRest?: (frame: MapFrame) => void;
+  /** Adds a button that finds the person, and marks the place on the map. */
+  place?: HereState;
   /** Lies over the map, such as a line that says it holds only part of the buildings. */
   children?: ReactNode;
 }
 
 const NO_OVERLAYS: readonly TransitOverlayMode[] = [];
 const CLOSEST_FIT_ZOOM = 15;
+/** Close enough to see each building in a walk of a few minutes. */
+const HERE_ZOOM = 14.5;
 
 const wantsNoMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -98,6 +104,14 @@ function useTarget(map: MapLibreMap | null, target: MapTarget | undefined) {
   }, [map, target]);
 }
 
+/** Moves to the person once they are found, or to the address they gave. */
+function useGoToHere(map: MapLibreMap | null, here: MapPoint | null | undefined) {
+  useEffect(() => {
+    if (!map || !here) return;
+    map.easeTo({ center: [here.longitude, here.latitude], zoom: HERE_ZOOM, animate: !wantsNoMotion() });
+  }, [map, here]);
+}
+
 /**
  * A map with pins of the page's own over it. The list beside it must hold the same places: pins are left out of the
  * order of the Tab key, and a map can fail to load.
@@ -110,6 +124,7 @@ export function PinMap({
   overlays = NO_OVERLAYS,
   busClasses,
   onRest,
+  place,
   children,
 }: PinMapProps) {
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -121,36 +136,54 @@ export function PinMap({
   const keepAt = usePinPositions(map);
   useFrameReports(map, onRest);
   useTarget(map, target);
+  useGoToHere(map, place?.here);
   useStopPopup(map);
 
   return (
     <section className="map-frame" aria-label={label}>
       <div ref={canvasRef} className="map-canvas" />
+      {map &&
+        // Inside the map's own element, so a scroll, a pinch or a drag that starts on a pin still moves the map.
+        createPortal(
+          <div className="map-pins">
+            {pins.map(({ id, pin, label: name, onPress, ...point }) => (
+              <button
+                key={id}
+                ref={keepAt(point)}
+                type="button"
+                tabIndex={-1}
+                aria-label={name}
+                title={name}
+                data-kind={pin.kind}
+                onClick={onPress}
+              >
+                <MapPin pin={pin} />
+              </button>
+            ))}
+            {place?.here && <span ref={keepAt(place.here)} className="here" role="img" aria-label={place.here.label} />}
+          </div>,
+          map.getCanvasContainer(),
+        )}
       {map && (
-        <div className="map-pins">
-          {pins.map(({ id, pin, label: name, onPress, ...point }) => (
-            <button
-              key={id}
-              ref={keepAt(point)}
-              type="button"
-              tabIndex={-1}
-              aria-label={name}
-              title={name}
-              data-kind={pin.kind}
-              onClick={onPress}
-            >
-              <MapPin pin={pin} />
-            </button>
-          ))}
-        </div>
-      )}
-      {map && (
-        <div className="map-zoom">
+        <div className="map-tools">
           <ButtonGroup label="Zoom">
             <IconButton label="Zoom in" icon="plus" onClick={() => map.zoomIn()} />
             <IconButton label="Zoom out" icon="minus" onClick={() => map.zoomOut()} />
           </ButtonGroup>
+          {place && (
+            <IconButton
+              label={place.isLocating ? "Finding you" : "Show my location"}
+              icon="locate"
+              aria-busy={place.isLocating}
+              onClick={place.locate}
+            />
+          )}
         </div>
+      )}
+      {place?.problem && (
+        <p className="map-problem" role="alert">
+          {place.problem}
+        </p>
       )}
       {loadError && (
         <div className="map-failed">

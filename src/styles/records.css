@@ -365,6 +365,11 @@
 .bullet-l {
   background: var(--bullet-l);
 }
+/* The one sign with three letters. */
+.bullet-sir {
+  background: var(--bullet-sir);
+  font-size: 9px;
+}
 .bullet-nqrw {
   background: var(--bullet-nqrw);
   color: var(--bullet-dark-word);

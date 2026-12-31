@@ -24,9 +24,8 @@ describe("describeStop", () => {
     );
   });
 
-  it("reads the trains from the text that a map tile makes of a list", () => {
-    expect(describeStop({ mode: "subway", name: "Fulton St", lines: '["2","3"]' })).toBe("Fulton St. 2 3");
-    expect(describeStop({ mode: "ferry", name: "Wall St/Pier 11", lines: "not a list" })).toBe("Wall St/Pier 11");
+  it("names any other stop, and leaves its lines to the signs", () => {
+    expect(describeStop({ mode: "subway", name: "Fulton St", lines: '["2","3"]' })).toBe("Fulton St");
   });
 });
 

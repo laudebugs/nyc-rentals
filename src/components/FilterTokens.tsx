@@ -1,10 +1,13 @@
 import { type ReactNode, useRef } from "react";
+import { ChoiceWords } from "./ChoiceWords";
 import { focusAfterRedraw } from "./focus-after-redraw";
 import { Icon } from "./Icon";
 
 export interface FilterToken {
   id: string;
   label: string;
+  /** Drawn in the place of the label. */
+  look?: ReactNode;
   onRemove: () => void;
 }
 
@@ -39,7 +42,7 @@ export function FilterTokens({
     <div className={className} ref={listRef}>
       {tokens.map((token, index) => (
         <span key={token.id} className="token">
-          {token.label}
+          <ChoiceWords {...token} />
           <button type="button" aria-label={`Remove ${token.label}`} onClick={() => remove(token, index)}>
             <Icon name="close" />
           </button>

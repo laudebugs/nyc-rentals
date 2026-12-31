@@ -127,54 +127,64 @@
   pointer-events: auto;
   /* The script owns `translate`, so the centering uses `transform`. */
   transform: translate(-50%, -50%);
+  cursor: pointer;
   display: grid;
   place-items: center;
   min-width: 24px;
   min-height: 24px;
 }
+/* The point of a tag, and not its middle, stands on the building. */
+.ui .map-pins > [data-kind="rent"] {
+  transform: translate(-50%, -100%);
+}
 /* A rent lies over a plain building, and the chosen one over both. */
-.map-pins > [data-kind="rent"] {
+.map-pins > :is([data-kind="rent"], [data-kind="home"]) {
   z-index: 1;
 }
 .map-pins > :has(.chosen),
 .map-pins > :hover {
   z-index: 2;
 }
-.map-pin.later {
-  border-style: dashed;
+/* Where the person is: a dot in a ring that nothing else on the map has. */
+.map-pins > .here {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -50%);
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--pin-here);
+  border: 3px solid var(--pin-rim);
+  box-shadow:
+    0 0 0 2px var(--pin-here),
+    0 0 0 12px color-mix(in srgb, var(--pin-here) 25%, transparent);
+  z-index: 1;
 }
-.map-pin.home.later {
-  border: 3px solid var(--accent);
-  background: var(--paper);
-}
-.map-pin.many.quiet {
-  background: var(--panel);
-  color: var(--ink);
-  border-color: var(--ink);
-}
-.map-pin.building.chosen {
-  width: 20px;
-  height: 20px;
-  background: var(--accent);
-}
-.map-zoom {
+.map-tools {
   position: absolute;
   left: 12px;
   top: 12px;
+  display: grid;
+  gap: 8px;
+}
+.map-tools .btn {
   background: var(--paper);
 }
-.map-zoom .group {
+.map-tools .group {
   flex-direction: column;
 }
-.map-zoom .group > .btn + .btn {
+.map-tools .group > .btn + .btn {
   margin: -1px 0 0;
 }
 .map-hint,
+.map-problem,
 .map-failed,
-.map-zoom {
+.map-tools {
   z-index: 1;
 }
 .map-failed,
+.map-problem,
 .map-hint {
   position: absolute;
   background: var(--paper);
@@ -187,14 +197,22 @@
 .map-failed .notice {
   border: 0;
 }
-.map-hint {
-  left: 50%;
-  top: 12px;
-  transform: translateX(-50%);
+.map-hint,
+.map-problem {
   padding: 6px 12px;
   border: 1px solid var(--ink);
   font-size: var(--t-note);
-  white-space: nowrap;
+}
+.map-hint {
+  left: 12px;
+  bottom: 12px;
+}
+/* Beside the button that asked for the location. */
+.map-problem {
+  left: 60px;
+  right: 12px;
+  top: 92px;
+  width: fit-content;
 }
 /* The credit line that the map data's licence asks for. */
 .ui .maplibregl-ctrl-attrib {
@@ -367,8 +385,7 @@
     display: block;
   }
   .map-hint {
-    top: auto;
-    bottom: 36px;
+    bottom: 48px;
   }
 }
 

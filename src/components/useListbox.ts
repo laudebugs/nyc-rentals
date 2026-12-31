@@ -1,8 +1,10 @@
-import { type KeyboardEvent, useCallback, useEffect, useId, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 
 export interface Choice<Value> {
   value: Value;
   label: string;
+  /** Drawn in the place of the label, such as the sign of a train line. */
+  look?: ReactNode;
   /** A short word on the right, such as a count. */
   note?: string;
 }

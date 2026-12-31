@@ -1,4 +1,5 @@
-import { type SubwayLine, SubwayLines } from "./SubwayLines";
+import type { SubwayLine } from "../lib/subway";
+import { SubwayLines } from "./SubwayLines";
 
 export interface Stop {
   id: string;

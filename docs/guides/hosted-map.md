@@ -80,6 +80,8 @@ The tests in `workers/app/test/map-files.test.ts` need the Cloudflare Vitest plu
 
 **With MapLibre 6 you can skip the glyph files.** Leave `glyphs` out of the style, and MapLibre draws the labels with a font that the page has loaded. Name the font family in `text-font`. For bold labels, put a made-up name that ends in `Bold` first, such as `["Inter Tight Variable Bold", "Inter Tight Variable"]`: MapLibre reads the weight from the first name and takes the letters from the second. NYC Rentals does this. The next paragraph is for older versions.
 
+**You can also skip the style files.** NYC Rentals builds its styles in the browser from `src/web/map/style.ts`, and passes the object to MapLibre in place of an address. A new color then goes live with the app, with nothing to upload.
+
 Make the glyph files with [`fontnik`](https://github.com/mapbox/node-fontnik) from a font whose licence allows it, and upload all 256 ranges for each weight. Katikati kept no script for this step, so write one and commit it. The folder name must match the font name in the style, such as `Figtree Regular`.
 
 Copy `docs/design/map-style/build_styles.py`. It needs these colours for each theme and mode, as six-digit hex values such as `#F2EFF6`:

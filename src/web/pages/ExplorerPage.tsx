@@ -3,7 +3,7 @@ import { Button } from "../../components/Button";
 import { ButtonGroup } from "../../components/ButtonGroup";
 import { FactStrip } from "../../components/FactStrip";
 import { Tabs } from "../../components/Tabs";
-import type { BuildingClusterItem, BuildingSearchResponse } from "../../shared/types";
+import type { BuildingClusterItem, BuildingSearchResponse, PlaceItem } from "../../shared/types";
 import { AppPage } from "../components/AppPage";
 import { AreaListings } from "../components/AreaListings";
 import { BuildingDrawer } from "../components/BuildingDrawer";
@@ -26,7 +26,9 @@ import {
   writeOverlays,
 } from "../explorer/search";
 import { useLatest, useSearchArea } from "../explorer/useMapTarget";
+import { formatAddress } from "../lib/address";
 import { useClearableFilters } from "../lib/useClearableFilters";
+import { useHere } from "../lib/useHere";
 import { useJson } from "../lib/useJson";
 import { useSettled } from "../lib/useSettled";
 
@@ -100,6 +102,7 @@ export function ExplorerPage({ search, onChange, onClear }: ExplorerPageProps) {
   const [linkedBuilding] = useState(search.building);
   /** On a phone, whether the details were opened from the map, which is then where to go back to. */
   const [cameFromMap, setCameFromMap] = useState(false);
+  const place = useHere();
   const summary = list.data?.summary;
   const count = (value: number | undefined) => value?.toLocaleString("en-US") ?? "…";
 
@@ -111,6 +114,14 @@ export function ExplorerPage({ search, onChange, onClear }: ExplorerPageProps) {
     [onChange],
   );
   const choose = useCallback((building: string | undefined) => onChange({ building }), [onChange]);
+  const { setHere } = place;
+  const goTo = useCallback(
+    ({ address, bbl, latitude, longitude, isApartmentBuilding }: PlaceItem) => {
+      setHere({ latitude, longitude, label: formatAddress(address) });
+      onChange({ q: undefined, building: isApartmentBuilding && bbl ? bbl : undefined });
+    },
+    [setHere, onChange],
+  );
   const openCluster = useCallback(
     ({ latitude, longitude }: BuildingClusterItem) => setOpenedCluster({ latitude, longitude, zoom: BUILDINGS_ZOOM }),
     [],
@@ -123,6 +134,7 @@ export function ExplorerPage({ search, onChange, onClear }: ExplorerPageProps) {
         search={search}
         onChange={change}
         onClear={clear}
+        onGoTo={goTo}
         clearCount={clearCount}
         voucherFiscalYear={summary?.voucherFiscalYear ?? null}
       />
@@ -164,6 +176,7 @@ export function ExplorerPage({ search, onChange, onClear }: ExplorerPageProps) {
           zoom={frame?.view.zoom ?? startView.zoom}
           target={target}
           onRest={rememberView}
+          place={place}
           onOpenCluster={openCluster}
           overlays={overlays}
           onOverlaysChange={(modes) => onChange({ layers: writeOverlays(modes) })}

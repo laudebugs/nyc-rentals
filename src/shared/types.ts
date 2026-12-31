@@ -397,3 +397,19 @@ export interface MetaResponse {
   }>;
   lowSeasons: LowSeasonWindow[];
 }
+
+/** An address in the city, from the city's own lookup. */
+export interface PlaceItem {
+  address: string;
+  borough: string | null;
+  zipcode: string | null;
+  bbl: string | null;
+  latitude: number;
+  longitude: number;
+  /** Whether we hold details of the building that stands there. */
+  isApartmentBuilding: boolean;
+}
+
+export interface PlacesResponse {
+  places: PlaceItem[];
+}

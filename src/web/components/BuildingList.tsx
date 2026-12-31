@@ -32,8 +32,10 @@ function BuildingRow({ building, onChoose }: BuildingRowProps) {
             {building.borough}. {countOf(building.unitsRes, "home", "homes")}
             {building.yearBuilt ? `, built ${building.yearBuilt}` : ""}
           </span>
-          {building.rgbStabilized && <Tag>Rent-stabilized homes</Tag>}
-          {building.isCityFinanced && <Tag>City-financed homes</Tag>}
+          <span className="building-tags">
+            {building.rgbStabilized && <Tag>Rent-stabilized homes</Tag>}
+            {building.isCityFinanced && <Tag>City-financed homes</Tag>}
+          </span>
         </span>
         <span className="building-rent">
           {rent ? <span className="num figure">{rent}</span> : <span className="soft">Nothing listed</span>}

@@ -1,8 +1,8 @@
 import type { MapGeoJSONFeature, MapLayerMouseEvent, Map as MapLibreMap } from "maplibre-gl";
 import { useEffect } from "react";
+import { familyOf, signsOf } from "../../lib/subway";
 import { loadMapLibre } from "./maplibre";
-
-const STOP_LAYERS = ["transit-subway-stations", "transit-ferry-terminals", "transit-citibike-stations"];
+import { STOP_LAYERS } from "./transit";
 
 /** A tile holds a list as its JSON text. */
 function readLines(lines: unknown): string[] {
@@ -15,10 +15,22 @@ function readLines(lines: unknown): string[] {
   }
 }
 
-export function describeStop({ name, mode, capacity, lines }: MapGeoJSONFeature["properties"]): string {
-  if (mode === "citibike") return Number(capacity) > 0 ? `${name}. ${capacity} docks` : `${name}. Docks not stated`;
-  const stopping = readLines(lines);
-  return stopping.length > 0 ? `${name}. ${stopping.join(" ")}` : String(name);
+export function describeStop({ name, mode, capacity }: MapGeoJSONFeature["properties"]): string {
+  if (mode !== "citibike") return String(name);
+  return Number(capacity) > 0 ? `${name}. ${capacity} docks` : `${name}. Docks not stated`;
+}
+
+/** The name of a stop, then the signs of its lines. MapLibre owns the popup, so React does not draw it. */
+function drawStopName(properties: MapGeoJSONFeature["properties"]): DocumentFragment {
+  const box = document.createDocumentFragment();
+  box.append(describeStop(properties));
+  for (const line of signsOf(readLines(properties.lines))) {
+    const sign = document.createElement("span");
+    sign.className = `bullet bullet-${familyOf(line)}`;
+    sign.textContent = line;
+    box.append(" ", sign);
+  }
+  return box;
 }
 
 /** Names the stop under the pointer or the finger. */
@@ -30,11 +42,13 @@ export function useStopPopup(map: MapLibreMap | null) {
     void loadMapLibre().then(({ Popup }) => {
       if (hasLeft) return;
       const popup = new Popup({ closeButton: false, closeOnClick: false, className: "stop-popup", offset: 8 });
-      const show = ({ features }: MapLayerMouseEvent) => {
+      const show = ({ features, originalEvent }: MapLayerMouseEvent) => {
+        // A pin over the stop says its own name.
+        if (originalEvent.target !== map.getCanvas()) return;
         const [stop] = features ?? [];
         if (stop?.geometry.type !== "Point") return;
         const [longitude = 0, latitude = 0] = stop.geometry.coordinates;
-        popup.setLngLat([longitude, latitude]).setText(describeStop(stop.properties)).addTo(map);
+        popup.setLngLat([longitude, latitude]).setDOMContent(drawStopName(stop.properties)).addTo(map);
       };
       const hide = () => popup.remove();
       // A tap anywhere closes the name. This runs before the listeners of the layers, so a tap on a stop shows it again.

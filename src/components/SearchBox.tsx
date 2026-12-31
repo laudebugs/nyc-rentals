@@ -1,19 +1,20 @@
 import type { ComponentPropsWithoutRef } from "react";
 import { useRef } from "react";
-import { Icon } from "./Icon";
+import { Icon, type IconName } from "./Icon";
 
 interface SearchBoxProps extends Omit<ComponentPropsWithoutRef<"input">, "onChange" | "value" | "type"> {
   value: string;
   onChange: (words: string) => void;
   frameClass?: string;
+  icon?: IconName;
 }
 
 /** A frame with a search field and a button that clears it. Give it an `aria-label` or a `<label>`. */
-export function SearchBox({ value, onChange, frameClass = "", ...rest }: SearchBoxProps) {
+export function SearchBox({ value, onChange, frameClass = "", icon = "search", ...rest }: SearchBoxProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   return (
     <span className={`input ${frameClass}`}>
-      <Icon name="search" />
+      <Icon name={icon} />
       <input
         ref={inputRef}
         type="text"
