@@ -140,6 +140,17 @@ export async function fetchHtml(
   return response.text();
 }
 
+export async function fetchBytes(fetchImpl: StandaloneFetch, url: string): Promise<Uint8Array> {
+  const response = await fetchImpl(url, {
+    headers: buildHeaders({ "user-agent": "nyc-rentals-ingest/1.0" }),
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  });
+  if (!response.ok) {
+    throw await formatHttpError(response, url);
+  }
+  return new Uint8Array(await response.arrayBuffer());
+}
+
 async function readJsonResponse<T>(response: Response, url: string): Promise<T> {
   if (!response.ok) {
     throw await formatHttpError(response, url);
