@@ -113,7 +113,7 @@ Dated 2026-12-31.
 - **Building record, locally:** 172,630 rows. 139,434 buildings are on the HPD register, 98,324 have open violations, 30,115 have heat complaints, and 115,981 have a bedbug report.
 - **Paging:** the download now starts each page after the last row ID. Page offsets took over 50 seconds past two million rows. A full run takes about three minutes.
 - **Reviews:** two fresh reviewers looked at correctness and readability. Their eight findings are fixed, and so is the one that a second, lighter review found.
-- **Verification:** `make check`, 245 unit tests and 43 browser tests pass. A fresh import gives the same owner tiers as the migrated database. Three buildings match the city's own counts of violations and complaints, and its tracts. One was viewed in the browser.
+- **Verification:** `make check`, 244 unit tests and 43 browser tests pass. A fresh import gives the same owner tiers as the migrated database. Three buildings match the city's own counts of violations and complaints, and its tracts. One was viewed in the browser.
 - **Not covered:**
   - The live database is unchanged. The owner runs the commands in the pull request.
   - Where a lot holds several buildings, the bedbug figure comes from the latest report only.
