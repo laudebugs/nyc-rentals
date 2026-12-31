@@ -61,7 +61,7 @@ Add a local-first Move-In Shortlist so renters planning a move months ahead can 
 
 ## Tests
 
-- Unit tests for `shortlist.ts` CRUD, corrupt-storage recovery, and CSV escaping.
+- Unit tests for `shortlist.ts` CRUD, corrupt-storage recovery, CSV escaping, and `ComparePanel` qualification-policy rows (missing values render "Not stated").
 
 ## Verification
 

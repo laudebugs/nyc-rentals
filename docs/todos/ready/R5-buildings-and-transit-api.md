@@ -23,8 +23,8 @@ Expose typed JSON API routes on the Cloudflare Worker for viewport building sear
 ## Scope
 
 **In scope:**
-- `src/worker/api/search-buildings.ts` (`GET /api/buildings`): supports `bbox` (`west,south,east,north`), `zoom`, `borough`, `q`, `minRent`, `maxRent`, `beds`, `voucherSafmr`, `ownerTier`, `agentTier`, `directLeasing`, `affordableType` (`stabilized`, `mitchell-lama`, `housing-connect`, `nychdc`, `nycha`, `pact-rad`), `amiTier`, `elevator` (`yes`, `no`), `maxFloors`, `recentlySold`, `minUnits`, `maxUnits`, `hasListings`, `hasContact`, `moveInMonth` (`YYYY-MM`), `transitLine`, `transitMode`, `busClass`, `maxWalkMin`, `limit`, `offset`. Returns grid clusters at `zoom < 14` and individual building markers at `zoom >= 14`.
-- `src/worker/api/building-detail.ts` (`GET /api/buildings/:bbl`): returns `bin`, `numFloors`, PLUTO/application profile (`isCondo`, `bldgClass`, `buildingCategory`, `rgbStabilized`), portfolio stats, `isMortgageServicer`, building record, business contacts, leasing portals, application policy, affordable pathways (with AMI/bedroom unit mix and NYCHA/PACT-RAD flags), amenities, and ACRIS/DPS freshness (`hpd_stale_flag`, `recently_sold_flag`, `dpsSubmetered`). Also joins listings (`COALESCE(billingBbl, bbl)`, with `listerRole`, `listerMatchesAgent`, `feesAsStated`, `applyUrl`), observed rents, ACS paid-vs-asking gap, ZIP SAFMR, and 16-year neighborhood rent history (`rentHistory`, `bestMoveMonth`).
+- `src/worker/api/search-buildings.ts` (`GET /api/buildings`): filters by `bbox`, `zoom`, `borough`, `q`, `minRent`, `maxRent`, `beds`, `voucherSafmr`, `ownerTier`, `agentTier`, `directLeasing`, `affordableType` (`stabilized`, `mitchell-lama`, `housing-connect`, `nychdc`, `nycha`, `pact-rad`), and `amiTier`. Also supports `elevator`, `minFloors`, `maxFloors`, `recentlySold`, `minUnits`, `maxUnits`, `hasListings`, `hasContact`, `moveInMonth`, `transitLine`, `transitMode`, `busClass`, `maxWalkMin`, `limit`, and `offset` (grid clusters at `zoom < 14`).
+- `src/worker/api/building-detail.ts` (`GET /api/buildings/:bbl`): returns `bin`, `numFloors`, PLUTO/application profile (`isCondo`, `bldgClass`, `buildingCategory`, `rgbStabilized`), portfolio stats, `isMortgageServicer`, building record, contacts, leasing portals, application policy, affordable/NYCHA pathways, amenities, and ACRIS/DPS freshness (`hpd_stale_flag`, `recently_sold_flag`, `dpsSubmetered`). Also joins listings (`COALESCE(billingBbl, bbl)`, with `listerRole`, `listerMatchesAgent`, `feesAsStated`, `applyUrl`), observed rents, ACS paid-vs-asking gap, ZIP SAFMR, `rentHistory`, and `bestMoveMonth`.
 - `src/worker/api/managers.ts` (`GET /api/managers`, `GET /api/managers/:slug`): returns direct-leasing management companies, their verified leasing contacts, application policies, and NYC building BBLs/coordinates for map highlighting.
 - `src/worker/api/area-listings.ts` (`GET /api/listings/area`): returns unmatched (`bbl IS NULL`) listings and forward-dated move-outs filtered by borough, neighborhood, rent, beds, and `moveInMonth`.
 - `src/worker/api/transit.ts` (`GET /api/transit`, `GET /api/meta`): returns transit stops/lines (with bus `service_class` and Citi Bike `capacity`), neighborhood/borough YoY rent trends, and dataset provenance from `data_sources`.
@@ -52,7 +52,7 @@ Expose typed JSON API routes on the Cloudflare Worker for viewport building sear
 - [ ] Define shared TypeScript types in `src/shared/types.ts`.
 - [ ] Implement `search-buildings.ts` with validated query parsing, spatial bucket filtering, and low-zoom clustering.
 - [ ] Implement `building-detail.ts`, `managers.ts`, and `area-listings.ts` covering `billingBbl` joins, `listerMatchesAgent`, leasing portals, and rent benchmarks.
-- [ ] Implement `transit.ts` (including borough YoY trends in `/api/meta`) and add Vitest tests against seeded local D1 fixtures.
+- [ ] Implement `transit.ts` (including neighborhood/borough YoY trends in `/api/meta`) and add Vitest tests against seeded local D1 fixtures.
 
 ## Edge cases (must be covered)
 
@@ -72,7 +72,7 @@ Expose typed JSON API routes on the Cloudflare Worker for viewport building sear
 
 ## Tests
 
-- Vitest suite testing every filter combination (`directLeasing`, `affordableType`, `elevator`), low-zoom clustering, `billingBbl` detail joins, `/api/managers/:slug`, area listings, and 400/404 handling.
+- Vitest suite testing every filter combination (`directLeasing`, `affordableType`, `amiTier`, `voucherSafmr`, `minFloors`/`maxFloors`, `recentlySold`, `busClass`, `elevator`), low-zoom clustering, `billingBbl` + `rentHistory` detail joins, `/api/managers/:slug`, `/api/affordable`, area listings, and 400/404 handling.
 
 ## Verification
 

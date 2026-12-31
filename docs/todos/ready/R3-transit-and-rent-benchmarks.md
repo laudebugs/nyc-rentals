@@ -23,9 +23,9 @@ Ingest NYC transit geometry (Subway, Bus, commuter rail, Ferry, Citi Bike) for m
 ## Scope
 
 **In scope:**
-- D1 migration `migrations/0003_transit_and_benchmarks.sql`: `transit_stops` (mode: `subway`, `bus`, `rail`, `ferry`, `citibike`; bus `service_class` local/sbs/express; Citi Bike `capacity`), `building_nearest_transit`, `rent_benchmarks` (2024 ACS tract rent paid, latest StreetEasy neighborhood asking rent, FY2026 ZIP SAFMRs for 410 ZIPs), and `neighborhood_rent_trends` (2010–2026 monthly series, `yoyChangePct`, and precomputed `best_move_month` seasonality).
-- Script `scripts/ingest/ingest_transit.mjs` packaging the six verified `data/enrichment/transit/*.geojson` layers for R2 (preserving bus `service_class` and Citi Bike `capacity`) and computing nearest-stop D1 rows.
-- Script `scripts/ingest/ingest_rent_benchmarks.mjs` loading `rent-acs-paid.jsonl`, `rent-streeteasy.jsonl` (142,968 monthly rows across 176 neighborhoods + boroughs), and `rent-hud-fmr.jsonl` (410 ZIP SAFMRs) with provenance in `data_sources`.
+- D1 migration `migrations/0003_transit_and_benchmarks.sql`: adds `transit_stops` (modes `subway`/`bus`/`rail`/`ferry`/`citibike`, bus `service_class`, Citi Bike `capacity`) and `building_nearest_transit`. Also adds `rent_benchmarks` (2024 ACS tract rent paid, latest StreetEasy neighborhood rent, 410 FY2026 ZIP SAFMRs) and `neighborhood_rent_trends` (2010–2026 monthly series, `yoyChangePct`, `best_move_month`).
+- Script `scripts/ingest/ingest_transit.mjs` packages the six verified `data/enrichment/transit/*.geojson` layers for R2 (preserving bus `service_class` and Citi Bike `capacity`) and computes nearest-stop D1 rows.
+- Script `scripts/ingest/ingest_rent_benchmarks.mjs` loads `data/enrichment/rent-acs-paid.jsonl`, `data/enrichment/rent-streeteasy.jsonl` (142,968 monthly rows across 176 neighborhoods + boroughs), and `data/enrichment/rent-hud-fmr.jsonl` (410 ZIP SAFMRs) with provenance in `data_sources`.
 - Unit tests for nearest-stop computation and benchmark parsers.
 
 **Out of scope:**
@@ -35,9 +35,9 @@ Ingest NYC transit geometry (Subway, Bus, commuter rail, Ferry, Citi Bike) for m
 
 | File | Change |
 |---|---|
-| `migrations/0003_transit_and_benchmarks.sql` | (new) transit stops, rent benchmarks, and borough YoY trend tables |
-| `scripts/ingest/ingest_transit.mjs` | (new) multi-mode NYC transit GeoJSON builder + nearest-stop indexer |
-| `scripts/ingest/ingest_rent_benchmarks.mjs` | (new) ACS rent-paid, StreetEasy CSV, and HUD FMR parser |
+| `migrations/0003_transit_and_benchmarks.sql` | (new) transit stops, rent benchmarks, and neighborhood rent-trend tables |
+| `scripts/ingest/ingest_transit.mjs` | (new) multi-mode NYC transit GeoJSON packager + nearest-stop indexer |
+| `scripts/ingest/ingest_rent_benchmarks.mjs` | (new) ACS rent-paid, StreetEasy JSONL + seasonality, and HUD SAFMR loader |
 | `test/ingest/transit_and_benchmarks.test.mjs` | (new) parser and proximity unit tests |
 
 ## Steps
@@ -62,7 +62,7 @@ Ingest NYC transit geometry (Subway, Bus, commuter rail, Ferry, Citi Bike) for m
 
 ## Tests
 
-- Unit tests for Haversine/walking-time station matching, multi-line normalization, and ACS/StreetEasy/HUD parsing.
+- Unit tests for Haversine/walking-time matching, multi-line normalization, bus `service_class` and Citi Bike `capacity`, `best_move_month` seasonality, and ACS/StreetEasy/SAFMR loading.
 
 ## Verification
 
@@ -77,7 +77,7 @@ make test
 
 ## Risks and open questions
 
-- Confirming current StreetEasy Data Dashboard public CSV URLs and MTA GTFS/Bus shapefile URLs before bundling into the ingestion script.
+- Confirming neighborhood name mapping between `rent-streeteasy.jsonl` (176 neighborhoods) and PLUTO `nta`/ZIP geographies so every building resolves a benchmark.
 
 ## Definition of done
 

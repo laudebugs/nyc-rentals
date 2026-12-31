@@ -18,7 +18,7 @@ Add a reusable declarative site-recipe runner (starting with `recipes/nychdc-rer
 
 ## Context
 
-- [nyc-rentals-app.md](../../plans/nyc-rentals-app.md): D10 defines declarative JSON recipes (`recipes/<site-id>/`); D11 defines the six enrichment features derived from the NYC Property Management Directory sources.
+- [nyc-rentals-app.md](../../plans/nyc-rentals-app.md): D10 defines declarative JSON recipes (`recipes/<site-id>/`); D11 defines the seven enrichment features derived from the synced corpus and NYC Property Management Directory sources.
 - [recipes/nychdc-rerentals/recipe.json](../../../recipes/nychdc-rerentals/recipe.json): first verified live recipe (27 active NYCHDC re-rentals, 25/27 BBL-matched).
 
 ## Scope
@@ -27,11 +27,11 @@ Add a reusable declarative site-recipe runner (starting with `recipes/nychdc-rer
 - D1 migration `migrations/0002_enrichment_tables.sql` adding `building_category` to `buildings` plus four enrichment tables:
   - `building_leasing_portals` (building-specific ProspectPortal, RentCafe, and operator leasing portals)
   - `entity_application_policies` (income multiple, guarantor policy, fees, pet policy, required docs, `accessibility_url`)
-  - `affordable_pathways` (`is_mitchell_lama`, `is_housing_connect_pql`, `nychdc_rerental`, `is_nycha`, `nycha_privately_managed`, `extended_affordability`, AMI unit counts `eli_units`/`vli_units`/`li_units`/`mi_units`/`mid_units`, bedroom unit counts, lottery URL/closing date, and `address_raw`, `borough`, `zip` with nullable `bbl`; from each re-rental notice: `open_now`, `waiting_list`, `income_min`, `income_max`, `reserved_for`, `apply_email`, `apply_phone`, `notice_month`)
+  - `affordable_pathways`: stores `is_mitchell_lama`, `is_housing_connect_pql`, `nychdc_rerental`, `is_nycha`, `nycha_privately_managed`, `extended_affordability`, AMI unit counts (`eli`/`vli`/`li`/`mi`/`mid`), and bedroom counts. Also stores nullable `bbl` with `address_raw`/`borough`/`zip`, lottery URL/closing date, and notice fields (`open_now`, `waiting_list`, `income_min`, `income_max`, `reserved_for`, `apply_email`, `apply_phone`, `notice_month`).
   - `building_attributes_and_freshness` (`amenities_json`, `last_deed_date`, `hpd_stale_flag`, `recently_sold_flag`, optional `dps_submetered`, `dps_doc_url`)
 - Decode PLUTO `bldgClass` into `building_category` in `scripts/ingest/pluto_geo.mjs`: `elevator` (`D*`, `R4`), `walk-up` (`C*`, `R2`, and `S*`, at most six homes above a shop), or `unknown` (every other class, such as `RM` and `RR`). Of the 172,630 buildings that gives 16,704, 146,029, and 9,897.
 - Reusable recipe runner (`scripts/recipes/run-recipe.mjs`) that validates `recipes/<id>/recipe.json`, replays offline fixtures in tests, and runs live public HTTP collection (starting with `nychdc-rerentals`).
-- Ingestion script (`scripts/ingest/ingest_enrichment.mjs`) loading `direct-landlords.jsonl` (26 firms with `applicationPolicy`), `building-leasing-portals.jsonl`, `affordable-buildings.jsonl` (6,466 BBLs + 86 open lotteries), `nycha-bbls.jsonl` (526 BBLs / 216 developments + 85 PACT/RAD flags), HPD Mitchell-Lama Managers, HPD Marketing Agent PQL, `acris-last-deed.jsonl` (10,692 deeds, setting `hpd_stale_flag` and `recently_sold_flag`), and optional NY DPS submetering notices.
+- Ingestion script (`scripts/ingest/ingest_enrichment.mjs`) loads `data/enrichment/direct-landlords.jsonl` (26 firms), `data/enrichment/building-leasing-portals.jsonl`, `data/enrichment/affordable-buildings.jsonl` (6,466 BBLs + 86 open lotteries), and `data/enrichment/nycha-bbls.jsonl` (526 BBLs + 85 PACT/RAD). It also loads `data/enrichment/mitchell-lama-managers.jsonl`, `data/enrichment/housing-connect-pql.jsonl`, `data/enrichment/acris-last-deed.jsonl` (`hpd_stale_flag`, `recently_sold_flag`), and optional NY DPS submetering notices.
 - Load all 27 re-rentals, including the 4 with no matching building, so none disappears from the affordable list. Read each notice PDF as well: only the PDF says whether homes are open or the building is refilling a waiting list, and what income qualifies.
 - Enforce D7/D10 source allowlist: reject LeadIQ, GetProspect, HireRoger, and BlueBook URLs in validation tests.
 
@@ -78,7 +78,7 @@ Add a reusable declarative site-recipe runner (starting with `recipes/nychdc-rer
 
 ## Tests
 
-- Unit tests covering NYCHDC three-page replay, unknown building classes, re-rentals without a building, Queens address preservation, stale HPD flagging, and forbidden-source rejection (≥13 cases).
+- Unit tests covering NYCHDC three-page replay, unknown building classes, re-rentals without a building, NYCHA/PACT-RAD tagging, `recently_sold_flag`, Queens address preservation, stale HPD flagging, and forbidden-source rejection (≥15 cases).
 
 ## Verification
 
