@@ -106,8 +106,10 @@
   margin: 0;
   min-width: 0;
 }
+.compare-full {
+  grid-column: 1 / -1;
+}
 .compare-full p {
-  margin-top: 16px;
   font-weight: 600;
 }
 .saved .compare {

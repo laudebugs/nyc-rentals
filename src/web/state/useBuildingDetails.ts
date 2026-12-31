@@ -4,17 +4,23 @@ import type { BuildingDetailResponse } from "../../shared/types";
 /** A long list would otherwise ask the API for every building at the same moment. */
 const MOST_AT_ONCE = 4;
 
-/** Null for a building that did not load. A building that is still on its way is not in the map. */
-export type DetailsByBbl = ReadonlyMap<string, BuildingDetailResponse | null>;
+/** `missing`: we hold no such building, so asking again is no use. */
+export type SavedDetail = BuildingDetailResponse | "missing" | "failed";
+/** A building that is still on its way is not in the map. */
+export type DetailsByBbl = ReadonlyMap<string, SavedDetail>;
 
-async function readDetail(bbl: string, signal: AbortSignal): Promise<BuildingDetailResponse | null> {
+export const isLoaded = (detail: SavedDetail | undefined): detail is BuildingDetailResponse =>
+  typeof detail === "object";
+
+async function readDetail(bbl: string, signal: AbortSignal): Promise<SavedDetail> {
   try {
     const response = await fetch(`/api/buildings/${bbl}`, { signal });
+    if (response.status === 404) return "missing";
     if (!response.ok) throw new Error(`Building ${bbl} answered ${response.status}`);
     return (await response.json()) as BuildingDetailResponse;
   } catch (error) {
     if (!signal.aborted) console.error("Could not read a saved building", error);
-    return null;
+    return "failed";
   }
 }
 
@@ -42,9 +48,9 @@ export function useBuildingDetails(bbls: readonly string[]) {
     return () => request.abort();
   }, [wantedKey, attempt]);
 
-  const hasFailed = bbls.some((bbl) => details.get(bbl) === null);
+  const hasFailed = bbls.some((bbl) => details.get(bbl) === "failed");
   const retry = useCallback(() => {
-    setDetails((last) => new Map([...last].filter(([, detail]) => detail !== null)));
+    setDetails((last) => new Map([...last].filter(([, detail]) => detail !== "failed")));
     setAttempt((count) => count + 1);
   }, []);
   return { details, hasFailed, retry };

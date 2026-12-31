@@ -5,7 +5,7 @@ import { SkipLink } from "../../components/SkipLink";
 import { useTheme } from "../../components/ThemeProvider";
 import { type NavPage, TopNav } from "../../components/TopNav";
 import { LOOKS, type Look } from "../../lib/theme";
-import { RemovalToast } from "./RemovalToast";
+import { ShortlistToast } from "./ShortlistToast";
 
 const PAGES: readonly NavPage[] = [
   { label: "Search", href: "/", icon: "search" },
@@ -45,10 +45,10 @@ export function AppPage({ currentHref, className = "", children }: AppPageProps)
       <TopNav label="Main pages" pages={PAGES} currentHref={currentHref}>
         <ThemeButton />
       </TopNav>
-      <main id="main" className={className}>
+      <main id="main" tabIndex={-1} className={className}>
         {children}
       </main>
-      <RemovalToast />
+      <ShortlistToast isOnSavedPage={currentHref === "/saved"} />
       <BottomBar label="Main pages, at the bottom" pages={PAGES} currentHref={currentHref} />
     </div>
   );

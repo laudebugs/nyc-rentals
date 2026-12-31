@@ -72,21 +72,23 @@ export function compareHomes(homes: readonly ComparedHome[], today: Day): Compar
     const index = indexOfLowest(homes.map(numberOf));
     return index === null ? fact : { ...fact, best: { index, label: bestWord } };
   };
+  /** What belongs to a home, for a building that may have none to rent. */
+  const homeFactOf = (
+    label: FactLabel,
+    describe: (home: BuildingListingItem, detail: BuildingDetailResponse) => string | null,
+  ) => factOf(label, ({ home, detail }) => (home ? describe(home, detail) : "Nothing listed"));
   const formatCount = (value: number | null | undefined) => value?.toLocaleString("en-US");
   return [
     withLowest(
-      factOf("Rent", ({ home }) => {
-        if (!home) return "Nothing listed";
-        return home.rent === null ? null : formatUsd(home.rent);
-      }),
+      homeFactOf("Rent", ({ rent }) => (rent === null ? null : formatUsd(rent))),
       "Lowest",
       ({ home }) => home?.rent,
     ),
-    factOf("Size", ({ home }) => home && describeSize(home)),
-    factOf("Opens", ({ home }) => home && describeOpening(home, today)),
-    factOf("Fees", ({ home }) => home?.feesAsStated),
-    factOf("Voucher limit", ({ detail, home }) =>
-      compareWithLimit(home?.rent ?? null, home?.beds ?? null, detail.benchmarks.hudZipSafmr),
+    homeFactOf("Size", describeSize),
+    homeFactOf("Opens", (home) => describeOpening(home, today)),
+    homeFactOf("Fees", ({ feesAsStated }) => feesAsStated),
+    homeFactOf("Voucher limit", ({ rent, beds }, detail) =>
+      compareWithLimit(rent, beds, detail.benchmarks.hudZipSafmr),
     ),
     factOf("Income needed", ({ detail }) => detail.applicationPolicy?.incomeMultiple),
     factOf("Guarantor", ({ detail }) => detail.applicationPolicy?.guarantorPolicy),

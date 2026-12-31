@@ -21,6 +21,7 @@ export function SaveIconButton({ building }: { building: BuildingToSave }) {
         className="save"
         icon="bookmark"
         label={`Save ${building.address}`}
+        data-saves={building.bbl}
         aria-pressed={saved !== undefined}
         onClick={toggle}
       />
@@ -33,7 +34,13 @@ export function SaveBuilding({ building }: { building: BuildingToSave }) {
   const { saved, toggle } = useSaved(building);
   return (
     <div className="save-building">
-      <Button className="save" icon="bookmark" aria-pressed={saved !== undefined} onClick={toggle}>
+      <Button
+        className="save"
+        icon="bookmark"
+        data-saves={building.bbl}
+        aria-pressed={saved !== undefined}
+        onClick={toggle}
+      >
         {saved ? "Saved" : "Save"}
       </Button>
       {saved && (

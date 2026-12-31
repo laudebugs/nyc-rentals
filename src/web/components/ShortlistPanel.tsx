@@ -6,10 +6,11 @@ import { Link } from "../../components/Link";
 import { NoteField } from "../../components/NoteField";
 import { Select } from "../../components/Select";
 import { type Day, firstOfMonth, formatMonth } from "../../lib/days";
-import type { BuildingDetailResponse } from "../../shared/types";
+import { isPublicHousing } from "../building/facts";
 import { describeOpenings, describeTiming } from "../building/planning";
 import { countOf } from "../lib/count";
 import { todayInNewYork } from "../lib/today";
+import { focusInRow, focusNeighbour, rowId } from "../saved/focus";
 import {
   canCompareMore,
   groupByMonth,
@@ -19,15 +20,20 @@ import {
   type SavedBuilding,
   type Shortlist,
 } from "../state/shortlist";
-import type { DetailsByBbl } from "../state/useBuildingDetails";
+import { type DetailsByBbl, isLoaded, type SavedDetail } from "../state/useBuildingDetails";
 import { changeSaved, removeSaved } from "../state/useShortlist";
 import { MoveInSelect } from "./MoveInSelect";
 
 const MOST_NOTE_CHARACTERS = 500;
 const STEP_CHOICES = OUTREACH_STEPS.map((step) => ({ value: step, label: step }));
 
-function NoteOf({ saved }: { saved: SavedBuilding }) {
-  const [isWriting, setIsWriting] = useState(false);
+interface NoteOfProps {
+  saved: SavedBuilding;
+  isWriting: boolean;
+  onWritingChange: (isWriting: boolean) => void;
+}
+
+function NoteOf({ saved, isWriting, onWritingChange }: NoteOfProps) {
   if (isWriting) {
     return (
       <div className="saved-note">
@@ -37,7 +43,7 @@ function NoteOf({ saved }: { saved: SavedBuilding }) {
           onChange={(note) => changeSaved(saved.bbl, { note })}
           mostCharacters={MOST_NOTE_CHARACTERS}
         />
-        <Button onClick={() => setIsWriting(false)}>Done</Button>
+        <Button onClick={() => onWritingChange(false)}>Done</Button>
       </div>
     );
   }
@@ -48,7 +54,7 @@ function NoteOf({ saved }: { saved: SavedBuilding }) {
         kind="text"
         icon="edit"
         aria-label={`${saved.note ? "Change" : "Add"} the note about ${saved.address}`}
-        onClick={() => setIsWriting(true)}
+        onClick={() => onWritingChange(true)}
       >
         {saved.note ? "Change the note" : "Add a note"}
       </Button>
@@ -58,20 +64,32 @@ function NoteOf({ saved }: { saved: SavedBuilding }) {
 
 interface SavedRowProps {
   saved: SavedBuilding;
-  /** Undefined while it loads, and null when it did not. */
-  detail: BuildingDetailResponse | null | undefined;
+  /** Undefined while it loads. */
+  detail: SavedDetail | undefined;
+  isWriting: boolean;
+  onWritingChange: (isWriting: boolean) => void;
+  /** Counts the refusals to compare one more, so that each is read out. Zero shows nothing. */
+  refusals: number;
   onCompare: (saved: SavedBuilding, isCompared: boolean) => void;
 }
 
 function openingWords({ saved, detail }: Pick<SavedRowProps, "saved" | "detail">): string {
   if (detail === undefined) return "Looking for homes";
-  if (detail === null) return "Its homes did not load";
+  if (detail === "missing") return "No longer in our records";
+  if (detail === "failed") return "Its homes did not load";
   return describeOpenings(detail.listings, saved.moveIn, todayInNewYork());
 }
 
-function SavedRow({ saved, detail, onCompare }: SavedRowProps) {
+function remove({ bbl }: SavedBuilding) {
+  const index = [...document.querySelectorAll(".saved-row")].findIndex(({ id }) => id === rowId(bbl));
+  removeSaved(bbl);
+  focusNeighbour(".saved-row .name", index);
+}
+
+function SavedRow({ saved, detail, isWriting, onWritingChange, refusals, onCompare }: SavedRowProps) {
+  const refusalId = `${rowId(saved.bbl)}-refusal`;
   return (
-    <li className="saved-row">
+    <li className="saved-row" id={rowId(saved.bbl)}>
       <div className="saved-what">
         <Link href={`/?building=${saved.bbl}`} className="name">
           {saved.address}
@@ -79,11 +97,16 @@ function SavedRow({ saved, detail, onCompare }: SavedRowProps) {
         <span className="note">
           {saved.borough}. {openingWords({ saved, detail })}
         </span>
-        <NoteOf saved={saved} />
+        <NoteOf saved={saved} isWriting={isWriting} onWritingChange={onWritingChange} />
       </div>
       <fieldset className="saved-plan">
         <legend className="sr">Your plan for {saved.address}</legend>
-        <MoveInSelect saved={saved} hasVisibleLabel />
+        <MoveInSelect
+          saved={saved}
+          hasVisibleLabel
+          // Another month puts the row in another part of the page, as a new one.
+          onMove={() => focusInRow(saved.bbl, "[role=combobox]")}
+        />
         <Select
           label="How far along"
           hasVisibleLabel
@@ -91,13 +114,16 @@ function SavedRow({ saved, detail, onCompare }: SavedRowProps) {
           value={saved.outreach}
           onChange={(outreach) => changeSaved(saved.bbl, { outreach })}
         />
-        <Checkbox label="Compare" checked={saved.isCompared} onChange={(isChecked) => onCompare(saved, isChecked)} />
-        <IconButton
-          kind="quiet"
-          icon="trash"
-          label={`Remove ${saved.address}`}
-          onClick={() => removeSaved(saved.bbl)}
+        <Checkbox
+          label="Compare"
+          checked={saved.isCompared}
+          aria-describedby={refusals > 0 ? refusalId : undefined}
+          onChange={(isChecked) => onCompare(saved, isChecked)}
         />
+        <IconButton kind="quiet" icon="trash" label={`Remove ${saved.address}`} onClick={() => remove(saved)} />
+        <div role="alert" id={refusalId} className="compare-full">
+          {refusals > 0 && <p key={refusals}>You can compare {MOST_COMPARED} buildings. Untick one first.</p>}
+        </div>
       </fieldset>
     </li>
   );
@@ -108,7 +134,9 @@ function timingHints({ month, buildings }: MonthGroup, details: DetailsByBbl): s
   const hints = new Map<string, string>();
   for (const { bbl, borough } of buildings) {
     const detail = details.get(bbl);
-    const hint = detail && describeTiming({ borough, ...detail }, month);
+    // Rent in public housing follows income, so the market says nothing about it.
+    if (!isLoaded(detail) || isPublicHousing(detail)) continue;
+    const hint = describeTiming({ borough, ...detail }, month);
     if (hint) hints.set(borough, hint);
   }
   return [...hints.values()];
@@ -128,17 +156,19 @@ interface ShortlistPanelProps {
 
 /** The saved buildings by the month to move in, with what is known about that month. */
 export function ShortlistPanel({ buildings, details }: ShortlistPanelProps) {
-  const [wasRefused, setWasRefused] = useState(false);
+  const [writingBbl, setWritingBbl] = useState<string | null>(null);
+  const [refused, setRefused] = useState({ bbl: "", times: 0 });
+  const isFull = !canCompareMore(buildings);
   const setCompared = ({ bbl }: SavedBuilding, isCompared: boolean) => {
-    const isRefused = isCompared && !canCompareMore(buildings);
-    setWasRefused(isRefused);
-    if (!isRefused) changeSaved(bbl, { isCompared });
+    if (isCompared && isFull) setRefused(({ times }) => ({ bbl, times: times + 1 }));
+    else changeSaved(bbl, { isCompared });
+  };
+  const setWriting = (bbl: string, isWriting: boolean) => {
+    setWritingBbl(isWriting ? bbl : null);
+    focusInRow(bbl, isWriting ? "textarea" : ".saved-note .btn");
   };
   return (
     <>
-      <div role="alert" className="compare-full">
-        {wasRefused && <p>You can compare {MOST_COMPARED} buildings. Untick one first.</p>}
-      </div>
       {groupByMonth(buildings).map((group) => (
         <section key={group.month} className="saved-month">
           <h2>
@@ -152,7 +182,15 @@ export function ShortlistPanel({ buildings, details }: ShortlistPanelProps) {
           ))}
           <ul className="building-rows">
             {group.buildings.map((saved) => (
-              <SavedRow key={saved.bbl} saved={saved} detail={details.get(saved.bbl)} onCompare={setCompared} />
+              <SavedRow
+                key={saved.bbl}
+                saved={saved}
+                detail={details.get(saved.bbl)}
+                isWriting={writingBbl === saved.bbl}
+                onWritingChange={(isWriting) => setWriting(saved.bbl, isWriting)}
+                refusals={isFull && refused.bbl === saved.bbl ? refused.times : 0}
+                onCompare={setCompared}
+              />
             ))}
           </ul>
         </section>

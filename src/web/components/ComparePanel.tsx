@@ -7,10 +7,12 @@ import { Link } from "../../components/Link";
 import { LoadingRows } from "../../components/LoadingRows";
 import { Select } from "../../components/Select";
 import { type ComparedHome, compareHomes, contactFor, type FactLabel, homeToCompare } from "../building/compare";
+import { HOUSING_AUTHORITY_PAGE, isPublicHousing } from "../building/facts";
 import { describeHome } from "../building/inquiry";
 import { todayInNewYork } from "../lib/today";
+import { focusNeighbour } from "../saved/focus";
 import type { SavedBuilding, Shortlist } from "../state/shortlist";
-import type { DetailsByBbl } from "../state/useBuildingDetails";
+import { type DetailsByBbl, isLoaded } from "../state/useBuildingDetails";
 import { changeSaved } from "../state/useShortlist";
 import { ContactLinks } from "./ContactLinks";
 
@@ -29,6 +31,7 @@ const FACT_ICONS: Readonly<Partial<Record<FactLabel, IconName>>> = {
 type Column = ComparedHome & { saved: SavedBuilding };
 
 function ColumnHead({ saved, detail, home }: Column) {
+  const isPickGone = saved.comparedListingKey !== null && home?.listingKey !== saved.comparedListingKey;
   return (
     <div className="compare-head">
       <Link href={`/?building=${saved.bbl}`} className="name">
@@ -46,10 +49,16 @@ function ColumnHead({ saved, detail, home }: Column) {
           onChange={(comparedListingKey) => changeSaved(saved.bbl, { comparedListingKey })}
         />
       )}
+      {isPickGone && <span className="note">The home you picked is no longer listed.</span>}
       <Button
         kind="text"
         aria-label={`Take ${saved.address} out of Compare`}
-        onClick={() => changeSaved(saved.bbl, { isCompared: false })}
+        onClick={(event) => {
+          const heads = [...document.querySelectorAll(".compare-head")];
+          const index = heads.findIndex((head) => head.contains(event.currentTarget));
+          changeSaved(saved.bbl, { isCompared: false });
+          focusNeighbour(".compare-head .name", index);
+        }}
       >
         Take out
       </Button>
@@ -58,6 +67,16 @@ function ColumnHead({ saved, detail, home }: Column) {
 }
 
 function contactCell(column: Column): ReactNode {
+  if (isPublicHousing(column.detail)) {
+    return (
+      <>
+        NYC Housing Authority
+        <span className="contact-links">
+          <Link href={HOUSING_AUTHORITY_PAGE}>How to apply</Link>
+        </span>
+      </>
+    );
+  }
   const recipient = contactFor(column);
   if (!recipient) return null;
   const { name, phone, email, site } = recipient;
@@ -78,10 +97,11 @@ interface ComparePanelProps {
 /** Up to four saved buildings side by side, each with one home that stands for it. */
 export function ComparePanel({ buildings, details, onLeave }: ComparePanelProps) {
   const compared = buildings.filter(({ isCompared }) => isCompared);
-  // A building that did not load is left out. The notice above the table says so.
+  // A building without details is left out. The page says so: a notice above for one that did not load, a line below for
+  // one that is no longer in our records.
   const columns = compared.flatMap((saved): Column[] => {
     const detail = details.get(saved.bbl);
-    return detail ? [{ saved, detail, home: homeToCompare(detail, saved.comparedListingKey) }] : [];
+    return isLoaded(detail) ? [{ saved, detail, home: homeToCompare(detail, saved.comparedListingKey) }] : [];
   });
   if (compared.length === 0) {
     return (
@@ -92,7 +112,11 @@ export function ComparePanel({ buildings, details, onLeave }: ComparePanelProps)
   }
   const isLoading = compared.some(({ bbl }) => details.get(bbl) === undefined);
   if (isLoading) return <LoadingRows label="Looking for the buildings" count={5} />;
-  if (columns.length === 0) return null;
+  const missing = compared.filter(({ bbl }) => details.get(bbl) === "missing").map(({ address }) => address);
+  const missingNote = missing.length > 0 && (
+    <p className="note">No longer in our records, so left out: {missing.join(", ")}.</p>
+  );
+  if (columns.length === 0) return missingNote || null;
   const facts = compareHomes(columns, todayInNewYork());
   return (
     <>
@@ -108,6 +132,7 @@ export function ComparePanel({ buildings, details, onLeave }: ComparePanelProps)
         Each building shows its lowest rent until you pick another home. A voucher limit includes utilities, and the
         housing agency sets the final amount.
       </p>
+      {missingNote}
     </>
   );
 }

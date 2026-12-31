@@ -46,11 +46,9 @@ function setState(next: ShortlistState) {
   for (const listener of listeners) listener();
 }
 
-/**
- * Stores the list and tells every reader. Any change but a removal ends the chance to undo the last one, because the
- * building may be back or its place taken.
- */
-function storeAndNotify(buildings: Shortlist, lastRemoval: ShortlistState["lastRemoval"] = null) {
+/** Stores the list and tells every reader. The last removal can be undone until its building is back in the list. */
+function storeAndNotify(buildings: Shortlist, removal = currentState().lastRemoval) {
+  const isBack = buildings.some(({ bbl }) => bbl === removal?.removed.bbl);
   let isKept = true;
   try {
     window.localStorage.setItem(STORAGE_KEY, writeShortlist(buildings));
@@ -58,7 +56,7 @@ function storeAndNotify(buildings: Shortlist, lastRemoval: ShortlistState["lastR
     console.error("The browser did not store the saved buildings", error);
     isKept = false;
   }
-  setState({ buildings, lastRemoval, isKept });
+  setState({ buildings, lastRemoval: isBack ? null : removal, isKept });
 }
 
 /** Another tab changed the list. A null key means that everything was cleared. */

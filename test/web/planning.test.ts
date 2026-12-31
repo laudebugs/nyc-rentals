@@ -38,7 +38,7 @@ describe("describeTiming", () => {
 
   it("says when the month is a cheap one, and how rents moved by the last figure", () => {
     expect(describeTiming(hints, "2027-01-01")).toBe(
-      "Asking rents in Manhattan are usually lower from November to January, going by 17 years. January is one of those months. Rents fell 2% in the year to October 2026.",
+      "Asking rents in Manhattan are usually lower from November to January, going by 17 years. January is one of those months. Asking rents fell 2% in the year to October 2026.",
     );
     expect(describeTiming(hints, "2027-06-01")).not.toContain("one of those months");
   });
@@ -73,9 +73,9 @@ describe("compareHomes", () => {
     const facts = factsOf(null);
     expect(facts.get("Income needed")).toEqual(["40 times the rent", null]);
     expect(facts.get("Guarantor")).toEqual([null, null]);
-    expect(facts.get("Fees")).toEqual([null, null]);
+    expect(facts.get("Fees")).toEqual([null, "Nothing listed"]);
     expect(facts.get("Open violations")).toEqual([null, null]);
-    expect(facts.get("Voucher limit")).toEqual(["$200 under the voucher limit", null]);
+    expect(facts.get("Voucher limit")).toEqual(["$200 under the voucher limit", "Nothing listed"]);
     expect(facts.get("Walk to the subway")).toEqual(["3 min to Wall St", null]);
   });
 

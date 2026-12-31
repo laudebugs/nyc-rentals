@@ -32,8 +32,8 @@ function describeTrend(history: readonly RentTrendPoint[]): string | null {
   const change = Math.abs(last.yoyChangePct).toFixed(1).replace(/\.0$/, "");
   // The history gives a month as "2026-11".
   const month = formatMonth(`${last.month.slice(0, 7)}-01`);
-  if (change === "0") return `Rents stayed about the same in the year to ${month}.`;
-  return `Rents ${last.yoyChangePct > 0 ? "rose" : "fell"} ${change}% in the year to ${month}.`;
+  if (change === "0") return `Asking rents stayed about the same in the year to ${month}.`;
+  return `Asking rents ${last.yoyChangePct > 0 ? "rose" : "fell"} ${change}% in the year to ${month}.`;
 }
 
 type RentHints = Pick<BuildingDetailResponse, "lowSeason" | "rentHistory"> & { borough: string };

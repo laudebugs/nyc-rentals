@@ -10,6 +10,7 @@ import { AppPage } from "../components/AppPage";
 import { ComparePanel } from "../components/ComparePanel";
 import { ShortlistPanel } from "../components/ShortlistPanel";
 import { countOf } from "../lib/count";
+import { focusSavedView } from "../saved/focus";
 import type { SavedSearch } from "../saved/search";
 import { type Shortlist, shortlistCsv } from "../state/shortlist";
 import { useBuildingDetails } from "../state/useBuildingDetails";
@@ -58,7 +59,16 @@ function SavedBuildings({ buildings, view, onViewChange }: SavedPageProps & { bu
         <Notice
           kind="error"
           title="Some buildings did not load"
-          actions={<Button onClick={retry}>Load them again</Button>}
+          actions={
+            <Button
+              onClick={() => {
+                retry();
+                focusSavedView();
+              }}
+            >
+              Load them again
+            </Button>
+          }
         >
           Your list and notes are safe. Check your connection, then try again.
         </Notice>

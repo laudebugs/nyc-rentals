@@ -31,6 +31,8 @@ export function describeAccess({ buildingCategory, numFloors }: Building): strin
   return (numFloors ?? 0) >= LIKELY_ELEVATOR_FLOORS ? "Likely an elevator" : "Elevator not on file";
 }
 
+export const HOUSING_AUTHORITY_PAGE = "https://www.nyc.gov/site/nycha/eligibility/apply.page";
+
 /** Run by the Housing Authority itself. Some of its buildings have a private manager, who rents them out. */
 export const isPublicHousing = ({ affordablePathways }: BuildingDetailResponse): boolean =>
   affordablePathways.some(({ isNycha, nychaPrivatelyManaged }) => isNycha && !nychaPrivatelyManaged);

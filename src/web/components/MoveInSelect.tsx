@@ -7,8 +7,14 @@ import { changeSaved } from "../state/useShortlist";
 
 const NO_MONTH = "";
 
+interface MoveInSelectProps {
+  saved: SavedBuilding;
+  hasVisibleLabel?: boolean;
+  onMove?: () => void;
+}
+
 /** The month to move into a saved building. A month that has passed stays in the list until another is picked. */
-export function MoveInSelect({ saved, hasVisibleLabel }: { saved: SavedBuilding; hasVisibleLabel?: boolean }) {
+export function MoveInSelect({ saved, hasVisibleLabel, onMove }: MoveInSelectProps) {
   const months = moveInMonths(todayInNewYork());
   const all = saved.moveIn && !months.includes(saved.moveIn) ? [saved.moveIn, ...months] : months;
   return (
@@ -20,7 +26,10 @@ export function MoveInSelect({ saved, hasVisibleLabel }: { saved: SavedBuilding;
         ...all.map((month) => ({ value: month, label: formatMonth(month) })),
       ]}
       value={saved.moveIn ?? NO_MONTH}
-      onChange={(month) => changeSaved(saved.bbl, { moveIn: month || null })}
+      onChange={(month) => {
+        changeSaved(saved.bbl, { moveIn: month || null });
+        onMove?.();
+      }}
     />
   );
 }
