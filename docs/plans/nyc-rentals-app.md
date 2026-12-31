@@ -2,9 +2,9 @@
 
 - **Status:** Draft
 - **Date:** 2026-12-31
-- **Baseline:** `main` at `30f6cfe`, inspected 2026-12-31
+- **Baseline:** `main` at `8ed963a`, inspected 2026-12-31
 - **Asked for by:** Laurence
-- **Builds on:** [hosted-map.md](../guides/hosted-map.md), research corpus in `~/git/research/nyc-rentals` (2026-12-30), `recipes/nychdc-rerentals/` (2026-12-31)
+- **Builds on:** [hosted-map.md](../guides/hosted-map.md), research corpus in `~/git/research/nyc-rentals` (synced 2026-12-31), `recipes/nychdc-rerentals/` (2026-12-31)
 - **Todos:** `R1`, `R2`, `R2b`, `R2c`, `R3`, `R4`, `R5`, `R6`, `R7a`, `R7b`, `R8`; `make todos PLAN=nyc-rentals-app` prints their state
 
 ## 1. Goal
@@ -13,11 +13,17 @@ Build an open, interactive NYC apartment-building explorer hosted on Cloudflare 
 
 ## 2. What the system does today
 
-As of 2026-12-31, this repository contains the starter scaffold plus this merged plan and todo board (`main` at `30f6cfe`) with no application code yet.
+As of 2026-12-31, this repository contains the starter scaffold plus this merged plan and todo board (`main` at `8ed963a`) with no application code yet.
 
-The source research corpus lives locally in `~/git/research/nyc-rentals` (collected 2026-12-30):
+The source research corpus lives locally in `~/git/research/nyc-rentals` (synced 2026-12-31):
 
-- **`data/building-universe.jsonl`** (858,545 BBLs, 559 MB): This file joins every NYC tax lot from PLUTO to HPD Multiple Dwelling Registrations (173,654 buildings; 138,115 with a managing `Agent` name and mailing address; 0% phone or email) and RGB rent-stabilized lists (47,990 BBLs). Multi-family apartment buildings (3+ residential units) total **172,630** across all five boroughs (BK 78,894; QN 41,531; MN 26,735; BX 23,309; SI 2,161). Of those, 139,434 (80.8%) are HPD-registered, 112,229 (65.0%) name a managing agent, and 47,550 (27.5%) are rent-stabilized. **Gap:** coordinates (`latitude`, `longitude`) were omitted in Phase 1 and must be joined from PLUTO (`64uk-42ks`). PLUTO also has no BIN column; BIN comes solely from HPD registrations.
+- **`data/building-universe.jsonl`** (858,545 BBLs, 559 MB) & **`data/enrichment/pluto-geo.jsonl`** (172,630 BBLs, 36 MB): Joins PLUTO to HPD registrations (173,654 buildings; 138,115 with an `Agent` name and mailing address) and RGB rent-stabilized lists (47,990 BBLs). Multi-family apartment buildings (3+ units) total **172,630** across all five boroughs, now geocoded in `pluto-geo.jsonl` with exact `latitude`, `longitude`, `numfloors`, `yearbuilt`, and `bldgclass`. PLUTO has no BIN column; BIN comes solely from HPD registrations.
+- **`data/managing-agents.jsonl`** (5,949 entities, 3.5 MB): Expands Phase 2b beyond the initial 50-agent pilot to **1,165 verified phones**, **406 emails** (1,173 reachable firms), 40 leasing URLs, and **24 flagged `mortgage-default-servicing` entities** (Rocket Mortgage, Fannie Mae, Mr. Cooper, Safeguard Properties, Guardian Asset Management).
+- **`data/enrichment/` rent, affordable, transit, and deed datasets (all collected 2026-12-31):**
+  - **Rent benchmarks:** `rent-streeteasy.jsonl` (**142,968 rows**, 203 months `2010-01` → `2026-11`, 176 neighborhoods + boroughs by bedroom + `yoyChangePct`), `rent-hud-fmr.jsonl` (**410 FY2026 ZIP SAFMRs** + Metro FMR), and `rent-acs-paid.jsonl` (**2,185 NYC census tracts**, 2024 ACS median gross rent paid).
+  - **Affordable & NYCHA:** `affordable-buildings.jsonl` (**9,637 rows / 6,466 BBLs** — 9,551 HPD production records with AMI income-band and bedroom unit counts + 86 open lotteries), `nycha-bbls.jsonl` (**2,955 rows / 526 BBLs / 216 developments**, including 85 `privately_managed: "YES"` PACT/RAD records), `housing-connect-pql.jsonl` (87 firms), and `mitchell-lama-managers.jsonl` (30 firms).
+  - **Direct landlords & deeds:** `direct-landlords.jsonl` (26 firms, 21 direct-leasing, **26/26 with structured `applicationPolicy`**), `building-leasing-portals.jsonl` (48 BBL-matched portals), and `acris-last-deed.jsonl` (**10,692 BBLs** with 2025–2026 deeds).
+  - **Transit (`transit/`):** 6 WGS84 GeoJSON layers — Subway (29 lines, 496 stations), Bus (345 routes: 248 local, 77 express, 20 SBS), Commuter Rail (24 routes: LIRR, MNR, PATH, SIR), Ferry (8 routes, 52 landings), and Citi Bike (2,520 stations with dock `capacity`).
 - **`data/listings/current.jsonl`** (1,521 listings across 22 sources, 1 snapshot): 679 records match a BBL (44.6%), including 180 condo lots keyed by `billingBbl`. Another 842 records have `bbl: null` because their sources omit house numbers. Across all records, 509 are operator-confirmed, 48 carry tenant `moveOutDate` (35 BBL-matched, 13 area-only, Jan 2027–Jul 2028), and 400+ carry future `availableDate`. Asking rent appears on 1,369 records (median \$4,000), `feesAsStated` on 12, `applyUrl` on 15, and `listerContact` on 272 (tagged by `listerRole`). **Data-quality flags:** 770 lack borough; 45 `uhomes` records carry a London HQ address and must be excluded from NYC map pins; some `availableDate` values are unparsed strings (`"now"`, `"asap"`).
 - **`data/platforms.jsonl`** (312 verified rental platforms): 194 carry published business phone or email; 27 carry a public apply URL. Most rows are portals, classifieds, and community groups; the 21 developer-direct sites and matching property managers can join to HPD managing agents.
 - **`shards/c2b-pilot50.jsonl`** (top 50 HPD managing agents, 10,413 buildings): 48/50 (96%) resolved to a published business phone (47) and/or email (32), plus `website` and `contactPageUrl` (no `applyUrl` column).
@@ -51,10 +57,11 @@ Hard-to-reverse decisions receive an ADR (architecture decision record) in `docs
 - **D11. Direct-leasing directory, affordable pathways, building verification, and accessibility context.** Enrich buildings and entities (`R2b`, `R5`–`R7b`) with six renter-focused features:
   - **Rent Direct (No Broker):** Filter and Management Company Directory (`/managers/:slug`).
   - **Leasing portals & readiness:** Building-specific leasing portals and curated landlord Application Readiness checklists.
-  - **Affordable pathways:** Official HPD and NYCHDC tags for Mitchell-Lama, Housing Connect, and NYCHDC Re-Rentals. Five of the 27 re-rental notices only refill a waiting list, so each building says "open now" or "waiting list only". Open lotteries come from `vy5i-a666` joined to buildings in `nibs-na6y`; keep only those whose end date has not passed, because "Active" rows include expired ones. NYCHA developments (`evjd-dqpz`) have no BBL, so v1 links to the NYCHA application instead of tagging buildings by guess.
-  - **Verify Before You Apply:** Deep links to HPD Online (by HPD building ID), ACRIS, and DOB BIS (both by borough, block, and lot, since 19% of buildings have no BIN). Also ACRIS deed dates without party names, optional NY DPS submetering notices, and lister-vs-HPD-agent cross-checks. A name mismatch is worded as a question, because operators often list under a brand that differs from the registered agent.
-  - **Accessibility & amenities:** Elevator, walk-up, or unknown, decoded from PLUTO `bldgClass`, alongside operator accessibility links and amenity tags.
-  - **Borough rent trends:** YoY rent-trend and seasonality hints from StreetEasy monthly CSVs in the Move-In Shortlist.
+  - **Affordable pathways & NYCHA:** Tag Mitchell-Lama, Housing Connect, NYCHDC Re-Rentals ("open now" vs. "waiting list only"), **AMI income-band and bedroom unit counts** across 6,466 HPD production BBLs, and **526 exact NYCHA BBLs** (distinguishing traditional NYCHA from 85 privately managed PACT/RAD records). Filter open lotteries (`vy5i-a666` + `nibs-na6y`) by unexpired end date.
+  - **Verify Before You Apply:** Deep links to HPD Online (HPD building ID), ACRIS, and DOB BIS (borough, block, and lot). Also ACRIS deed dates without party names (flagging stale HPD registrations and **Recently Sold** turnover watch), **Mortgage/REO Servicer** badges for the 24 non-rental servicers in `managing-agents.jsonl`, optional NY DPS submetering notices, and lister-vs-HPD-agent cross-checks worded as a question.
+  - **Accessibility, amenities & height:** Elevator, walk-up, or unknown (decoded from PLUTO `bldgClass`), building floor count (`numfloors`), operator accessibility links, and amenity tags.
+  - **Rent history, seasonality & vouchers:** 16-year neighborhood asking-rent sparklines (`2010–2026`), a **"Best Month to Move"** seasonality hint, a **Rent Paid vs. Asking Gap** (2024 ACS vs. StreetEasy), and a **Voucher / FY2026 ZIP SAFMR** eligibility filter.
+  - **Qualification comparison:** Side-by-side income multiples, guarantor rules, pet policies, and fees from `direct-landlords.jsonl` in the 4-home Compare view.
 
 ## 5. Order of work
 

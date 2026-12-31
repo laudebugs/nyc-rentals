@@ -27,16 +27,16 @@ Add a reusable declarative site-recipe runner (starting with `recipes/nychdc-rer
 - D1 migration `migrations/0002_enrichment_tables.sql` adding `building_category` to `buildings` plus four enrichment tables:
   - `building_leasing_portals` (building-specific ProspectPortal, RentCafe, and operator leasing portals)
   - `entity_application_policies` (income multiple, guarantor policy, fees, pet policy, required docs, `accessibility_url`)
-  - `affordable_pathways` (`is_mitchell_lama`, `is_housing_connect_pql`, `nychdc_rerental`, lottery URL/closing date, and `address_raw`, `borough`, `zip` with a nullable `bbl`; from each notice: `open_now`, `waiting_list`, `income_min`, `income_max`, `reserved_for`, `apply_email`, `apply_phone`, `notice_month`)
-  - `building_attributes_and_freshness` (`amenities_json`, `last_deed_date`, `hpd_stale_flag`, optional `dps_submetered`, `dps_doc_url`)
+  - `affordable_pathways` (`is_mitchell_lama`, `is_housing_connect_pql`, `nychdc_rerental`, `is_nycha`, `nycha_privately_managed`, `extended_affordability`, AMI unit counts `eli_units`/`vli_units`/`li_units`/`mi_units`/`mid_units`, bedroom unit counts, lottery URL/closing date, and `address_raw`, `borough`, `zip` with nullable `bbl`; from each re-rental notice: `open_now`, `waiting_list`, `income_min`, `income_max`, `reserved_for`, `apply_email`, `apply_phone`, `notice_month`)
+  - `building_attributes_and_freshness` (`amenities_json`, `last_deed_date`, `hpd_stale_flag`, `recently_sold_flag`, optional `dps_submetered`, `dps_doc_url`)
 - Decode PLUTO `bldgClass` into `building_category` in `scripts/ingest/pluto_geo.mjs`: `elevator` (`D*`, `R4`), `walk-up` (`C*`, `R2`, and `S*`, at most six homes above a shop), or `unknown` (every other class, such as `RM` and `RR`). Of the 172,630 buildings that gives 16,704, 146,029, and 9,897.
 - Reusable recipe runner (`scripts/recipes/run-recipe.mjs`) that validates `recipes/<id>/recipe.json`, replays offline fixtures in tests, and runs live public HTTP collection (starting with `nychdc-rerentals`).
-- Ingestion script (`scripts/ingest/ingest_enrichment.mjs`) loading verified direct-leasing landlord profiles, amenities, HPD Mitchell-Lama Managers, HPD Marketing Agent PQL, Housing Connect open lotteries (`vy5i-a666` joined to `nibs-na6y`), ACRIS latest deed dates (lots in `8h5j-fqxa`, joined by document ID to deeds in `bnx9-e6tj`), and optional NY DPS submetering notices.
+- Ingestion script (`scripts/ingest/ingest_enrichment.mjs`) loading `direct-landlords.jsonl` (26 firms with `applicationPolicy`), `building-leasing-portals.jsonl`, `affordable-buildings.jsonl` (6,466 BBLs + 86 open lotteries), `nycha-bbls.jsonl` (526 BBLs / 216 developments + 85 PACT/RAD flags), HPD Mitchell-Lama Managers, HPD Marketing Agent PQL, `acris-last-deed.jsonl` (10,692 deeds, setting `hpd_stale_flag` and `recently_sold_flag`), and optional NY DPS submetering notices.
 - Load all 27 re-rentals, including the 4 with no matching building, so none disappears from the affordable list. Read each notice PDF as well: only the PDF says whether homes are open or the building is refilling a waiting list, and what income qualifies.
 - Enforce D7/D10 source allowlist: reject LeadIQ, GetProspect, HireRoger, and BlueBook URLs in validation tests.
 
 **Out of scope:**
-- Paid lead-broker contact scraping, automated guest-card form submissions, API routes (`R5`), NYCHA building tags (no BBL in the source), and deed party names (they can name private owners, and D7 keeps those out of D1).
+- Paid lead-broker contact scraping, automated guest-card form submissions, API routes (`R5`), and deed party names (they can name private owners, and D7 keeps those out of D1).
 
 ## Target files
 
@@ -67,7 +67,8 @@ Add a reusable declarative site-recipe runner (starting with `recipes/nychdc-rer
 | `bldgClass` of `RM`, `RR`, or empty | `building_category = 'unknown'`, never `walk-up` |
 | Fees and amenities in swapped order in the description | Each line sorted by its content, so "Elevator" never lands in fees |
 | Lottery marked `Active` with a past `lottery_end_date` | Left out |
-| ACRIS `last_deed_date` newer than HPD `lastRegistrationDate` | Sets `hpd_stale_flag = 1` so UI warns that HPD owner may be outdated |
+| NYCHA BBL with `privately_managed = "YES"` | Tagged `is_nycha = 1` and `nycha_privately_managed = 1` (PACT/RAD) |
+| ACRIS `last_deed_date` within trailing 18 months | Sets `recently_sold_flag = 1` (and `hpd_stale_flag = 1` if newer than HPD registration) |
 | Record citing `leadiq.com`, `getprospect.com`, `hireroger.com`, or `thebluebook.com` | Rejected by validator |
 
 ## Acceptance criteria

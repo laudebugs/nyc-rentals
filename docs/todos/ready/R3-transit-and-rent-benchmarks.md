@@ -23,9 +23,9 @@ Ingest NYC transit geometry (Subway, Bus, commuter rail, Ferry, Citi Bike) for m
 ## Scope
 
 **In scope:**
-- D1 migration `migrations/0003_transit_and_benchmarks.sql`: `transit_stops` (mode: `subway`, `bus`, `rail`, `ferry`, `citibike`), `building_nearest_transit` (nearest subway/rail/ferry stops, walking minutes, and served lines per BBL), `rent_benchmarks` (by geography, metric type `paid` vs `asking` vs `fmr`, bedroom count, source, and period), and `borough_rent_trends` (YoY % rent change and seasonality index from StreetEasy monthly series).
-- Script `scripts/ingest/ingest_transit.mjs` building R2-ready GeoJSON files: `transit/subway-lines.geojson`, `transit/subway-stations.geojson`, `transit/bus-routes.geojson`, `transit/commuter-rail.geojson` (LIRR, Metro-North, PATH, SIR), `transit/ferry.geojson`, and `transit/citibike.geojson`, plus D1 nearest-stop rows.
-- Script `scripts/ingest/ingest_rent_benchmarks.mjs` parsing Census ACS median gross rent paid (tract/NTA), StreetEasy public aggregate median asking rent CSVs (neighborhood/bedroom + borough YoY % trends), and HUD Fair Market Rents (ZIP/bedroom) with provenance in `data_sources`.
+- D1 migration `migrations/0003_transit_and_benchmarks.sql`: `transit_stops` (mode: `subway`, `bus`, `rail`, `ferry`, `citibike`; bus `service_class` local/sbs/express; Citi Bike `capacity`), `building_nearest_transit`, `rent_benchmarks` (2024 ACS tract rent paid, latest StreetEasy neighborhood asking rent, FY2026 ZIP SAFMRs for 410 ZIPs), and `neighborhood_rent_trends` (2010–2026 monthly series, `yoyChangePct`, and precomputed `best_move_month` seasonality).
+- Script `scripts/ingest/ingest_transit.mjs` packaging the six verified `data/enrichment/transit/*.geojson` layers for R2 (preserving bus `service_class` and Citi Bike `capacity`) and computing nearest-stop D1 rows.
+- Script `scripts/ingest/ingest_rent_benchmarks.mjs` loading `rent-acs-paid.jsonl`, `rent-streeteasy.jsonl` (142,968 monthly rows across 176 neighborhoods + boroughs), and `rent-hud-fmr.jsonl` (410 ZIP SAFMRs) with provenance in `data_sources`.
 - Unit tests for nearest-stop computation and benchmark parsers.
 
 **Out of scope:**
