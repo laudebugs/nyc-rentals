@@ -10,7 +10,7 @@
 | Branch | `feat/explained-filters` |
 | PR title | `feat(web): explain the filters and keep them in place` |
 | Size | L |
-| PR | None |
+| PR | [laudebugs/nyc-rentals#26](https://github.com/laudebugs/nyc-rentals/pull/26) |
 
 ## Goal
 
