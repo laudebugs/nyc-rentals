@@ -26,8 +26,9 @@ Build the split-pane Map and Building Explorer where renters pan to any NYC area
 **In scope:**
 - Responsive split layout (interactive MapLibre map + synchronized filterable building list; mobile map/list toggle).
 - Transit layer controls (toggle Subway, Bus, Commuter Rail, Ferry, and Citi Bike overlays; filter buildings by line and walking minutes).
-- Filter bar: area/address search, rent range (observed vs. benchmark), owner/agent scale chips (`Small landlords`, `Mid-size`, `Large portfolios`), and unit count. Adds `Rent Direct (No Broker)`, `Affordable / Housing Connect / Mitchell-Lama / NYCHDC / NYCHA`, `Elevator`, and `Has direct agent contact` toggles plus target move-in month (`Now`, `1–3 months`, `3–6 months`, `All buildings`).
+- Filter bar: area/address search, rent range (observed vs. benchmark), owner/agent scale chips (`Small landlords`, `Mid-size`, `Large portfolios`), and unit count. Adds `Rent Direct (No Broker)`, `Affordable / Housing Connect / Mitchell-Lama / NYCHDC`, `Elevator`, and `Has direct agent contact` toggles plus target move-in month (`Now`, `1–3 months`, `3–6 months`, `All buildings`).
 - Management Company Directory view (`/managers/:slug`): lists verified direct-leasing landlords and highlights all of a selected manager's NYC buildings on the map.
+- Affordable homes view (`/affordable`): every open lottery and re-rental with its rent range, income range, whether homes are open or it is a waiting list, sizes, age limit, adapted homes, and closing date. It says how many buildings have no map point, and links to Mitchell-Lama waiting lists and the NYCHA application.
 - Zero-rerender building pins and cluster markers badged by availability state (active listing, forward-dated move-out, off-market building).
 - Compact "Area Listings & Upcoming Move-Outs" tab/section in the list pane surfacing unmatched (`bbl: null`) listings from `/api/listings/area`.
 - URL query-string state sync and accessible list fallback if map tiles fail.
@@ -41,6 +42,7 @@ Build the split-pane Map and Building Explorer where renters pan to any NYC area
 |---|---|
 | `src/web/pages/ExplorerPage.tsx` | (new) split map + list explorer shell |
 | `src/web/pages/ManagersPage.tsx` | (new) Management Company Directory and portfolio map highlight view |
+| `src/web/pages/AffordablePage.tsx` | (new) affordable homes list and map |
 | `src/web/components/FilterBar.tsx` | (new) rent, owner-scale, transit, and move-in filters |
 | `src/web/components/BuildingMap.tsx` | (new) MapLibre view, transit toggles, and clustered pins |
 | `src/web/components/BuildingList.tsx` | (new) accessible building list + unmatched area listings tab |

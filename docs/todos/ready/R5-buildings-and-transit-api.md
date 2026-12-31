@@ -5,7 +5,7 @@
 | ID | `R5` |
 | Status | `ready` |
 | Plan | [nyc-rentals-app](../../plans/nyc-rentals-app.md), D5, D6, D7, D11 |
-| Depends on | R2b, R3 |
+| Depends on | R2b, R2c, R3 |
 | ADRs | None |
 | Branch | `feat/r5-buildings-and-transit-api` |
 | PR title | `feat(api): add d1 endpoints for buildings, area listings, transit, and agent contacts` |
@@ -23,11 +23,12 @@ Expose typed JSON API routes on the Cloudflare Worker for viewport building sear
 ## Scope
 
 **In scope:**
-- `src/worker/api/search-buildings.ts` (`GET /api/buildings`): supports `bbox` (`west,south,east,north`), `zoom`, `borough`, `q` (address/agent search), `minRent`, `maxRent`, `beds`, `ownerTier`, `agentTier`, `directLeasing`, `affordableType` (`stabilized`, `mitchell-lama`, `housing-connect`, `nychdc`, `nycha`), `elevator`, `minUnits`, `maxUnits`, `hasListings`, `hasContact`, `moveInMonth` (`YYYY-MM`), `transitLine`, `transitMode`, `maxWalkMin`, `limit`, `offset`. Returns grid clusters at `zoom < 14` and individual building markers at `zoom >= 14`.
-- `src/worker/api/building-detail.ts` (`GET /api/buildings/:bbl`): returns `bin`, PLUTO/application profile (`isCondo`, `bldgClass`, `buildingCategory`, `rgbStabilized`), portfolio stats, business contacts, leasing portals, application policy, affordable pathways, amenities, and ACRIS/DPS freshness (`hpd_stale_flag`, `dpsSubmetered`). Also joins active/forward-dated listings (`COALESCE(billingBbl, bbl)`, with `listerRole`, `listerMatchesAgent`, `feesAsStated`, `applyUrl`), observed rents, and ACS/StreetEasy/HUD benchmarks.
+- `src/worker/api/search-buildings.ts` (`GET /api/buildings`): supports `bbox` (`west,south,east,north`), `zoom`, `borough`, `q` (address/agent search), `minRent`, `maxRent`, `beds`, `ownerTier`, `agentTier`, `directLeasing`, `affordableType` (`stabilized`, `mitchell-lama`, `housing-connect`, `nychdc`), `elevator` (`yes`, `no`; unknown matches neither), `minUnits`, `maxUnits`, `hasListings`, `hasContact`, `moveInMonth` (`YYYY-MM`), `transitLine`, `transitMode`, `maxWalkMin`, `limit`, `offset`. Returns grid clusters at `zoom < 14` and individual building markers at `zoom >= 14`.
+- `src/worker/api/building-detail.ts` (`GET /api/buildings/:bbl`): returns `bin`, PLUTO/application profile (`isCondo`, `bldgClass`, `buildingCategory`, `rgbStabilized`), portfolio stats, building record, business contacts, leasing portals, application policy, affordable pathways, amenities, and ACRIS/DPS freshness (`hpd_stale_flag`, `dpsSubmetered`). Also joins active/forward-dated listings (`COALESCE(billingBbl, bbl)`, with `listerRole`, `listerMatchesAgent`, `feesAsStated`, `applyUrl`), observed rents, and ACS/StreetEasy/HUD benchmarks.
 - `src/worker/api/managers.ts` (`GET /api/managers`, `GET /api/managers/:slug`): returns direct-leasing management companies, their verified leasing contacts, application policies, and NYC building BBLs/coordinates for map highlighting.
 - `src/worker/api/area-listings.ts` (`GET /api/listings/area`): returns unmatched (`bbl IS NULL`) listings and forward-dated move-outs filtered by borough, neighborhood, rent, beds, and `moveInMonth`.
 - `src/worker/api/transit.ts` (`GET /api/transit`, `GET /api/meta`): returns transit stops/lines, borough YoY rent-trend summaries (`borough_rent_trends`), and dataset provenance from `data_sources`.
+- `src/worker/api/affordable.ts` (`GET /api/affordable`): returns every affordable building, including those with no `bbl`, filtered by borough, beds, age limit, and adapted homes.
 - Parameterized SQL queries, strict query validation, and cache headers.
 
 **Out of scope:**
@@ -41,6 +42,7 @@ Expose typed JSON API routes on the Cloudflare Worker for viewport building sear
 | `src/worker/api/building-detail.ts` | (new) single-BBL detail, contact, listing, and benchmark joins |
 | `src/worker/api/managers.ts` | (new) management company directory and portfolio map endpoint |
 | `src/worker/api/area-listings.ts` | (new) unmatched area-level listings and move-out dates endpoint |
+| `src/worker/api/affordable.ts` | (new) affordable buildings, with or without a building match |
 | `src/worker/api/transit.ts` | (new) transit stops and dataset provenance handlers |
 | `src/shared/types.ts` | (new) shared request/response types |
 | `test/worker/api-buildings.test.ts` | (new) API filter, clustering, and detail tests |
@@ -60,6 +62,7 @@ Expose typed JSON API routes on the Cloudflare Worker for viewport building sear
 | Unknown `bbl` on `/api/buildings/:bbl` or unknown `:slug` on `/api/managers/:slug` | `404 Not Found` |
 | `zoom = 11` over Manhattan | Returns grid clusters rather than dumping 26k pins |
 | Building with no listings | Returns `listings: []`, `observedRent: null`, and ACS + StreetEasy/HUD benchmarks with source labels |
+| Affordable building with no `bbl` | Returned by `/api/affordable` with its address and `bbl: null` |
 | Condo building queried by billing BBL | Returns all listings matched via `billingBbl` |
 
 ## Acceptance criteria

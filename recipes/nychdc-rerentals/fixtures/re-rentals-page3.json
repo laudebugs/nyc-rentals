@@ -1,0 +1,308 @@
+{
+  "ids": {
+    "21593": "8667",
+    "21733": "8619",
+    "21466": "8618",
+    "21500": "8554",
+    "21742": "8533",
+    "21808": "8531",
+    "21753": "8500",
+    "21751": "8446",
+    "21853": "8276"
+  },
+  "json": [
+    {
+      "nid": "8667",
+      "title": "ALVISTA TOWERS",
+      "image": {
+        "uri": "public://2026-02/Alvista Towers.png",
+        "url": "/sites/default/files/2026-02/Alvista%20Towers.png",
+        "re_rental_card": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2026-02/Alvista%20Towers.png?itok=bv0mpMd1",
+        "re_rental_card_2x": "https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2026-02/Alvista%20Towers.png?itok=mmigSESU"
+      },
+      "srcset": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2026-02/Alvista%20Towers.png?itok=bv0mpMd1, https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2026-02/Alvista%20Towers.png?itok=mmigSESU 2x",
+      "borough": "Queens",
+      "address": "147-36 94TH AVENUE, JAMAICA, NY 11435",
+      "rent_range": "$1,306 - $3,475",
+      "age_restriction_copy": "",
+      "bedrooms_copy": "1-Bedroom, 2-Bedroom, Studio",
+      "adaptation_copy": "",
+      "description": "<p>Amenities: DOG WASHING STATION, BIKE STORAGE, LAUNDRY ROOM, HIGH SPEED INTERNET, GYMNASIUM, YOGA/DANCE STUDIO, MEDIA ROOM, MUSIC ROOM, PARTY ROOM, RECREATION ROOM, CHILDREN’S PLAYROOM, OUTDOOR TERRACE, ROOFTOP TERRACE, STORAGE*, SECURITY CAMERAS, DOORMAN, ELEVATOR, ACCESSIBLE ENTRANCE, GARAGE* SPACE<br />\r\nTransit: F, E, J, Z<br />\r\nNo application fee • No broker’s fee • Pet Friendly building</p>\r\n",
+      "pdf": "/sites/default/files/2026-07/Alvista%20Remarketing%207.2026%20%281%29.pdf",
+      "cta": null,
+      "cta_title": null,
+      "cta_target": null,
+      "show_details": false
+    },
+    {
+      "nid": "8619",
+      "title": "5241 Center Blvd. Apartments ",
+      "image": {
+        "uri": "public://2024-10/5241 Center Blvd Waitlist AD 10.jpg",
+        "url": "/sites/default/files/2024-10/5241%20Center%20Blvd%20Waitlist%20AD%2010.jpg",
+        "re_rental_card": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2024-10/5241%20Center%20Blvd%20Waitlist%20AD%2010.jpg?itok=LX4XZXUt",
+        "re_rental_card_2x": "https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2024-10/5241%20Center%20Blvd%20Waitlist%20AD%2010.jpg?itok=ngL8ozar"
+      },
+      "srcset": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2024-10/5241%20Center%20Blvd%20Waitlist%20AD%2010.jpg?itok=LX4XZXUt, https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2024-10/5241%20Center%20Blvd%20Waitlist%20AD%2010.jpg?itok=ngL8ozar 2x",
+      "borough": "Queens",
+      "address": "5241 CENTER BLVD, LONG ISLAND CITY, HUNTER’S POINT SOUTH",
+      "rent_range": "$2,786.01 - $3,384.58",
+      "age_restriction_copy": "",
+      "bedrooms_copy": "1-Bedroom, Studio",
+      "adaptation_copy": "Mobility Adapted",
+      "description": "<p>Amenities: 24-hour Hour Doorman, On-site Resident Manager, Package Room Attendant, Elevator, Bicycle Storage, Laundry Room, Resident Lounge &amp; Club Room*, Landscaped Roof Deck*, Fitness Center*, Yoga Studio*, ATM in building* (*additional fees may apply).<br />\r\nTransit: MTA subway lines 7 and G / Bus Lines Q69, Q103, Long Island Railroad / NY Waterway<br />\r\nNo application fee • No broker’s fee • Pet friendly building</p>\r\n",
+      "pdf": "/sites/default/files/2026-10/5241%20Center%20Blvd%20Waitlist%20AD%2010.26.26.pdf",
+      "cta": null,
+      "cta_title": null,
+      "cta_target": null,
+      "show_details": false
+    },
+    {
+      "nid": "8618",
+      "title": "35 Commercial Street",
+      "image": {
+        "uri": "public://2026-01/35 Commercial street.jpeg",
+        "url": "/sites/default/files/2026-01/35%20Commercial%20street.jpeg",
+        "re_rental_card": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2026-01/35%20Commercial%20street.jpeg?itok=FOVjSJJo",
+        "re_rental_card_2x": "https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2026-01/35%20Commercial%20street.jpeg?itok=8TTMFl65"
+      },
+      "srcset": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2026-01/35%20Commercial%20street.jpeg?itok=FOVjSJJo, https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2026-01/35%20Commercial%20street.jpeg?itok=8TTMFl65 2x",
+      "borough": "Brooklyn",
+      "address": "35 COMMERCIAL STREET, GREENPOINT, NY 11222",
+      "rent_range": "$3,113",
+      "age_restriction_copy": "",
+      "bedrooms_copy": "2-Bedroom",
+      "adaptation_copy": "",
+      "description": "<p>Amenities: On-site Resident Super, Multiple Outdoor Courtyards, Fitness Center, Community Room, Indoor and Outdoor Children’s Play Area, Wi-fi for residents, Bike Storage, Elevator, Card-operated Laundry Room<br />\r\nTransit: G Train; B43 Bus<br />\r\nNo application fee • No broker’s fee • Pet FREE building</p>\r\n",
+      "pdf": "/sites/default/files/2026-05/H1H2%20-%20%20Replenish%20Waitlist%20-%205.2026.pdf",
+      "cta": null,
+      "cta_title": null,
+      "cta_target": null,
+      "show_details": false
+    },
+    {
+      "nid": "8554",
+      "title": "Coney Island Phase I",
+      "image": {
+        "uri": "public://2025-10/Coney Island Phase I.jpg",
+        "url": "/sites/default/files/2025-10/Coney%20Island%20Phase%20I.jpg",
+        "re_rental_card": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2025-10/Coney%20Island%20Phase%20I.jpg?itok=6Wj05hyg",
+        "re_rental_card_2x": "https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2025-10/Coney%20Island%20Phase%20I.jpg?itok=TiKjlZwM"
+      },
+      "srcset": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2025-10/Coney%20Island%20Phase%20I.jpg?itok=6Wj05hyg, https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2025-10/Coney%20Island%20Phase%20I.jpg?itok=TiKjlZwM 2x",
+      "borough": "Brooklyn",
+      "address": "2943 West 20th Street & 2926 West 19th Street Coney Island NY 11224",
+      "rent_range": "$2,470",
+      "age_restriction_copy": "",
+      "bedrooms_copy": "3-Bedroom",
+      "adaptation_copy": "Mobility Adapted",
+      "description": "<p>Amenities: Landscaped courtyard, fitness center, bicycle parking space, limited parking spaces*, on-site laundry room* (*additional fees apply).<br />\r\nTransit: D, F, N, Q Trains, B36/B64/B74/B82 Buses<br />\r\nNo application fee • No broker’s fee • Smoke-free building</p>\r\n",
+      "pdf": "/sites/default/files/2026-05/Coney%20Island%20Phase%201%20Remarketing%20Mobility%20Unit%205.27.26.pdf",
+      "cta": null,
+      "cta_title": null,
+      "cta_target": null,
+      "show_details": false
+    },
+    {
+      "nid": "8533",
+      "title": "Bronx Point Phase I",
+      "image": {
+        "uri": "public://2025-09/Bronx Point Phase I Thumbnail.jpg",
+        "url": "/sites/default/files/2025-09/Bronx%20Point%20Phase%20I%20Thumbnail.jpg",
+        "re_rental_card": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2025-09/Bronx%20Point%20Phase%20I%20Thumbnail.jpg?itok=ptm5Y0--",
+        "re_rental_card_2x": "https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2025-09/Bronx%20Point%20Phase%20I%20Thumbnail.jpg?itok=rWAMrc88"
+      },
+      "srcset": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2025-09/Bronx%20Point%20Phase%20I%20Thumbnail.jpg?itok=ptm5Y0--, https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2025-09/Bronx%20Point%20Phase%20I%20Thumbnail.jpg?itok=rWAMrc88 2x",
+      "borough": "The Bronx",
+      "address": "575 Exterior Street Bronx NY 10451",
+      "rent_range": "$2,100",
+      "age_restriction_copy": "",
+      "bedrooms_copy": "Studio",
+      "adaptation_copy": "",
+      "description": "<p>Amenities: 24-hour attended lobby, on-site laundry room, community room, children’s playroom, outdoor terrace, fitness center, bike room, educational and community facilities, including the hip hop museum and an early childhood center (additional fees apply), adjacent to Mill Pond Park and waterfront esplanade.</p>\r\n\r\n<ul>\r\n\t<li>Transit: 2,4, 5 Trains, Bx1, Bx19, Bx13 Buses</li>\r\n\t<li>No application fee • No broker’s fee • Smoke-free building</li>\r\n</ul>\r\n",
+      "pdf": "/sites/default/files/2026-06/Bronx%20Point%20Phase%20I%20Remarketing%206.25.26.pdf",
+      "cta": null,
+      "cta_title": null,
+      "cta_target": null,
+      "show_details": false
+    },
+    {
+      "nid": "8531",
+      "title": "5203 Center Blvd. Apartments",
+      "image": {
+        "uri": "public://2025-09/5203 Center Blvd Thumbnail.jpg",
+        "url": "/sites/default/files/2025-09/5203%20Center%20Blvd%20Thumbnail.jpg",
+        "re_rental_card": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2025-09/5203%20Center%20Blvd%20Thumbnail.jpg?itok=PqhsI3y0",
+        "re_rental_card_2x": "https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2025-09/5203%20Center%20Blvd%20Thumbnail.jpg?itok=CcIHyi57"
+      },
+      "srcset": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2025-09/5203%20Center%20Blvd%20Thumbnail.jpg?itok=PqhsI3y0, https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2025-09/5203%20Center%20Blvd%20Thumbnail.jpg?itok=CcIHyi57 2x",
+      "borough": "Queens",
+      "address": "5203 CENTER BLVD, LONG ISLAND CITY, HUNTER’S POINT SOUTH NY 11101",
+      "rent_range": "$2,422.56 - $3,590.67",
+      "age_restriction_copy": "",
+      "bedrooms_copy": "1-Bedroom, Studio",
+      "adaptation_copy": "Mobility Adapted",
+      "description": "<p>Amenities: 24-hour Hour Doorman, On-site Resident Manager, Package Room Attendant, Elevator, Bicycle Storage, Laundry Room, Resident Lounge &amp; Club Room*, Landscaped Roof Deck*, Fitness Center*, Yoga Studio*, ATM in building* (*additional fees may apply).<br>Transit: MTA subway lines 7 and G / Bus Lines Q69, Q103, Long Island Railroad / NY Waterway<br>No application fee • No broker’s fee • Pet friendly building</p>",
+      "pdf": "/sites/default/files/2026-12/5203%20Center%20Blvd%20AD%2012.1.26.pdf",
+      "cta": null,
+      "cta_title": null,
+      "cta_target": null,
+      "show_details": false
+    },
+    {
+      "nid": "8500",
+      "title": "Crossroads Plaza",
+      "image": {
+        "uri": "public://2025-06/Crossroads Plaza Thumbnail.jpg",
+        "url": "/sites/default/files/2025-06/Crossroads%20Plaza%20Thumbnail.jpg",
+        "re_rental_card": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2025-06/Crossroads%20Plaza%20Thumbnail.jpg?itok=Ls9CXagv",
+        "re_rental_card_2x": "https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2025-06/Crossroads%20Plaza%20Thumbnail.jpg?itok=JznNEabG"
+      },
+      "srcset": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2025-06/Crossroads%20Plaza%20Thumbnail.jpg?itok=Ls9CXagv, https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2025-06/Crossroads%20Plaza%20Thumbnail.jpg?itok=JznNEabG 2x",
+      "borough": "The Bronx",
+      "address": "535 Union Avenue, NY 10455",
+      "rent_range": "$1,300",
+      "age_restriction_copy": "",
+      "bedrooms_copy": "1-Bedroom",
+      "adaptation_copy": "Vision/Hearing",
+      "description": "<p>Amenities: Community Room, parking lot*, laundry room*(*additional fees may apply)<br>Transit: Bx4, Bx46, BX17, BX19, 2/5/6 trains<br>No application fee • No broker’s fee • Pet FRIENDLY building</p>",
+      "pdf": "/sites/default/files/2026-11/Crossroads%20Plaza%20III%20-%20Remarketing%20VH%2011.2026%20.pdf",
+      "cta": null,
+      "cta_title": null,
+      "cta_target": null,
+      "show_details": false
+    },
+    {
+      "nid": "8446",
+      "title": "Tree of Life",
+      "image": {
+        "uri": "public://2026-11/Tree of Life Ad.jpeg",
+        "url": "/sites/default/files/2026-11/Tree%20of%20Life%20Ad.jpeg",
+        "re_rental_card": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2026-11/Tree%20of%20Life%20Ad.jpeg?itok=D8rTOxcR",
+        "re_rental_card_2x": "https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2026-11/Tree%20of%20Life%20Ad.jpeg?itok=7prBF6WU"
+      },
+      "srcset": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2026-11/Tree%20of%20Life%20Ad.jpeg?itok=D8rTOxcR, https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2026-11/Tree%20of%20Life%20Ad.jpeg?itok=7prBF6WU 2x",
+      "borough": "Queens",
+      "address": "89-46 164th Street, Jamaica, New York 11432",
+      "rent_range": "$1,306-$2,315",
+      "age_restriction_copy": "",
+      "bedrooms_copy": "1-Bedroom, 2-Bedroom, 3-Bedroom, Studio",
+      "adaptation_copy": "Mobility Adapted, Vision/Hearing",
+      "description": "<p>Amenities: Fitness area and Community Room; Roof garden for passive recreation; Laundry facilities on every residential floor; Increased insulation, improved air-sealing, separate energy recovery ventilation systems in each apartment provide comfortable interior experience; Central Air Conditioning/Heating; Energy Star Appliances and energy efficient windows; Bike storage and on-site parking; Smoke-free building<br>Transit: Sited in the heart of downtown Jamaica serviced by E, J and Z subway at Parsons and Archer, and F subway at Hillside Ave stations at Parsons and 169th Street; Q6, Q8, Q9 and Q41 bus stop at Jamaica Avenue and 164th Street, 15-minute walk to LIRR Jamaica Station at Sutphin Blvd. and Archer<br>No application fee • No broker’s fee • Pet Free building<br>Applications now being accepted to fill one (1) vacancy for persons with Mobility Impairment and various</p>",
+      "pdf": "/sites/default/files/2026-11/Tree%20of%20Life%20Ad%20Mobility%20Unit%20%2B%20Wait%20List%2011.20.2026.pdf",
+      "cta": null,
+      "cta_title": null,
+      "cta_target": null,
+      "show_details": false
+    },
+    {
+      "nid": "8276",
+      "title": "The Garnet",
+      "image": {
+        "uri": "public://2024-10/THE GARNET Thumbnail.jpg",
+        "url": "/sites/default/files/2024-10/THE%20GARNET%20Thumbnail.jpg",
+        "re_rental_card": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2024-10/THE%20GARNET%20Thumbnail.jpg?itok=FQ94EjGY",
+        "re_rental_card_2x": "https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2024-10/THE%20GARNET%20Thumbnail.jpg?itok=DZpQiRU8"
+      },
+      "srcset": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2024-10/THE%20GARNET%20Thumbnail.jpg?itok=FQ94EjGY, https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2024-10/THE%20GARNET%20Thumbnail.jpg?itok=DZpQiRU8 2x",
+      "borough": "Brooklyn",
+      "address": "1620 Fulton Street, Brooklyn, NY 11213",
+      "rent_range": "$2,265-$4,414",
+      "age_restriction_copy": "",
+      "bedrooms_copy": "1-Bedroom, 2-Bedroom, Studio",
+      "adaptation_copy": "",
+      "description": "<p><strong>Amenities: on-site resident manager, sun terrace, fitness center, computer lounge, party rooms, children’s playroom, washer &amp; dryer facilities on each floor, storage cage, and bike storage room (additional fees apply).</strong><br><strong>Transit: A/C, B25</strong><br><strong>No application fee • No broker’s fee • Pet-friendly building</strong></p>",
+      "pdf": "/sites/default/files/2026-12/The%20Garnet%20Remarketing%2012.2026.pdf",
+      "cta": null,
+      "cta_title": null,
+      "cta_target": null,
+      "show_details": false
+    }
+  ],
+  "request": {
+    "current-page": "3"
+  },
+  "filters": {
+    "adaptation": [
+      {
+        "id": "1242",
+        "name": "Mobility Adapted"
+      },
+      {
+        "id": "1243",
+        "name": "Vision/Hearing"
+      }
+    ],
+    "age": [
+      {
+        "id": "1244",
+        "name": "55+"
+      },
+      {
+        "id": "1245",
+        "name": "62+"
+      },
+      {
+        "id": "1246",
+        "name": "65+"
+      }
+    ],
+    "unit": [
+      {
+        "id": "1237",
+        "name": "1-Bedroom"
+      },
+      {
+        "id": "1238",
+        "name": "2-Bedroom"
+      },
+      {
+        "id": "1239",
+        "name": "3-Bedroom"
+      },
+      {
+        "id": "1240",
+        "name": "4+ Bedrooms"
+      },
+      {
+        "id": "1241",
+        "name": "Studio"
+      }
+    ],
+    "borough": [
+      {
+        "id": "1231",
+        "name": "Brooklyn"
+      },
+      {
+        "id": "1232",
+        "name": "Manhattan"
+      },
+      {
+        "id": "1233",
+        "name": "Queens"
+      },
+      {
+        "id": "1234",
+        "name": "Staten Island"
+      },
+      {
+        "id": "1235",
+        "name": "The Bronx"
+      }
+    ]
+  },
+  "query_params": {
+    "borough": false,
+    "unit": false,
+    "adaptation": false,
+    "age": false
+  },
+  "pagination": {
+    "current-page": 3,
+    "per-page": 9,
+    "offset": 18,
+    "page-count": 3,
+    "total-results": 27
+  }
+}

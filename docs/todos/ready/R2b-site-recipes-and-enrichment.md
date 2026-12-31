@@ -27,22 +27,23 @@ Add a reusable declarative site-recipe runner (starting with `recipes/nychdc-rer
 - D1 migration `migrations/0002_enrichment_tables.sql` adding `building_category` to `buildings` plus four enrichment tables:
   - `building_leasing_portals` (building-specific ProspectPortal, RentCafe, and operator leasing portals)
   - `entity_application_policies` (income multiple, guarantor policy, fees, pet policy, required docs, `accessibility_url`)
-  - `affordable_pathways` (`is_mitchell_lama`, `is_housing_connect_pql`, `is_nycha`, `nychdc_rerental`, lottery URL/closing date)
-  - `building_attributes_and_freshness` (`amenities_json`, `last_deed_date`, `deed_party_name`, `hpd_stale_flag`, optional `dps_submetered`, `dps_doc_url`)
-- Decode PLUTO `bldgClass` (`D*` elevator vs. `C*` walk-up) into `building_category` in `scripts/ingest/pluto_geo.mjs`.
+  - `affordable_pathways` (`is_mitchell_lama`, `is_housing_connect_pql`, `nychdc_rerental`, lottery URL/closing date, and `address_raw`, `borough`, `zip` with a nullable `bbl`; from each notice: `open_now`, `waiting_list`, `income_min`, `income_max`, `reserved_for`, `apply_email`, `apply_phone`, `notice_month`)
+  - `building_attributes_and_freshness` (`amenities_json`, `last_deed_date`, `hpd_stale_flag`, optional `dps_submetered`, `dps_doc_url`)
+- Decode PLUTO `bldgClass` into `building_category` in `scripts/ingest/pluto_geo.mjs`: `elevator` (`D*`, `R4`), `walk-up` (`C*`, `R2`, and `S*`, at most six homes above a shop), or `unknown` (every other class, such as `RM` and `RR`). Of the 172,630 buildings that gives 16,704, 146,029, and 9,897.
 - Reusable recipe runner (`scripts/recipes/run-recipe.mjs`) that validates `recipes/<id>/recipe.json`, replays offline fixtures in tests, and runs live public HTTP collection (starting with `nychdc-rerentals`).
-- Ingestion script (`scripts/ingest/ingest_enrichment.mjs`) loading verified direct-leasing landlord profiles, amenities, HPD Mitchell-Lama Managers, HPD Marketing Agent PQL, Housing Connect open lotteries, NYCHA BBLs, ACRIS latest deed dates (`bnx9-e6tj` + `8h5j-fqxa`), and optional NY DPS submetering notices.
+- Ingestion script (`scripts/ingest/ingest_enrichment.mjs`) loading verified direct-leasing landlord profiles, amenities, HPD Mitchell-Lama Managers, HPD Marketing Agent PQL, Housing Connect open lotteries (`vy5i-a666` joined to `nibs-na6y`), ACRIS latest deed dates (lots in `8h5j-fqxa`, joined by document ID to deeds in `bnx9-e6tj`), and optional NY DPS submetering notices.
+- Load all 27 re-rentals, including the 4 with no matching building, so none disappears from the affordable list. Read each notice PDF as well: only the PDF says whether homes are open or the building is refilling a waiting list, and what income qualifies.
 - Enforce D7/D10 source allowlist: reject LeadIQ, GetProspect, HireRoger, and BlueBook URLs in validation tests.
 
 **Out of scope:**
-- Paid lead-broker contact scraping, automated guest-card form submissions, API routes (`R5`).
+- Paid lead-broker contact scraping, automated guest-card form submissions, API routes (`R5`), NYCHA building tags (no BBL in the source), and deed party names (they can name private owners, and D7 keeps those out of D1).
 
 ## Target files
 
 | File | Change |
 |---|---|
 | `migrations/0002_enrichment_tables.sql` | (new) leasing portals, policies, affordable pathways, amenities, and ACRIS/DPS tables |
-| `scripts/ingest/pluto_geo.mjs` | (edit) decode `bldgClass` into `building_category` (elevator vs. walk-up) |
+| `scripts/ingest/pluto_geo.mjs` | (edit) decode `bldgClass` into `building_category` (elevator, walk-up, or unknown) |
 | `scripts/recipes/run-recipe.mjs` | (new) declarative site-recipe runner with offline fixture replay |
 | `scripts/ingest/ingest_enrichment.mjs` | (new) direct-leasing, affordable pathway, and ACRIS deed freshness loader |
 | `test/recipes/run-recipe.test.mjs` | (new) offline fixture replay and forbidden-source guard tests |
@@ -50,7 +51,7 @@ Add a reusable declarative site-recipe runner (starting with `recipes/nychdc-rer
 ## Steps
 
 - [ ] Add `migrations/0002_enrichment_tables.sql` and update `bldgClass` elevator/walk-up decoding.
-- [ ] Implement `scripts/recipes/run-recipe.mjs` and verify offline replay against `recipes/nychdc-rerentals/fixtures/re-rentals-page1.json`.
+- [ ] Implement `scripts/recipes/run-recipe.mjs` and verify offline replay against the three pages in `recipes/nychdc-rerentals/fixtures/`.
 - [ ] Implement `scripts/ingest/ingest_enrichment.mjs` with forbidden-source validation.
 - [ ] Add unit tests and validate against local D1.
 
@@ -59,17 +60,24 @@ Add a reusable declarative site-recipe runner (starting with `recipes/nychdc-rer
 | Input | Expected |
 |---|---|
 | Queens hyphenated house number (`137-39 45TH AVENUE`) | Preserved intact for PAD BBL matching (not treated as a range) |
+| Fixture pages 1 to 3 | Returns 27 unique buildings and stops at `pagination.page-count` |
+| Re-rental with no BBL, or a BBL outside the building universe | Stored in `affordable_pathways` with its address; no building row invented |
+| Notice headed "Replenish Waiting List" (5 of 27) | `open_now = 0`, so no screen calls it open |
+| Notice whose only homes are adapted for a disability | `reserved_for` names the disability |
+| `bldgClass` of `RM`, `RR`, or empty | `building_category = 'unknown'`, never `walk-up` |
+| Fees and amenities in swapped order in the description | Each line sorted by its content, so "Elevator" never lands in fees |
+| Lottery marked `Active` with a past `lottery_end_date` | Left out |
 | ACRIS `last_deed_date` newer than HPD `lastRegistrationDate` | Sets `hpd_stale_flag = 1` so UI warns that HPD owner may be outdated |
 | Record citing `leadiq.com`, `getprospect.com`, `hireroger.com`, or `thebluebook.com` | Rejected by validator |
 
 ## Acceptance criteria
 
-- `run-recipe.mjs --fixture nychdc-rerentals` parses all fixture items cleanly with 0 network calls.
+- `run-recipe.mjs --fixture nychdc-rerentals` parses all 27 items across three pages with 0 network calls.
 - Forbidden-source guard fails on data-broker/email-guesser URLs.
 
 ## Tests
 
-- Unit tests covering NYCHDC fixture replay, Queens address preservation, stale HPD flagging, and forbidden-source rejection (≥8 cases).
+- Unit tests covering NYCHDC three-page replay, unknown building classes, re-rentals without a building, Queens address preservation, stale HPD flagging, and forbidden-source rejection (≥13 cases).
 
 ## Verification
 
