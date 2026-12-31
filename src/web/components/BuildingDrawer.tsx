@@ -147,7 +147,7 @@ function BuildingRecord({ record, signals }: Pick<BuildingDetailResponse, "recor
       {record ? (
         <FactList facts={recordFacts(record)} />
       ) : (
-        <p>We have not copied the city’s record for this building yet. The city pages above have the current one.</p>
+        <p>We have not copied the city’s list of violations and complaints for this building yet. The city pages above have it.</p>
       )}
       {signals && <FactList facts={signalFacts(signals)} />}
     </section>
