@@ -22,6 +22,7 @@
 | `make doctor` | Verifies required tools are installed |
 | `make ci` | `check` + `test` + `test-browser`: the whole fast lane |
 | `node scripts/draw-icons.mjs` | Redraws the home-screen icons in `public/` from the logo component; `public/icon.svg` is edited by hand |
+| `node scripts/shoot-readme.mjs` | Takes the pictures in the main README again from the live site, in light and dark |
 | `scripts/map/extract.sh <YYYYMMDD>` | Extracts NYC Protomaps PMTiles (`-74.30,40.48,-73.68,40.93`) via the `pmtiles` CLI |
 
 ## Run the app on real data

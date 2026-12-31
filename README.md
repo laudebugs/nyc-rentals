@@ -1,38 +1,94 @@
-# scaffold
+# NYC Rentals
 
-A starter for any project worked on with AI coding agents. A new repo's first session already works the way the last one ended. Use it as a **GitHub template** or clone it.
+Find a New York apartment building, see who runs it, and contact them without a broker.
 
-It carries the practices from three real projects (Lamina PDF, Drumrolls, Build an Agent): how work is planned, claimed, built, reviewed, and recorded. A fourth project, a spreadsheet import assistant where wrong output costs more than slow output, added the rules for asking a person and the guides in [docs/guides/building-agentically](docs/guides/building-agentically/README.md).
+**[Open the app: nyc-rentals.laudebugs.me](https://nyc-rentals.laudebugs.me)**
 
-**Stack-agnostic.** No language, framework, or cloud is assumed. The `Makefile` has stubbed `check-code`, `test`, and `fmt` for you to fill in; the docs checks run on plain Node.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/search-dark.webp">
+  <img src="docs/images/search-light.webp" alt="A map of Manhattan with rents and subway lines, beside a list of buildings">
+</picture>
 
-## Start a project with one command
+Listing sites show homes that are free today. This app starts from the building instead. It covers all 172,630 buildings in the city with three or more homes, whether or not one is listed, so you can plan a move months ahead.
+
+## What you can do
+
+- **Search the map** by address, ZIP code, manager or train line. Filter by rent, bedrooms, size of the owner, and rent-stabilized or city-financed homes.
+- **Look into a building.** See who manages it, the walk to each train, nearby rents, city violations and heat complaints, and what to check before you apply.
+- **Find affordable homes.** Open lotteries, re-rentals and waiting lists share one page, with filters for income and bedrooms.
+- **Compare managers** that rent their own homes, with their contacts, income rules, fees and documents.
+- **Save buildings,** plan a move-in month, compare up to four, and write to the manager. Your list stays in your browser. There are no accounts.
+
+### A building
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/building-dark.webp">
+  <img src="docs/images/building-light.webp" alt="One building chosen on the map, with its tags, its manager, its number of homes and the year it was built">
+</picture>
+
+### Affordable homes
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/affordable-dark.webp">
+  <img src="docs/images/affordable-light.webp" alt="A list of affordable buildings with their rents, income limits and closing dates, beside a map of the city">
+</picture>
+
+### Managers that rent direct
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/managers-dark.webp">
+  <img src="docs/images/managers-light.webp" alt="A table of managers by number of buildings, with the application rules of one of them and a map of its buildings">
+</picture>
+
+### On a phone
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/phone-dark.webp">
+  <img src="docs/images/phone-light.webp" alt="Three phone screens: the map, the page of affordable homes, and the page that explains renting terms">
+</picture>
+
+## Where the data comes from
+
+| Data | Source |
+|---|---|
+| Buildings, owners, violations, complaints and permits | [NYC Open Data](https://opendata.cityofnewyork.us/) |
+| Lotteries and re-rentals | [Housing Connect](https://housingconnect.nyc.gov/PublicWeb/) and the city's Housing Development Corporation |
+| Rent benchmarks | The US Census, HUD (the federal housing department) and StreetEasy |
+| Trains, buses, ferries and bikes | MTA, NYC Ferry and Citi Bike |
+| Streets | [OpenStreetMap](https://www.openstreetmap.org/copyright), through Protomaps |
+| Listings, contacts and application rules | Managers' own sites and listing sites |
+
+Scheduled jobs refresh part of this each day, and the rest is loaded by hand. City records can be out of date, so confirm anything that matters with the manager.
+
+**Privacy.** For owners and managers, the app shows the contacts of companies only. It never holds an owner's home address. The reasons are in [the decision on data and privacy](docs/decisions/0003-data-scope-and-privacy.md).
+
+## How it is built
+
+One Cloudflare Worker serves the pages, the API and the map. It draws pages with React 19 and TanStack Start, reads data from D1 (Cloudflare's database), and keeps map files in R2 (its file storage). MapLibre draws the map. [The layout guide](docs/agents/layout.md) says what each folder holds.
+
+## Run it on your computer
+
+You need Node.js 22 or later, [pnpm](https://pnpm.io) and Google Chrome for the browser tests.
 
 ```sh
-gh repo create you/new-project --template laudebugs/scaffold --private --clone
+git clone https://github.com/laudebugs/nyc-rentals.git
+cd nyc-rentals
+pnpm install
+pnpm dev
 ```
 
-Then follow [docs/guides/using-this-scaffold.md](docs/guides/using-this-scaffold.md).
+The app opens with empty tables and no map. [Run the app on real data](docs/agents/commands.md#run-the-app-on-real-data) explains how to fill both.
 
-## What you get
-
-| | |
+| Command | What it does |
 |---|---|
-| `AGENTS.md` (+ `CLAUDE.md` symlink) | Short agent rules that route to detail docs |
-| `docs/` | Plans, todos (ready/ongoing/done), ADRs, bugs, research, guidelines, standards, guides, each with an index and a template |
-| `.agents/skills/` (+ `.claude/skills` symlink) | Skills; ships `session-name` and `write-readable-code` |
-| `Makefile` | One entry point; CI runs the same targets |
-| `scripts/` | Todo board and graph check, doc-index check, fact-check log check, worktree helpers, bare-clone setup |
-| `.github/` | CI with one aggregate `gate`, dependabot with cooldown, PR and issue templates |
-| Config | `.editorconfig`, `.gitattributes`, `.gitignore`, `.env.example`, `.jscpd.json` |
+| `make check` | Types, lint, dead code, repeated code and docs |
+| `make test` | Unit tests |
+| `make test-browser` | Browser tests in Chrome |
+| `make help` | Lists every other command |
 
-## The workflow in one paragraph
+## Work on it
 
-Research goes in `docs/research/`, becomes a plan in `docs/plans/`, which breaks into todos in `docs/todos/ready/`. Each todo is one branch in its own git worktree and one PR; the first commit moves it to `ongoing/` (the open PR is the lock) and the last to `done/`. Every PR is reviewed with `/code-review`, and a PR that changes code also gets the `write-readable-code` readability review. Fixes are recorded in commit messages, and squash-merge happens when CI's `gate` is green. Hard-to-reverse choices get an ADR (architecture decision record); diagnosed bugs get a folder in `docs/bugs/`.
-
-## Where it came from
-
-[docs/research/scaffold-origins](docs/research/scaffold-origins/README.md): what each project contributed, where they disagreed, and what was deliberately left out.
+Read [AGENTS.md](AGENTS.md) first. It holds the rules for people and for AI coding agents. Work is planned in [docs/plans](docs/plans/README.md), split into [todos](docs/todos/README.md), and merged one pull request at a time. Every merge to `main` goes live on its own.
 
 ## Licence
 
