@@ -220,7 +220,9 @@ function appendAffordabilityClauses(filters: BuildingQueryFilters, clauses: stri
       "b.bbl IN (SELECT ap.bbl FROM affordable_pathways ap WHERE ap.pathway_kind = 'open-lottery' AND ap.open_now = 1 AND (ap.lottery_end_date IS NULL OR ap.lottery_end_date >= date('now')))",
     );
   } else if (filters.affordableType === "nychdc") {
-    clauses.push("b.bbl IN (SELECT ap.bbl FROM affordable_pathways ap WHERE ap.nychdc_rerental = 1)");
+    clauses.push(
+      "b.bbl IN (SELECT ap.bbl FROM affordable_pathways ap WHERE ap.nychdc_rerental = 1 AND (ap.open_now = 1 OR ap.waiting_list = 1))",
+    );
   } else if (filters.affordableType === "nycha") {
     clauses.push("b.bbl IN (SELECT ap.bbl FROM affordable_pathways ap WHERE ap.is_nycha = 1)");
   } else if (filters.affordableType === "nycha-private") {

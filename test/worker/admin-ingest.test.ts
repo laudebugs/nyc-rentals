@@ -4,6 +4,7 @@ import type { AdminOverviewResponse, IngestionPipelineItem, IngestionRunItem } f
 import { verifyAdminAccess } from "../../src/worker/admin/access";
 import { type AdminRouteEnv, handleAdminRoute } from "../../src/worker/api/admin";
 import { runDuePipelines } from "../../src/worker/ingest/runner";
+import { createPdf } from "./create-pdf";
 import { type CityRow, createFakeCityFetch } from "./fake-city-data";
 import { createMigratedDb, createSqliteD1Adapter } from "./sqlite-d1";
 
@@ -243,6 +244,7 @@ function createMockUpstreamFetch(options: { failAcris?: boolean } = {}): typeof 
       throw new TypeError("Illegal invocation: function called with incorrect `this` reference.");
     }
     const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+    if (url.endsWith(".pdf")) return new Response(createPdf("Immediate Vacancies"));
     if (url.includes("nychdc.com/api/re-rentals")) {
       const page = new URL(url).searchParams.get("current-page") ?? "1";
       const pageJson =
@@ -265,6 +267,7 @@ function createMockUpstreamFetch(options: { failAcris?: boolean } = {}): typeof 
                 title: "River Rock Apartments",
                 address: "200 Kent Ave, Brooklyn, NY 11249",
                 borough: "Brooklyn",
+                pdf: "/sites/default/files/9002.pdf",
               },
             ];
       return new Response(
@@ -411,7 +414,7 @@ describe("Ingestion runner & /api/admin endpoints", () => {
     expect(runs).toHaveLength(6);
     expect(runs.every((r) => r.status === "succeeded")).toBe(true);
 
-    // 1. NYCHDC re-rentals (multi-page JSON API + human-facing fallback lottery_url)
+    // 1. NYCHDC re-rentals (multi-page JSON API + the notice as fallback lottery_url)
     const nychdcRow = db
       .prepare("SELECT project_name, open_now, borough FROM affordable_pathways WHERE pathway_kind = 'nychdc-rerental'")
       .get() as { project_name: string; open_now: number; borough: string };
@@ -423,7 +426,7 @@ describe("Ingestion runner & /api/admin endpoints", () => {
       .get() as { project_name: string; lottery_url: string; source_url: string };
     expect(nychdcPage2).toEqual({
       project_name: "River Rock Apartments",
-      lottery_url: "https://www.nychdc.com/find-re-rentals",
+      lottery_url: "https://www.nychdc.com/sites/default/files/9002.pdf",
       source_url: "https://www.nychdc.com/find-re-rentals",
     });
 
