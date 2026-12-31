@@ -11,6 +11,7 @@ import {
 import { buildBuildingRow, decodeBuildingCategory, normalizeBorough } from "../../scripts/ingest/pluto_geo.mjs";
 import {
   assertAllowedSourceUrl,
+  extractPreloadedJson,
   isForbiddenSourceUrl,
   normalizeAddressForMatch,
   parseDescriptionSections,
@@ -361,5 +362,81 @@ describe("affordable pathways, NYCHA, and ACRIS freshness", () => {
     expect(manager?.apply_email).toBeNull();
     expect(manager?.apply_phone).toBe("(212) 555-0142");
     expect(transformAffordableManager({ firmName: "Unknown List Firm", list: "other" })).toBeNull();
+  });
+});
+
+describe("housinganywhere-nyc declarative recipe (Typesense bootstrap + multi_search)", () => {
+  it("replays offline fixtures with USD pricing, forward-dated availability, and bogus-sqft filtering", () => {
+    const result = runRecipeFixture("housinganywhere-nyc");
+    expect(result.pagesRead).toBe(1);
+    expect(result.items).toHaveLength(2);
+
+    const immediate = result.items.find((item) => item.platformListingId === "2123643");
+    expect(immediate?.rentMin).toBe(1569);
+    expect(immediate?.rentMax).toBe(1569);
+    expect(immediate?.availableImmediate).toBe(true);
+    expect(immediate?.availableDate).toBeNull();
+    expect(immediate?.sqft).toBe(650);
+    expect(immediate?.neighborhood).toBe("Bushwick");
+    expect(immediate?.ctaUrl).toBe("https://housinganywhere.com/room/ut1457726/us/Brooklyn/central-ave");
+
+    const future = result.items.find((item) => item.platformListingId === "2459619");
+    expect(future?.rentMin).toBe(2650);
+    expect(future?.rentMax).toBe(2790);
+    expect(future?.availableImmediate).toBe(false);
+    expect(future?.availableDate).toBe("2027-02-01");
+    expect(future?.sqft).toBeNull();
+  });
+
+  it("bootstraps Typesense config from HTML and executes multi_search in live mode", async () => {
+    const bootstrapHtml = `<html><script>window.__PRELOADED_CONFIG__ = {"typesense":{"host":"https://typesense.hainternal.dev","collection":"prod_test","apiKey":"test-key"}};</script></html>`;
+    expect(extractPreloadedJson(bootstrapHtml)?.typesense?.apiKey).toBe("test-key");
+
+    const calls = [];
+    const mockFetch = async (url, init) => {
+      calls.push({ url, method: init?.method ?? "GET", headers: init?.headers });
+      if (String(url).includes("New-York--United-States")) {
+        return new Response(bootstrapHtml, { status: 200 });
+      }
+      return new Response(
+        JSON.stringify({
+          results: [
+            {
+              found: 1,
+              page: 1,
+              grouped_hits: [
+                {
+                  hits: [
+                    {
+                      document: {
+                        internalID: 55001,
+                        street: "Bedford Ave",
+                        neighborhood: "Williamsburg",
+                        city: "Brooklyn",
+                        propertyType: "APARTMENT",
+                        unitTypePath: "/room/ut55001/us/Brooklyn/bedford-ave",
+                        pricingValues: { flat: 3100, monthly: null },
+                        bookableDateFromStart: "2027-03-01T00:00:00Z",
+                        facility_bedroom_count: "1",
+                        facility_total_size: "720",
+                      },
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    };
+
+    const result = await runRecipeLive("housinganywhere-nyc", { fetchImpl: mockFetch, sleepImpl: async () => {} });
+    expect(calls).toHaveLength(2);
+    expect(calls[1].url).toBe("https://typesense.hainternal.dev/multi_search?use_cache=true");
+    expect(calls[1].method).toBe("POST");
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0].rentMin).toBe(3100);
+    expect(result.items[0].availableDate).toBe("2027-03-01");
   });
 });

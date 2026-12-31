@@ -1,25 +1,6 @@
 import { SPATIAL_BUCKET_SCALE } from "../api/query-helpers";
-
-interface PipelineExecutionContext {
-  db: D1Database;
-  fetchImpl: typeof fetch;
-  cursor: Record<string, unknown> | null;
-  dryRun: boolean;
-  nowIso: string;
-}
-
-interface PipelineExecutionResult {
-  recordsFetched: number;
-  recordsUpserted: number;
-  recordsSkipped: number;
-  nextCursor: Record<string, unknown> | null;
-  summary: string;
-  sourceTable: string;
-  sourceTitle: string;
-  sourceUrl: string;
-}
-
-type PipelineHandler = (ctx: PipelineExecutionContext) => Promise<PipelineExecutionResult>;
+import { runHousingAnywhereNyc } from "./housinganywhere";
+import type { PipelineHandler } from "./types";
 
 const NYCHDC_RERENTALS_URL = "https://www.nychdc.com/find-re-rentals";
 const HOUSING_CONNECT_URL = "https://data.cityofnewyork.us/resource/vy5i-a666.json?$limit=250";
@@ -684,4 +665,5 @@ export const PIPELINE_HANDLERS: Record<string, PipelineHandler> = {
   "citibike-stations": runCitibikeStations,
   "hpd-building-record": runHpdBuildingRecord,
   "acris-recent-deeds": runAcrisRecentDeeds,
+  "housinganywhere-nyc": runHousingAnywhereNyc,
 };

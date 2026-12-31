@@ -241,15 +241,71 @@ function resolveUrl(origin, maybeRelative) {
   }
 }
 
-function normalizeRecipeItem(recipe, rawItem) {
+export function extractPreloadedJson(html, configVar = "__PRELOADED_CONFIG__") {
+  if (!html || typeof html !== "string") return null;
+  const escaped = configVar.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const match = html.match(new RegExp(`${escaped}\\s*=\\s*(\\{[\\s\\S]*?\\});`));
+  if (!match?.[1]) return null;
+  try {
+    return JSON.parse(match[1]);
+  } catch {
+    return null;
+  }
+}
+
+function parseUsdPricingValues(pricing) {
+  if (!pricing || typeof pricing !== "object") return { rentMin: null, rentMax: null };
+  const flat = Number(pricing.flat);
+  if (Number.isFinite(flat) && flat > 0) {
+    return { rentMin: Math.round(flat), rentMax: Math.round(flat) };
+  }
+  if (pricing.monthly && typeof pricing.monthly === "object") {
+    const vals = Object.values(pricing.monthly)
+      .map(Number)
+      .filter((n) => Number.isFinite(n) && n > 0);
+    if (vals.length > 0) {
+      return { rentMin: Math.round(Math.min(...vals)), rentMax: Math.round(Math.max(...vals)) };
+    }
+  }
+  return { rentMin: null, rentMax: null };
+}
+
+function parseAvailabilityDate(rawIso) {
+  if (!rawIso || typeof rawIso !== "string") return { availableDate: null, availableImmediate: false };
+  const datePart = rawIso.slice(0, 10);
+  if (datePart === "0001-01-01") return { availableDate: null, availableImmediate: true };
+  if (/^\d{4}-\d{2}-\d{2}$/.test(datePart)) return { availableDate: datePart, availableImmediate: false };
+  return { availableDate: null, availableImmediate: false };
+}
+
+function parseBoundedSqft(rawSqft) {
+  const num = Number(rawSqft);
+  // Drop obviously corrupt upstream sizes (e.g., 75 sqft apartments or 89,825 sqft rooms).
+  if (!Number.isFinite(num) || num < 100 || num > 5000) return null;
+  return Math.round(num);
+}
+
+function normalizeRecipeItem(recipe, rawEntry) {
   const map = recipe.responseMap;
+  const rawItem = map.documentPath ? getByDotPath(rawEntry, map.documentPath) : rawEntry;
+  if (!rawItem || typeof rawItem !== "object") {
+    return { platformId: recipe.id, platformListingId: "", listingKey: "" };
+  }
+
   const id = String(getByDotPath(rawItem, map.id) ?? "").trim();
   const addressRaw = decodeHtml(getByDotPath(rawItem, map.addressRaw) ?? "").trim() || null;
   const rentRange = decodeHtml(getByDotPath(rawItem, map.rentRange) ?? "").trim() || null;
-  const { rentMin, rentMax } = parseRentRange(rentRange);
+  const parsedRange = map.pricingValues
+    ? parseUsdPricingValues(getByDotPath(rawItem, map.pricingValues))
+    : parseRentRange(rentRange);
+  const { rentMin, rentMax } = parsedRange;
   const desc = parseDescriptionSections(getByDotPath(rawItem, map.descriptionHtml));
   const pdfUrl = resolveUrl(recipe.origin, getByDotPath(rawItem, map.pdfPath));
   const ctaUrl = resolveUrl(recipe.origin, getByDotPath(rawItem, map.ctaUrl));
+  const availability = parseAvailabilityDate(getByDotPath(rawItem, map.availableDate));
+  const rawGeoloc = map.geoloc ? getByDotPath(rawItem, map.geoloc) : null;
+  const latitude = Array.isArray(rawGeoloc) && Number.isFinite(Number(rawGeoloc[0])) ? Number(rawGeoloc[0]) : null;
+  const longitude = Array.isArray(rawGeoloc) && Number.isFinite(Number(rawGeoloc[1])) ? Number(rawGeoloc[1]) : null;
 
   if (pdfUrl) assertAllowedSourceUrl(pdfUrl, "pdfUrl");
   if (ctaUrl) assertAllowedSourceUrl(ctaUrl, "ctaUrl");
@@ -260,13 +316,28 @@ function normalizeRecipeItem(recipe, rawItem) {
     listingKey: `${recipe.id}:${id}`,
     title: decodeHtml(getByDotPath(rawItem, map.title) ?? "").trim() || null,
     borough: decodeHtml(getByDotPath(rawItem, map.borough) ?? "").trim() || null,
+    neighborhood: map.neighborhood ? decodeHtml(getByDotPath(rawItem, map.neighborhood) ?? "").trim() || null : null,
     addressRaw,
     addressNormalised: normalizeAddressForMatch(addressRaw),
     zip: extractZip(addressRaw),
     rentRange,
     rentMin,
     rentMax,
+    propertyType: map.propertyType ? String(getByDotPath(rawItem, map.propertyType) ?? "").trim() || null : null,
     bedroomsCopy: decodeHtml(getByDotPath(rawItem, map.bedroomsCopy) ?? "").trim() || null,
+    bedrooms:
+      map.bedrooms !== undefined && getByDotPath(rawItem, map.bedrooms) != null
+        ? Number(getByDotPath(rawItem, map.bedrooms))
+        : null,
+    sqft: map.sqft ? parseBoundedSqft(getByDotPath(rawItem, map.sqft)) : null,
+    utilities: map.utilities ? String(getByDotPath(rawItem, map.utilities) ?? "").trim() || null : null,
+    availableDate: availability.availableDate,
+    availableImmediate: availability.availableImmediate,
+    minimumStayMonths: map.minimumStayMonths ? Number(getByDotPath(rawItem, map.minimumStayMonths)) || null : null,
+    listerName: map.listerName ? String(getByDotPath(rawItem, map.listerName) ?? "").trim() || null : null,
+    landlordType: map.landlordType ? String(getByDotPath(rawItem, map.landlordType) ?? "").trim() || null : null,
+    latitude,
+    longitude,
     ageRestriction: decodeHtml(getByDotPath(rawItem, map.ageRestriction) ?? "").trim() || null,
     accessibility: decodeHtml(getByDotPath(rawItem, map.accessibility) ?? "").trim() || null,
     amenities: desc.amenities,
@@ -285,6 +356,19 @@ function loadRecipe(recipeId, recipesRoot = join(REPO_ROOT, "recipes")) {
   return { recipe: validateRecipe(JSON.parse(raw)), recipeDir };
 }
 
+function resolvePageCount(recipe, payload) {
+  const pag = recipe.execution.pagination ?? {};
+  if (pag.pageCountPath) {
+    const detected = Number(getByDotPath(payload, pag.pageCountPath));
+    if (Number.isFinite(detected) && detected > 0) return detected;
+  }
+  if (pag.totalResultsPath && pag.perPage > 0) {
+    const total = Number(getByDotPath(payload, pag.totalResultsPath));
+    if (Number.isFinite(total) && total > 0) return Math.ceil(total / pag.perPage);
+  }
+  return null;
+}
+
 function collectPagesFromPayloads(recipe, payloads) {
   const seen = new Set();
   const items = [];
@@ -292,9 +376,8 @@ function collectPagesFromPayloads(recipe, payloads) {
 
   for (let idx = 0; idx < payloads.length; idx += 1) {
     const payload = payloads[idx];
-    if (pageCount === null && recipe.execution.pagination?.pageCountPath) {
-      const detected = Number(getByDotPath(payload, recipe.execution.pagination.pageCountPath));
-      if (Number.isFinite(detected) && detected > 0) pageCount = detected;
+    if (pageCount === null) {
+      pageCount = resolvePageCount(recipe, payload);
     }
     const rawItems = getByDotPath(payload, recipe.responseMap.itemsPath) ?? [];
     for (const rawItem of rawItems) {
@@ -325,11 +408,68 @@ function defaultSleep(ms) {
   return new Promise((resolveTimer) => setTimeout(resolveTimer, ms));
 }
 
+async function runTypesenseRecipeLive(recipe, fetchImpl, sleepImpl) {
+  const bootstrap = recipe.execution.bootstrap;
+  if (!bootstrap?.url) throw new Error(`Recipe ${recipe.id} requires execution.bootstrap.url`);
+  const htmlRes = await fetchImpl(bootstrap.url, { headers: { accept: "text/html" } });
+  if (!htmlRes.ok) throw new Error(`Recipe ${recipe.id} bootstrap HTTP ${htmlRes.status}`);
+  const cfg = extractPreloadedJson(await htmlRes.text(), bootstrap.configVar);
+  const host = String(getByDotPath(cfg, bootstrap.hostPath) ?? "").replace(/\/+$/, "");
+  const collection = String(getByDotPath(cfg, bootstrap.collectionPath) ?? "");
+  const apiKey = String(getByDotPath(cfg, bootstrap.apiKeyPath) ?? "");
+  if (!host || !collection || !apiKey) {
+    throw new Error(`Recipe ${recipe.id} bootstrap missing Typesense host, collection, or apiKey`);
+  }
+
+  const ts = recipe.execution.typesense ?? {};
+  const pag = recipe.execution.pagination ?? {};
+  const startPage = pag.startPage ?? 1;
+  const perPage = ts.perPage ?? pag.perPage ?? 100;
+  const pauseMs = recipe.execution.pauseMs ?? 400;
+  const payloads = [];
+  let page = startPage;
+  let maxPages = startPage;
+
+  while (page <= maxPages) {
+    const res = await fetchImpl(`${host}/multi_search?use_cache=true`, {
+      method: "POST",
+      headers: { "content-type": "text/plain", "x-typesense-api-key": apiKey },
+      body: JSON.stringify({
+        searches: [
+          {
+            collection,
+            q: ts.query ?? "*",
+            per_page: perPage,
+            page,
+            filter_by: ts.filterBy,
+            group_by: ts.groupBy,
+            group_limit: ts.groupLimit ?? 1,
+            sort_by: ts.sortBy,
+          },
+        ],
+      }),
+    });
+    if (!res.ok) throw new Error(`Recipe ${recipe.id} Typesense HTTP ${res.status} on page ${page}`);
+    const payload = await res.json();
+    payloads.push(payload);
+    if (page === startPage) {
+      const detected = resolvePageCount(recipe, payload);
+      if (detected) maxPages = startPage + detected - 1;
+    }
+    page += 1;
+    if (page <= maxPages && pauseMs > 0) await sleepImpl(pauseMs);
+  }
+  return collectPagesFromPayloads(recipe, payloads);
+}
+
 export async function runRecipeLive(recipeId, options = {}) {
   const recipesRoot = options.recipesRoot ?? join(REPO_ROOT, "recipes");
   const fetchImpl = options.fetchImpl ?? fetch;
   const sleepImpl = options.sleepImpl ?? defaultSleep;
   const { recipe } = loadRecipe(recipeId, recipesRoot);
+  if (recipe.execution.defaultTransport === "typesense_multi_search") {
+    return runTypesenseRecipeLive(recipe, fetchImpl, sleepImpl);
+  }
   const pag = recipe.execution.pagination ?? {};
   const startPage = pag.startPage ?? 1;
   const pauseMs = recipe.execution.pauseMs ?? 500;
@@ -344,9 +484,9 @@ export async function runRecipeLive(recipeId, options = {}) {
     if (!res.ok) throw new Error(`Recipe ${recipeId} HTTP ${res.status} on page ${page}`);
     const payload = await res.json();
     payloads.push(payload);
-    if (page === startPage && pag.pageCountPath) {
-      const detected = Number(getByDotPath(payload, pag.pageCountPath));
-      if (Number.isFinite(detected) && detected > 0) maxPages = startPage + detected - 1;
+    if (page === startPage) {
+      const detected = resolvePageCount(recipe, payload);
+      if (detected) maxPages = startPage + detected - 1;
     }
     page += 1;
     if (page <= maxPages && pauseMs > 0) {
