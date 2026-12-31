@@ -1,5 +1,26 @@
-import { createReadStream } from "node:fs";
+import { createReadStream, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { createInterface } from "node:readline";
+
+export const DEFAULT_CHUNK_SIZE = 2000;
+
+export function getDefaultResearchDir() {
+  return process.env.NYC_RENTALS_RESEARCH_DIR ?? join(homedir(), "git/research/nyc-rentals");
+}
+
+export function writeSqlChunks(outDir, prefix, table, rows, columns = null, chunkSize = DEFAULT_CHUNK_SIZE) {
+  if (!rows.length) return 0;
+  const cols = columns ?? Object.keys(rows[0]);
+  let fileIndex = 0;
+  for (let i = 0; i < rows.length; i += chunkSize) {
+    fileIndex += 1;
+    const slice = rows.slice(i, i + chunkSize);
+    const sql = `${slice.map((row) => buildInsertSql(table, cols, row)).join("\n")}\n`;
+    writeFileSync(join(outDir, `${prefix}-${String(fileIndex).padStart(4, "0")}.sql`), sql, "utf8");
+  }
+  return fileIndex;
+}
 
 export async function* readJsonl(filePath) {
   const stream = createReadStream(filePath, { encoding: "utf8" });
