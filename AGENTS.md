@@ -46,6 +46,7 @@ docs/                               everything written down; every folder has a 
   agents/ decisions/ plans/ todos/{ready,ongoing,done}/ bugs/
   research/ guidelines/ standards/ guides/ reference/
 scripts/                            repo tooling (todo board, doc-index check, worktree helpers)
+recipes/                            declarative site-recipe bundles (`recipe.json`, `openapi.json`, `fixtures/`)
 .github/                            workflows, dependabot, PR and issue templates
 ```
 

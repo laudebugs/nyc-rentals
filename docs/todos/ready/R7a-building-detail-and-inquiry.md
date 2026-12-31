@@ -4,7 +4,7 @@
 |---|---|
 | ID | `R7a` |
 | Status | `ready` |
-| Plan | [nyc-rentals-app](../../plans/nyc-rentals-app.md), D6, D7, D8 |
+| Plan | [nyc-rentals-app](../../plans/nyc-rentals-app.md), D6, D7, D8, D11 |
 | Depends on | R5, R6 |
 | ADRs | None |
 | Branch | `feat/r7a-building-detail-and-inquiry` |
@@ -24,10 +24,10 @@ Build the Building Detail Drawer and Agent Inquiry Composer so renters can inspe
 
 **In scope:**
 - Building Detail Drawer (triggered from map pin or list card, deep-linkable via `/b/:bbl` or query param):
-  - Header: address, borough/neighborhood, unit count, year built, building type (`Rental`, `Condo`, `Co-op`, `Elevator` vs. `Walk-up`), affordable/stabilized badges (`Rent-Stabilized`, `Mitchell-Lama`, `Housing Connect`, `NYCHDC Re-Rental`, `NYCHA`), accessibility link/tags, and nearest transit lines with walk times.
-  - **Owner & Managing Agent Card:** portfolio size and tier badge (small landlord vs. large portfolio, count of NYC buildings/units, link to `/managers/:slug`), agent name, business mailing address, resolved business phone/email/website, and building-specific guest-card/leasing portal links.
-  - **Application Readiness & Contact Agent:** landlord application checklist (income multiple, guarantor rules, fees, pet policy where sourced) plus customizable inquiry composer (`mailto:`, `tel:`, Copy Message, official Leasing/Guest-Card Portal). Never sends automated emails.
-  - **Verify Before You Apply Panel:** one-click BBL/BIN deep links to HPD Online, ACRIS, and DOB BIS, stale HPD registration warning when ACRIS shows a newer deed, and a lister-vs-HPD-agent cross-check badge.
+  - Header: address, borough/neighborhood, unit count, year built, building type (`Rental`, `Condo`, `Co-op`, `Elevator` vs. `Walk-up`), affordable/stabilized badges (`Rent-Stabilized`, `Mitchell-Lama`, `Housing Connect`, `NYCHDC Re-Rental`, `NYCHA`), accessibility link, amenity tags, and nearest transit lines with walk times.
+  - **Owner & Managing Agent Card:** portfolio size and tier badge (small landlord vs. large portfolio, count of NYC buildings/units, link to `/managers/:slug`), agent name, business mailing address, resolved business phone/email/website, and building-specific leasing portals.
+  - **Application Readiness & Contact Agent:** landlord application checklist (income multiple, guarantor rules, fees, pet policy where sourced) plus customizable inquiry composer (`mailto:`, `tel:`, Copy Message, official leasing portal). Never sends automated emails.
+  - **Verify Before You Apply Panel:** one-click BBL/BIN deep links to HPD Online, ACRIS, and DOB BIS, stale HPD registration warning when ACRIS shows a newer deed, optional NY DPS submetering notice, and a lister-vs-HPD-agent cross-check badge.
   - **Rent, Fees & Listings Panel:** active listings and forward-dated move-out units (`availableDate`, `moveOutDate`, `feesAsStated`, `applyUrl`, `listerRole` badge), plus observed building rent summary and clearly labelled ACS rent-paid and StreetEasy/HUD benchmarks when off-market.
 
 **Out of scope:**
@@ -43,7 +43,7 @@ Build the Building Detail Drawer and Agent Inquiry Composer so renters can inspe
 
 ## Steps
 
-- [ ] Build `BuildingDrawer` consuming `/api/buildings/:bbl` with clear off-market and application-context sections.
+- [ ] Build `BuildingDrawer` consuming `/api/buildings/:bbl` with Application Readiness, Verify Before You Apply (HPD/ACRIS/DOB links, stale deed warning, DPS notice, lister cross-check), and off-market sections.
 - [ ] Build `InquiryComposer` generating clean `mailto:`, `tel:`, and clipboard text with a visible fallback textarea if clipboard access is denied.
 - [ ] Run `make-design-review`, unit tests, and Playwright E2E + a11y checks.
 
@@ -54,6 +54,7 @@ Build the Building Detail Drawer and Agent Inquiry Composer so renters can inspe
 | Off-market building with HPD business mailing address only | Shows mailing address, explains no public phone/email is on file, and links to web search for the management firm |
 | Listing posted by a third-party broker | Clearly badged `Broker listing`, separate from the building's HPD managing agent |
 | Condo or co-op building | Clearly badged `Condo` or `Co-op` so renters know units lease via individual owners/boards |
+| `hpd_stale_flag = 1` or `listerMatchesAgent = false` | Shows stale-registration or third-party-lister warning badge in Verify Before You Apply |
 
 ## Acceptance criteria
 
@@ -62,7 +63,7 @@ Build the Building Detail Drawer and Agent Inquiry Composer so renters can inspe
 
 ## Tests
 
-- Unit tests for `InquiryComposer` formatting and rent-benchmark label rendering.
+- Unit tests for `InquiryComposer` formatting, rent-benchmark labels, Application Readiness checklist, and Verify Before You Apply badges.
 - ≤3 Playwright E2E tests covering off-market building inquiry, active listing `listerRole` badge, and keyboard drawer dismissal.
 
 ## Verification

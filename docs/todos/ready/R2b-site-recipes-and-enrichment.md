@@ -24,10 +24,14 @@ Add a reusable declarative site-recipe runner (starting with `recipes/nychdc-rer
 ## Scope
 
 **In scope:**
-- D1 migration `migrations/0002_enrichment_tables.sql`: `building_leasing_portals` (building-specific ProspectPortal/RentCafe/leasing URLs), `entity_application_policies` (income multiple, guarantor policy, fees, pet policy, required docs, `accessibility_url`), `affordable_pathways` (`is_mitchell_lama`, `is_housing_connect_pql`, `is_nycha`, `nychdc_rerental`, active lottery URL/closing date), and `building_freshness` (`last_deed_date`, `deed_party_name`, `hpd_stale_flag`).
-- Decode PLUTO `bldgClass` (`D*` elevator vs. `C*` walk-up) into `building_category` during ingestion.
+- D1 migration `migrations/0002_enrichment_tables.sql` adding `building_category` to `buildings` plus four enrichment tables:
+  - `building_leasing_portals` (building-specific ProspectPortal, RentCafe, and operator leasing portals)
+  - `entity_application_policies` (income multiple, guarantor policy, fees, pet policy, required docs, `accessibility_url`)
+  - `affordable_pathways` (`is_mitchell_lama`, `is_housing_connect_pql`, `is_nycha`, `nychdc_rerental`, lottery URL/closing date)
+  - `building_attributes_and_freshness` (`amenities_json`, `last_deed_date`, `deed_party_name`, `hpd_stale_flag`, optional `dps_submetered`, `dps_doc_url`)
+- Decode PLUTO `bldgClass` (`D*` elevator vs. `C*` walk-up) into `building_category` in `scripts/ingest/pluto_geo.mjs`.
 - Reusable recipe runner (`scripts/recipes/run-recipe.mjs`) that validates `recipes/<id>/recipe.json`, replays offline fixtures in tests, and runs live public HTTP collection (starting with `nychdc-rerentals`).
-- Ingestion script (`scripts/ingest/ingest_enrichment.mjs`) loading verified direct-leasing landlord profiles, HPD Mitchell-Lama Managers, HPD Marketing Agent PQL, Housing Connect open lotteries, NYCHA BBLs, and ACRIS latest deed dates (`bnx9-e6tj` + `8h5j-fqxa`).
+- Ingestion script (`scripts/ingest/ingest_enrichment.mjs`) loading verified direct-leasing landlord profiles, amenities, HPD Mitchell-Lama Managers, HPD Marketing Agent PQL, Housing Connect open lotteries, NYCHA BBLs, ACRIS latest deed dates (`bnx9-e6tj` + `8h5j-fqxa`), and optional NY DPS submetering notices.
 - Enforce D7/D10 source allowlist: reject LeadIQ, GetProspect, HireRoger, and BlueBook URLs in validation tests.
 
 **Out of scope:**
@@ -37,7 +41,8 @@ Add a reusable declarative site-recipe runner (starting with `recipes/nychdc-rer
 
 | File | Change |
 |---|---|
-| `migrations/0002_enrichment_tables.sql` | (new) leasing portals, application policies, affordable pathways, and ACRIS freshness tables |
+| `migrations/0002_enrichment_tables.sql` | (new) leasing portals, policies, affordable pathways, amenities, and ACRIS/DPS tables |
+| `scripts/ingest/pluto_geo.mjs` | (edit) decode `bldgClass` into `building_category` (elevator vs. walk-up) |
 | `scripts/recipes/run-recipe.mjs` | (new) declarative site-recipe runner with offline fixture replay |
 | `scripts/ingest/ingest_enrichment.mjs` | (new) direct-leasing, affordable pathway, and ACRIS deed freshness loader |
 | `test/recipes/run-recipe.test.mjs` | (new) offline fixture replay and forbidden-source guard tests |
@@ -55,7 +60,7 @@ Add a reusable declarative site-recipe runner (starting with `recipes/nychdc-rer
 |---|---|
 | Queens hyphenated house number (`137-39 45TH AVENUE`) | Preserved intact for PAD BBL matching (not treated as a range) |
 | ACRIS `last_deed_date` newer than HPD `lastRegistrationDate` | Sets `hpd_stale_flag = 1` so UI warns that HPD owner may be outdated |
-| Record citing `leadiq.com` or `getprospect.com` | Rejected by validator |
+| Record citing `leadiq.com`, `getprospect.com`, `hireroger.com`, or `thebluebook.com` | Rejected by validator |
 
 ## Acceptance criteria
 
@@ -64,7 +69,7 @@ Add a reusable declarative site-recipe runner (starting with `recipes/nychdc-rer
 
 ## Tests
 
-- Unit tests covering NYCHDC fixture replay, Queens address preservation, stale HPD flagging, and forbidden-source rejection.
+- Unit tests covering NYCHDC fixture replay, Queens address preservation, stale HPD flagging, and forbidden-source rejection (≥8 cases).
 
 ## Verification
 
@@ -79,7 +84,7 @@ make test
 
 ## Risks and open questions
 
-- Confirming whether `migrations/0002_transit_and_benchmarks.sql` in `R3` should be renumbered to `0003` when `R2b` lands first.
+- Confirming NY DPS submetering PDF index format; keep `dps_submetered` nullable so buildings without a parsed filing show no false positive.
 
 ## Definition of done
 

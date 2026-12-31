@@ -24,7 +24,7 @@ Layer optional Phase 2 NYC Open Data building signals (HPD violations, litigatio
 ## Scope
 
 **In scope:**
-- D1 migration `migrations/0003_building_signals.sql`: `building_signals_summary` per BBL (open HPD Class B/C violations, recent HPD litigations, trailing 12-month DOB A1/A2 alteration permits, trailing 24-month executed evictions, observed building turnover months, and `updated_at`).
+- D1 migration `migrations/0004_building_signals.sql`: `building_signals_summary` per BBL (open HPD Class B/C violations, recent HPD litigations, trailing 12-month DOB A1/A2 alteration permits, trailing 24-month executed evictions, observed building turnover months, and `updated_at`).
 - Ingestion script `scripts/ingest/ingest_signals.mjs` pulling public Socrata datasets (`wvxf-dwi5`, `59kj-x8nc`, `ipu4-2q9a`, `6z8x-wfk4`) aggregated by BBL (and by HPD BIN where present).
 - Vendored episode-lifecycle module `scripts/ingest/lifecycle.mjs` (ported from the research corpus's `SCHEMA3` lifecycle rules) to advance snapshots and track `offMarketDate` + repeat episodes in D1.
 - Scheduled GitHub Actions workflow `.github/workflows/refresh-data.yml` running periodic refreshes and remote D1 updates through CI only.
@@ -37,7 +37,7 @@ Layer optional Phase 2 NYC Open Data building signals (HPD violations, litigatio
 
 | File | Change |
 |---|---|
-| `migrations/0003_building_signals.sql` | (new) building signals summary table |
+| `migrations/0004_building_signals.sql` | (new) building signals summary table |
 | `scripts/ingest/ingest_signals.mjs` | (new) NYC Open Data BBL/HPD-BIN signal aggregator |
 | `scripts/ingest/lifecycle.mjs` | (new) vendored listing episode-lifecycle tracker |
 | `.github/workflows/refresh-data.yml` | (new) scheduled CI workflow for snapshots and remote D1 sync |
@@ -47,7 +47,7 @@ Layer optional Phase 2 NYC Open Data building signals (HPD violations, litigatio
 
 ## Steps
 
-- [ ] Add `migrations/0003_building_signals.sql`, `ingest_signals.mjs`, and `lifecycle.mjs` with fixture tests.
+- [ ] Add `migrations/0004_building_signals.sql`, `ingest_signals.mjs`, and `lifecycle.mjs` with fixture tests.
 - [ ] Join `building_signals_summary` into `GET /api/buildings/:bbl`.
 - [ ] Add the Building Record & Signals section to `BuildingDrawer` with source dates and HPDOnline/DOB deep links.
 - [ ] Add `.github/workflows/refresh-data.yml` and verify dry-run locally.

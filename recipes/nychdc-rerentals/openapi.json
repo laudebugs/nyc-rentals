@@ -70,8 +70,26 @@
                           "adaptation_copy": { "type": "string" },
                           "description": { "type": "string" },
                           "pdf": { "type": "string", "nullable": true },
-                          "cta": { "type": "string", "nullable": true }
+                          "cta": { "type": "string", "nullable": true },
+                          "image": {
+                            "type": "object",
+                            "nullable": true,
+                            "properties": {
+                              "url": { "type": "string" },
+                              "re_rental_card": { "type": "string" },
+                              "re_rental_card_2x": { "type": "string" }
+                            }
+                          }
                         }
+                      }
+                    },
+                    "filters": {
+                      "type": "object",
+                      "properties": {
+                        "borough": { "type": "array", "items": { "type": "object" } },
+                        "unit": { "type": "array", "items": { "type": "object" } },
+                        "adaptation": { "type": "array", "items": { "type": "object" } },
+                        "age": { "type": "array", "items": { "type": "object" } }
                       }
                     },
                     "pagination": {
