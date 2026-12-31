@@ -34,11 +34,13 @@ interface AppPageProps {
   /** The main page this one belongs to. */
   currentHref: string;
   className?: string;
+  /** What this page has just done, in a `Toast`. It shows at the bottom of the screen. */
+  toast?: ReactNode;
   children: ReactNode;
 }
 
 /** The frame of every page: the ways around at the top, or at the bottom of a phone. */
-export function AppPage({ currentHref, className = "", children }: AppPageProps) {
+export function AppPage({ currentHref, className = "", toast, children }: AppPageProps) {
   return (
     <div className="app-page">
       <SkipLink href="#main">Skip to the page</SkipLink>
@@ -48,7 +50,10 @@ export function AppPage({ currentHref, className = "", children }: AppPageProps)
       <main id="main" tabIndex={-1} className={className}>
         {children}
       </main>
-      <ShortlistToast isOnSavedPage={currentHref === "/saved"} />
+      <div className="toast-place">
+        {toast}
+        <ShortlistToast isOnSavedPage={currentHref === "/saved"} />
+      </div>
       <BottomBar label="Main pages, at the bottom" pages={PAGES} currentHref={currentHref} />
     </div>
   );

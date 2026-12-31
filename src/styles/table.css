@@ -169,6 +169,8 @@
   border-bottom: 1px solid var(--line);
 }
 .bulk {
+  /* The usual hover color would hide the words of a button on ink. */
+  --hover: var(--soft);
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -183,9 +185,6 @@
 .ui .bulk .btn {
   color: inherit;
   border-color: transparent;
-}
-.ui .bulk .btn:not([disabled]):hover {
-  background: var(--soft);
 }
 .ui .bulk .btn[disabled] {
   border: 1px dashed var(--line);

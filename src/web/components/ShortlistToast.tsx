@@ -14,21 +14,17 @@ export function ShortlistToast({ isOnSavedPage }: { isOnSavedPage: boolean }) {
       focusBuildingOrPage(bbl);
     };
     return (
-      <div className="toast-place">
-        {/* Its notes come back with it. */}
-        <Toast onUndo={leaveBy(undoRemoval)} onClose={leaveBy(forgetRemoval)}>
-          {`Removed ${address}`}
-        </Toast>
-      </div>
+      // Undo brings the building's notes back too.
+      <Toast onUndo={leaveBy(undoRemoval)} onClose={leaveBy(forgetRemoval)}>
+        {`Removed ${address}`}
+      </Toast>
     );
   }
   // The Saved page has its own notice about this.
   if (isKept || isOnSavedPage || isWarningClosed || buildings.length === 0) return null;
   return (
-    <div className="toast-place">
-      <Toast onClose={() => setIsWarningClosed(true)}>
-        This browser blocks storage, so your saved buildings go when you close the page
-      </Toast>
-    </div>
+    <Toast onClose={() => setIsWarningClosed(true)}>
+      This browser blocks storage, so your saved buildings go when you close the page
+    </Toast>
   );
 }
