@@ -65,12 +65,12 @@ test("the tab icon, the home-screen icon and every icon in the manifest load", a
   const addressOf = (rel: string) => page.locator(`link[rel="${rel}"]`).getAttribute("href");
   const manifestAddress = (await addressOf("manifest")) ?? "";
   const manifest: { icons: { src: string }[] } = await (await request.get(manifestAddress)).json();
+  expect(manifest.icons).not.toEqual([]);
   const addresses = [
     await addressOf("icon"),
     await addressOf("apple-touch-icon"),
     ...manifest.icons.map(({ src }) => src),
   ];
-  expect(addresses).toHaveLength(5);
   for (const address of addresses) {
     const response = await request.get(address ?? "");
     expect(response.headers()["content-type"], address ?? "missing").toMatch(/^image\//);

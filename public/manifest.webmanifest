@@ -3,7 +3,7 @@
   "name": "NYC Rentals",
   "short_name": "NYC Rentals",
   "start_url": "/",
-  "display": "standalone",
+  "display": "browser",
   "background_color": "#efeee9",
   "theme_color": "#efeee9",
   "icons": [
