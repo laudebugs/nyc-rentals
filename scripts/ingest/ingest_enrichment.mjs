@@ -179,10 +179,10 @@ function transformOpenLotteryRow(row, matchedBbl, addressRaw, referenceDate, ret
   if (endDate && endDate < referenceDate) {
     return null;
   }
-  const rawBbl = row.bbl ? String(row.bbl).trim() : null;
-  const lotteryId = String(row.lottery_id ?? `${rawBbl ?? addressRaw}`);
+  if (!row.lottery_id) throw new Error(`Open lottery without a lottery_id: ${row.lottery_name ?? addressRaw}`);
   return emptyAffordablePathway({
-    pathway_id: stableId("lot", `${lotteryId}|${rawBbl ?? ""}`),
+    // The Worker's daily pipeline (src/worker/ingest/pipelines.ts) updates the row by this ID.
+    pathway_id: `hc:${row.lottery_id}`,
     bbl: matchedBbl,
     pathway_kind: "open-lottery",
     project_name: row.lottery_name ? String(row.lottery_name).trim() : null,
@@ -198,16 +198,50 @@ function transformOpenLotteryRow(row, matchedBbl, addressRaw, referenceDate, ret
     br1_units: parseOptionalInt(row.unit_distribution_1bed),
     br2_units: parseOptionalInt(row.unit_distribution_2bed),
     br3_units: parseOptionalInt(row.unit_distribution_3bed),
+    br4plus_units: parseOptionalInt(row.unit_distribution_4bed),
     total_affordable_units: parseOptionalInt(row.unit_count),
-    lottery_url: row.lottery_id
-      ? `https://housingconnect.nyc.gov/PublicWeb/details/${row.lottery_id}`
-      : (row.sourceUrl ?? null),
+    lottery_url: `https://housingconnect.nyc.gov/PublicWeb/details/${row.lottery_id}`,
     lottery_end_date: endDate,
     open_now: 1,
     waiting_list: 0,
     source_url: row.sourceUrl ?? null,
     retrieved_on: retrievedOn,
   });
+}
+
+const UNIT_COUNT_COLUMNS = [
+  "eli_units",
+  "vli_units",
+  "li_units",
+  "mi_units",
+  "mid_units",
+  "studio_units",
+  "br1_units",
+  "br2_units",
+  "br3_units",
+  "br4plus_units",
+  "total_affordable_units",
+];
+
+/**
+ * The source has one row per building, but a lottery gets one row here. Adds up the units of its buildings. A lottery
+ * with several buildings has no single address or BBL, so those become null.
+ */
+export function mergeLotteryBuildings(buildingRows) {
+  const lotteryById = new Map();
+  for (const building of buildingRows) {
+    const lottery = lotteryById.get(building.pathway_id);
+    if (!lottery) {
+      lotteryById.set(building.pathway_id, { ...building });
+      continue;
+    }
+    for (const column of UNIT_COUNT_COLUMNS) {
+      lottery[column] = sumOptionalInts(lottery[column], building[column]);
+    }
+    if (lottery.bbl !== building.bbl) lottery.bbl = null;
+    if (lottery.address_raw !== building.address_raw) lottery.address_raw = null;
+  }
+  return [...lotteryById.values()];
 }
 
 function transformProductionRow(row, rawBbl, addressRaw, retrievedOn) {
@@ -500,11 +534,14 @@ async function runCli() {
   }
 
   const pathways = [];
+  const lotteryBuildings = [];
   for (const row of await readJsonlIfExists(join(enrichDir, "affordable-buildings.jsonl"))) {
     const transformed = transformAffordableRow(row, { validBbls, referenceDate: opts.referenceDate });
-    if (transformed) pathways.push(transformed);
+    if (transformed?.pathway_kind === "open-lottery") lotteryBuildings.push(transformed);
+    else if (transformed) pathways.push(transformed);
   }
   pathways.push(
+    ...mergeLotteryBuildings(lotteryBuildings),
     ...transformNychaRows(await readJsonlIfExists(join(enrichDir, "nycha-bbls.jsonl")), opts.referenceDate),
   );
 
