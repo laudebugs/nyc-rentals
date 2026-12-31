@@ -14,6 +14,7 @@ const BOROUGH_LABELS = {
 const SPATIAL_BUCKET_SCALE = 100;
 
 export function toSpatialBucket(coord) {
+  if (coord === null || coord === undefined || coord === "") return null;
   const num = Number(coord);
   return Number.isFinite(num) ? Math.floor(num * SPATIAL_BUCKET_SCALE) : null;
 }

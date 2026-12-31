@@ -63,7 +63,7 @@ Design the D1 SQLite schema and build modular offline ingestion scripts that tra
 | Condo listing with `billingBbl` differing from `bbl` | Joins building via `COALESCE(billingBbl, bbl)` (preserves all 180 condo listings) |
 | Listing with `bbl: null` (e.g., `listings-project`) | Stored in `listings` with `bbl = NULL` for neighborhood feed, never dropped |
 | Single-asset LLC with institutional managing agent | Raw owner tier `single-building`; agent tier `institutional` (both stored) |
-| `uhomes` listing with `"2 Dyott St, London"` | Excluded from NYC map pins (`bbl = NULL`, `geoValid = 0`) |
+| `uhomes` listing with `"2 Dyott St, London"` | Excluded from NYC map pins (`bbl = NULL`, `geo_valid = 0`) |
 | `managing-agents.jsonl` entity with `entityClass = "mortgage-default-servicing"` | Stored with `is_mortgage_servicer = 1` so UI warns it is not a leasing office; a person's name is left out |
 | Contact with no `sourceUrl`, or one taken from a forum post | Not stored |
 | Contact taken from a directory instead of the firm's own site | Stored with its source, so the UI can label it |
@@ -99,9 +99,9 @@ make test
 
 - [x] Claimed: first commit moved this file `ready/` -> `ongoing/`
 - [x] Follows the applicable guidelines
-- [ ] `/code-review` run per `AGENTS.md`; findings and fixes in commit messages
-- [ ] If code changed: `write-readable-code` readability review run; findings fixed or explained
-- [ ] `/writing-review` run on any prose
+- [x] `/code-review` run per `AGENTS.md`; findings and fixes in commit messages
+- [x] If code changed: `write-readable-code` readability review run; findings fixed or explained
+- [x] `/writing-review` run on any prose
 - [x] `make check` and `make test` green
 - [x] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
 
@@ -109,5 +109,5 @@ make test
 
 - **Schema:** `migrations/0001_initial.sql` creates `buildings`, `entities`, `building_entities`, `listings`, and `data_sources` with spatial bucket, tier, stabilization, and date indexes.
 - **Ingestion modules:** `scripts/ingest/{sql-helpers,pluto_geo,entities_portfolios,clean_listings,build_seed}.mjs` plus local-only `scripts/ingest/load_d1_local.sh` (passes `CI=true` for non-interactive local migration apply and refuses `--remote`).
-- **Privacy & provenance rules:** Enforces person-entity contact suppression (including missing `entityClass`), drops contacts with no `sourceUrl` or forum sources, labels directory-sourced contacts (`contact_source_type = 'directory'`), flags `mortgage-default-servicing` entities without person names, and omits individual owners' home mailing addresses.
-- **Verified:** `make check`, Vitest (23/23: 5 Worker + 18 ingestion tests), and live local D1 smoke load (500 real NYC buildings, 226 with direct contact; 1,521 listings, 45 London-HQ `uhomes` rows flagged `geo_valid = 0`).
+- **Privacy & provenance rules:** Suppresses contacts for person-named entities (including missing `entityClass`) and drops contacts without a `sourceUrl` or from forums. Labels directory-sourced contacts (`contact_source_type = 'directory'`), flags `mortgage-default-servicing` entities without person names, and omits home mailing addresses for individual owners and person-named agents.
+- **Verified:** `make check`, Vitest (25/25: 5 Worker + 20 ingestion tests), and live local D1 smoke load (500 real NYC buildings, 226 with direct contact; 1,521 listings, 45 London-HQ `uhomes` rows flagged `geo_valid = 0`).

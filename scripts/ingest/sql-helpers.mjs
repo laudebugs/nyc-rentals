@@ -28,8 +28,9 @@ export function normalizeEntityName(raw) {
   return raw
     .toUpperCase()
     .replaceAll("&", " AND ")
+    .replaceAll(".", "")
     .replace(/[^A-Z0-9\s]/g, " ")
-    .replace(/\b(LLC|L L C|INC|INCORPORATED|CORP|CORPORATION|LTD|LIMITED|CO|LP|LLP)\b/g, " ")
+    .replace(/\b(LLC|INC|INCORPORATED|CORP|CORPORATION|LTD|LIMITED|CO|LP|LLP)\b/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 }

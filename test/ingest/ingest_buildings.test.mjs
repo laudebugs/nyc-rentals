@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
-  aggregateListingStats,
+  applyListingStatsToBuildings,
   cleanListingRow,
   normalizeAvailableDate,
 } from "../../scripts/ingest/clean_listings.mjs";
 import {
-  buildEntitiesAndLinks,
+  buildEntitiesAndAssignTiers,
   classifyAgentTier,
   classifyContactSource,
   classifyOwnerTier,
@@ -19,6 +19,15 @@ describe("pluto_geo", () => {
   it("excludes 1-2 family and non-residential lots (<3 residential units)", () => {
     expect(buildBuildingRow({ bbl: "3000010001", borough: "BK", unitsRes: 2 }, null)).toBeNull();
     expect(buildBuildingRow({ bbl: "1000010010", borough: "MN", unitsRes: 0 }, null)).toBeNull();
+  });
+
+  it("returns null spatial buckets when coordinates are null or empty (never 0)", () => {
+    expect(toSpatialBucket(null)).toBeNull();
+    expect(toSpatialBucket(undefined)).toBeNull();
+    expect(toSpatialBucket("")).toBeNull();
+    const row = buildBuildingRow({ bbl: "3000010009", borough: "BK", unitsRes: 4 }, null);
+    expect(row.lat_bucket).toBeNull();
+    expect(row.lon_bucket).toBeNull();
   });
 
   it("merges PLUTO coordinates, spatial buckets, and num_floors for 3+ unit buildings", () => {
@@ -88,14 +97,14 @@ describe("entities_portfolios and privacy guardrails", () => {
         foundVia: "own-website",
       },
     ];
-    buildEntitiesAndLinks(bldgs, contacts, agents, []);
+    buildEntitiesAndAssignTiers(bldgs, contacts, agents, []);
     expect(bldgs[0].owner_tier).toBe("single-building");
     expect(bldgs[0].agent_tier).toBe("institutional");
     expect(bldgs[0].has_direct_contact).toBe(1);
   });
 
-  it("flags mortgage-default servicers, omits person names, and does not mark direct leasing contact", () => {
-    const clean = sanitizeAgentRecord({
+  it("flags mortgage-default servicers, omits person names, and keeps corporate servicer names", () => {
+    const personServicer = sanitizeAgentRecord({
       entityName: "John Doe",
       displayName: "John Doe",
       entityClass: "mortgage-default-servicing",
@@ -103,8 +112,17 @@ describe("entities_portfolios and privacy guardrails", () => {
       sourceUrl: "https://example-servicer.com/contact",
       foundVia: "own-website",
     });
-    expect(clean.isMortgageServicer).toBe(1);
-    expect(clean.displayName).toBe("Mortgage Default Servicer");
+    expect(personServicer.isMortgageServicer).toBe(1);
+    expect(personServicer.displayName).toBe("Mortgage Default Servicer");
+
+    const corpServicer = sanitizeAgentRecord({
+      entityName: "SELENE FINANCE",
+      entityClass: "mortgage-default-servicing",
+      businessPhone: "800-555-0101",
+      sourceUrl: "https://selenefinance.com/contact",
+      foundVia: "own-website",
+    });
+    expect(corpServicer.displayName).toBe("SELENE FINANCE");
 
     const bldg = buildBuildingRow({ bbl: "3000100001", borough: "BK", unitsRes: 6, ownerName: "REO LLC" }, null);
     const contacts = new Map([[bldg.bbl, [{ type: "Agent", businessName: "GUARDIAN ASSET MANAGEMENT" }]]]);
@@ -117,7 +135,7 @@ describe("entities_portfolios and privacy guardrails", () => {
         foundVia: "own-website",
       },
     ];
-    const { entities } = buildEntitiesAndLinks([bldg], contacts, agents, []);
+    const { entities } = buildEntitiesAndAssignTiers([bldg], contacts, agents, []);
     const ag = entities.find((e) => e.entity_kind === "agent");
     expect(ag.is_mortgage_servicer).toBe(1);
     expect(bldg.has_direct_contact).toBe(0);
@@ -185,18 +203,45 @@ describe("entities_portfolios and privacy guardrails", () => {
     expect(clean.contactSourceType).toBe("none");
   });
 
-  it("omits individual owner HPD home mailing addresses from D1 completely", () => {
+  it("omits home mailing addresses for individual owners, individual-owner-as-agent, and person-named agents", () => {
     const bldg = buildBuildingRow({ bbl: "3012340001", borough: "BK", unitsRes: 4, ownerName: "JANE DOE" }, null);
     const contacts = new Map([
-      [bldg.bbl, [{ type: "IndividualOwner", name: "JANE DOE", address: "123 PRIVATE HOME LN", zip: "11215" }]],
+      [
+        bldg.bbl,
+        [
+          { type: "IndividualOwner", name: "JANE DOE", address: "123 PRIVATE HOME LN", zip: "11215" },
+          { type: "Agent", name: "JANE DOE", address: "123 PRIVATE HOME LN", zip: "11215" },
+          { type: "Agent", name: "BOB SMITH", address: "456 PERSON HOME AVE", zip: "11215" },
+        ],
+      ],
     ]);
-    const { entities } = buildEntitiesAndLinks([bldg], contacts, [], []);
-    const owner = entities.find((e) => e.entity_kind === "owner");
-    expect(owner.business_address).toBeNull();
-    expect(owner.business_zip).toBeNull();
+    const { entities } = buildEntitiesAndAssignTiers([bldg], contacts, [], []);
+    for (const ent of entities) {
+      expect(ent.business_address).toBeNull();
+      expect(ent.business_zip).toBeNull();
+    }
   });
 
-  it("merges matching property-manager contacts from platforms.jsonl", () => {
+  it("does not double-count portfolio totals when duplicate Agent rows normalize to the same entity", () => {
+    const bldg = buildBuildingRow({ bbl: "1002000001", borough: "MN", unitsRes: 20, ownerName: "ACME LLC" }, null);
+    const contacts = new Map([
+      [
+        bldg.bbl,
+        [
+          { type: "Agent", businessName: "REM RESIDENTIAL LLC", address: "100 PARK AVE", zip: "10017" },
+          { type: "Agent", businessName: "R.E.M. RESIDENTIAL INC", address: "100 PARK AVE", zip: "10017" },
+        ],
+      ],
+    ]);
+    const { entities, links } = buildEntitiesAndAssignTiers([bldg], contacts, [], []);
+    const rem = entities.find((e) => e.entity_kind === "agent");
+    expect(rem.buildings_count).toBe(1);
+    expect(rem.units_count).toBe(20);
+    expect(links.filter((l) => l.role === "agent")).toHaveLength(1);
+  });
+
+  it("merges matching property-manager contacts using contactSourceUrl and handles singular platform-match", () => {
+    expect(classifyContactSource("https://related.com", "platform-match")).toBe("platforms-match");
     const bldg = buildBuildingRow({ bbl: "1001000001", borough: "MN", unitsRes: 50, ownerName: "R LLC" }, null);
     const contacts = new Map([[bldg.bbl, [{ type: "Agent", businessName: "RELATED RENTALS" }]]]);
     const platforms = [
@@ -206,13 +251,15 @@ describe("entities_portfolios and privacy guardrails", () => {
         whoCanPost: "property-manager",
         contactPhone: "212-801-1000",
         website: "https://www.relatedrentals.com",
-        sourceUrl: "https://www.relatedrentals.com/contact",
+        sourceUrl: "https://www.relatedrentals.com/search",
+        contactSourceUrl: "https://www.relatedrentals.com/contact-us",
       },
     ];
-    const { entities } = buildEntitiesAndLinks([bldg], contacts, [], platforms);
+    const { entities } = buildEntitiesAndAssignTiers([bldg], contacts, [], platforms);
     const ag = entities.find((e) => e.entity_kind === "agent");
     expect(ag.business_phone).toBe("212-801-1000");
     expect(ag.contact_source_type).toBe("platforms-match");
+    expect(ag.contact_source_url).toBe("https://www.relatedrentals.com/contact-us");
   });
 });
 
@@ -272,9 +319,16 @@ describe("clean_listings and observed rent aggregation", () => {
     expect(cleaned.geo_valid).toBe(0);
   });
 
-  it("normalizes unparsed now/asap availableDate to snapshot date with available_immediate = 1", () => {
-    expect(normalizeAvailableDate("now", "2026-12-30")).toEqual({ availableDate: "2026-12-30", availableImmediate: 1 });
+  it("normalizes unparsed now/asap/available now availableDate and guards non-numeric sqft", () => {
+    expect(normalizeAvailableDate("now", "2026-12-30")).toEqual({
+      availableDate: "2026-12-30",
+      availableImmediate: 1,
+    });
     expect(normalizeAvailableDate("ASAP", "2026-12-30")).toEqual({
+      availableDate: "2026-12-30",
+      availableImmediate: 1,
+    });
+    expect(normalizeAvailableDate("available now", "2026-12-30")).toEqual({
       availableDate: "2026-12-30",
       availableImmediate: 1,
     });
@@ -282,6 +336,11 @@ describe("clean_listings and observed rent aggregation", () => {
       availableDate: "2027-03-01",
       availableImmediate: 0,
     });
+    const badSqft = cleanListingRow(
+      { listingKey: "x:1", platformId: "x", listingUrl: "https://x/1", sqft: "N/A", lastSeen: "2026-12-30" },
+      new Set(),
+    );
+    expect(badSqft.sqft).toBeNull();
   });
 
   it("aggregates observed building min, median, max rent and listing counts", () => {
@@ -324,7 +383,7 @@ describe("clean_listings and observed rent aggregation", () => {
         new Set(["4000170028"]),
       ),
     ];
-    aggregateListingStats([bldg], listings);
+    applyListingStatsToBuildings([bldg], listings);
     expect(bldg.observed_rent_min).toBe(3000);
     expect(bldg.observed_rent_median).toBe(4000);
     expect(bldg.observed_rent_max).toBe(5000);
@@ -332,8 +391,9 @@ describe("clean_listings and observed rent aggregation", () => {
     expect(bldg.forward_dated_count).toBe(2);
   });
 
-  it("escapes SQL strings safely and normalizes corporate suffixes", () => {
-    expect(normalizeEntityName("R.E.M. Residential, LLC")).toBe("R E M RESIDENTIAL");
+  it("escapes SQL strings safely and normalizes corporate suffixes and dotted initials", () => {
+    expect(normalizeEntityName("R.E.M. Residential, LLC")).toBe("REM RESIDENTIAL");
+    expect(normalizeEntityName("REM Residential Inc.")).toBe("REM RESIDENTIAL");
     const sql = buildInsertSql("data_sources", ["source_id", "name"], { source_id: "s1", name: "O'Connor's" });
     expect(sql).toBe("INSERT OR REPLACE INTO data_sources (source_id, name) VALUES ('s1', 'O''Connor''s');");
   });

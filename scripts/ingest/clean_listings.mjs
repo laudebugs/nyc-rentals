@@ -1,4 +1,4 @@
-const IMMEDIATE_DATE_RE = /^(?:now|asap|immediate|immediately|available|for\s+rent)$/i;
+const IMMEDIATE_DATE_RE = /^(?:now|asap|immediate|immediately|available(?:\s+(?:now|immediately|asap))?|for\s+rent)$/i;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const LONDON_HQ_RE = /2\s+dyott\s+st|\blondon\b/i;
 
@@ -36,6 +36,9 @@ export function cleanListingRow(listing, validBbls, fallbackSnapshotDate = "2026
 
   const rentNum = Number(listing.rent);
   const rent = Number.isFinite(rentNum) && rentNum > 0 ? Math.round(rentNum) : null;
+  const sqftNum =
+    listing.sqft !== null && listing.sqft !== undefined && listing.sqft !== "" ? Number(listing.sqft) : null;
+  const sqft = sqftNum !== null && Number.isFinite(sqftNum) && sqftNum > 0 ? Math.round(sqftNum) : null;
 
   return {
     listing_key: String(listing.listingKey),
@@ -55,7 +58,7 @@ export function cleanListingRow(listing, validBbls, fallbackSnapshotDate = "2026
     rent,
     beds: listing.beds ?? null,
     baths: listing.baths ?? null,
-    sqft: listing.sqft ? Math.round(Number(listing.sqft)) : null,
+    sqft,
     lister_name: listing.listerName ?? null,
     lister_contact: listing.listerContact ?? null,
     lister_role: listing.listerRole ?? "unknown",
@@ -75,9 +78,9 @@ export function cleanListingRow(listing, validBbls, fallbackSnapshotDate = "2026
 }
 
 /**
- * Aggregates observed rent statistics and listing counts onto each building row.
+ * Mutates `buildingRows` in place to attach observed rent statistics and listing counts.
  */
-export function aggregateListingStats(buildingRows, cleanedListings) {
+export function applyListingStatsToBuildings(buildingRows, cleanedListings) {
   const byBbl = new Map();
   for (const row of cleanedListings) {
     if (!row.bbl) continue;

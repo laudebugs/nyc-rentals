@@ -4,9 +4,10 @@
  * Usage: node scripts/ingest/build_seed.mjs --research-dir <path> --out-dir <path> [--limit <n>]
  */
 import { mkdirSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
-import { aggregateListingStats, cleanListingRow } from "./clean_listings.mjs";
-import { buildEntitiesAndLinks } from "./entities_portfolios.mjs";
+import { applyListingStatsToBuildings, cleanListingRow } from "./clean_listings.mjs";
+import { buildEntitiesAndAssignTiers } from "./entities_portfolios.mjs";
 import { buildBuildingRow } from "./pluto_geo.mjs";
 import { buildInsertSql, readJsonl } from "./sql-helpers.mjs";
 
@@ -14,14 +15,21 @@ const CHUNK_SIZE = 2000;
 
 function parseArgs(argv) {
   const opts = {
-    researchDir: process.env.NYC_RENTALS_RESEARCH_DIR ?? "/Users/laudebugs/git/research/nyc-rentals",
+    researchDir: process.env.NYC_RENTALS_RESEARCH_DIR ?? join(homedir(), "git/research/nyc-rentals"),
     outDir: ".wrangler/seed",
     limit: null,
   };
-  for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === "--research-dir" && argv[i + 1]) opts.researchDir = argv[++i];
-    else if (argv[i] === "--out-dir" && argv[i + 1]) opts.outDir = argv[++i];
-    else if (argv[i] === "--limit" && argv[i + 1]) opts.limit = Number(argv[++i]);
+  for (let i = 0; i < argv.length; i += 1) {
+    if (argv[i] === "--research-dir" && argv[i + 1]) {
+      i += 1;
+      opts.researchDir = argv[i];
+    } else if (argv[i] === "--out-dir" && argv[i + 1]) {
+      i += 1;
+      opts.outDir = argv[i];
+    } else if (argv[i] === "--limit" && argv[i + 1]) {
+      i += 1;
+      opts.limit = Number(argv[i]);
+    }
   }
   return opts;
 }
@@ -67,14 +75,14 @@ async function main() {
     platformRecords.push(row);
   }
 
-  const { entities, links } = buildEntitiesAndLinks(buildingRows, contactsByBbl, agentRecords, platformRecords);
+  const { entities, links } = buildEntitiesAndAssignTiers(buildingRows, contactsByBbl, agentRecords, platformRecords);
 
   const validBbls = new Set(buildingRows.map((b) => b.bbl));
   const cleanedListings = [];
   for await (const row of readJsonl(join(opts.researchDir, "data/listings/current.jsonl"))) {
     cleanedListings.push(cleanListingRow(row, validBbls));
   }
-  aggregateListingStats(buildingRows, cleanedListings);
+  applyListingStatsToBuildings(buildingRows, cleanedListings);
 
   const sources = [
     {

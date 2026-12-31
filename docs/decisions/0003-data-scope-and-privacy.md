@@ -1,4 +1,4 @@
-# 0003: Scope D1 to 3+ unit NYC apartment buildings and omit personal PII
+# 0003: Scope D1 to 3+ unit NYC apartment buildings and omit PII
 
 - **Status:** Accepted (owner, 2026-12-31)
 - **Date:** 2026-12-31
@@ -12,7 +12,7 @@ New York City's PLUTO tax-lot file holds 858,545 BBLs (as of December 2026), rou
 
 1. **Multi-family apartment scope:** Load all 172,630 NYC buildings with 3+ residential units into `buildings` in Cloudflare D1, indexed by spatial grid buckets (`lat_bucket`, `lon_bucket`), borough, unit count, stabilization, and portfolio tiers.
 2. **Listing joins:** Attach condo listings via `COALESCE(billingBbl, bbl)` so condo-lot listings link to their billing building. Keep unmatched (`bbl IS NULL`) listings in `listings` for neighborhood feeds, and flag London-HQ `uhomes` rows (`geo_valid = 0`, `bbl = NULL`).
-3. **Strict PII & provenance exclusion:** Never load individual owners' home mailing addresses into D1. Store zero contacts for person-named agents (including records missing `entityClass`), drop contacts without a `sourceUrl` or from forums, label directory-sourced contacts (`contact_source_type = 'directory'`), and flag `mortgage-default-servicing` entities (`is_mortgage_servicer = 1`) without person names.
+3. **Strict PII & provenance exclusion:** Never load individual owners' home mailing addresses or person-named agents' mailing addresses into D1. Store zero contacts for person-named agents (including records missing `entityClass`), drop contacts without a `sourceUrl` or from forums, label directory-sourced contacts (`contact_source_type = 'directory'`), and flag `mortgage-default-servicing` entities (`is_mortgage_servicer = 1`) without person names.
 4. **Local-only manual D1 loading:** `scripts/ingest/load_d1_local.sh` enforces `--local` and refuses `--remote`; remote D1 loads run only through CI (`project-policy.json`).
 
 ## Consequences

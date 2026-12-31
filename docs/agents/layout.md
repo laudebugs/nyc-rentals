@@ -9,7 +9,7 @@
 | `migrations/` | Cloudflare D1 SQL migrations (`0001_initial.sql`, ...) |
 | `test/` | Vitest unit and Worker integration tests |
 | `recipes/` | Declarative site-recipe bundles (`recipe.json`, `openapi.json`, `fixtures/`) for public rental sources |
-| `scripts/` | Repo tooling: todo board, policy/ledger, prose, boundary, worktree-lock, and secret helpers |
+| `scripts/` | Repo tooling (todo board, policy/ledger, prose, boundary, worktree-lock) and offline D1 data ingestion (`scripts/ingest/`) |
 | `project-policy.json` | Active Day-0 tolerances and gate limits (validated against `project-policy.schema.json`) |
 | `decisions-ledger.jsonl` | Append-only triggerable decision commitments checked by `make check-docs` and `make todos` |
 | `.github/` | Workflows, reusable actions, dependabot, PR and issue templates |
