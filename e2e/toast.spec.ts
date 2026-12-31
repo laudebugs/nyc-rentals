@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import type { AdminOverviewResponse, IngestionPipelineItem } from "../src/shared/types";
 import { faintTexts, openGroup } from "./page-checks";
 
@@ -66,12 +66,19 @@ for (const [device, viewport] of Object.entries({
   });
 }
 
-test("the buttons on a dark bar stay readable under the mouse", async ({ page }) => {
+test("the buttons on a toast and on the bar for chosen rows stay readable under the mouse", async ({ page }) => {
   // Without this, the color is read while it is still changing.
   await page.emulateMedia({ reducedMotion: "reduce" });
   await openGroup(page, "feedback");
-  await page.getByRole("button", { name: "Undo" }).hover();
+  const backgroundOf = (button: Locator) => button.evaluate((element) => getComputedStyle(element).backgroundColor);
+  const undo = page.getByRole("button", { name: "Undo" });
+  await undo.hover();
   expect(await faintTexts(page)).toEqual([]);
+  const readableBackground = await backgroundOf(undo);
+  // Close has only an icon, in the same color as the word Undo, and faintTexts reads only words.
+  const close = page.locator(".toast").getByRole("button", { name: "Close" });
+  await close.hover();
+  expect(await backgroundOf(close)).toBe(readableBackground);
 
   await openGroup(page, "table");
   await page.getByRole("checkbox", { name: /250 W/ }).first().click();
