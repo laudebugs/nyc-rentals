@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | ID | `R9b` |
-| Status | `ready` |
+| Status | `ongoing` |
 | Plan | [nyc-rentals-app](../../plans/nyc-rentals-app.md), D12 |
 | Depends on | R9a |
 | ADRs | [0004](../../decisions/0004-cloudflare-cron-and-access-admin.md) |
