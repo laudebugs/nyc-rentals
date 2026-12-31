@@ -64,6 +64,9 @@ test("the list scrolls under fixed filters, and an income can be picked after tw
   await expect(income).toBeInViewport();
   await expect(map).toBeInViewport({ ratio: 1 });
 
+  // The filters are in sight here, so the phone's way back to them is not.
+  await expect(page.getByRole("button", { name: "Filters", exact: true })).toBeHidden();
+
   const narrow = await map.boundingBox();
   await page.getByRole("button", { name: "Larger map" }).click();
   await expect.poll(async () => (await map.boundingBox())?.width).toBeGreaterThan((narrow?.width ?? 0) * 1.5);
@@ -91,6 +94,7 @@ test.describe("on a phone", () => {
 
   test("a note explains the terms and every term has its place on one page", async ({ page }) => {
     await openPage(page);
+    await expect(page.getByRole("button", { name: "Filters", exact: true })).toBeVisible();
     await page.getByRole("button", { name: /What does this mean/ }).click();
     const note = page.getByRole("dialog", { name: "How to apply" });
     await expect(note).toContainText("No home is free");

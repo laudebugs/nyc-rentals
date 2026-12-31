@@ -664,7 +664,7 @@
     grid-column: 1 / -1;
   }
 }
-.to-filters {
+.ui .to-filters {
   display: none;
 }
 /* On a phone the map stays at the top while the list goes by, with a way back to the filters. A low window has no room. */
