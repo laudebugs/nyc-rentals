@@ -55,12 +55,15 @@ describe("Admin dashboard formatting & health classification", () => {
     expect(formatDuration(-5)).toBe("—");
     expect(formatDuration(420)).toBe("420ms");
     expect(formatDuration(2450)).toBe("2.5s");
+    expect(formatDuration(59_960)).toBe("1m");
+    expect(formatDuration(119_600)).toBe("2m");
     expect(formatDuration(120_000)).toBe("2m");
     expect(formatDuration(135_000)).toBe("2m 15s");
   });
 
   it("formats relative past and future timestamps", () => {
     expect(formatRelativeTime(null, nowMs)).toBe("Never");
+    expect(formatRelativeTime(null, nowMs, "Not scheduled")).toBe("Not scheduled");
     expect(formatRelativeTime("2026-12-31T11:59:40Z", nowMs)).toBe("Just now");
     expect(formatRelativeTime("2026-12-31T11:45:00Z", nowMs)).toBe("15m ago");
     expect(formatRelativeTime("2026-12-31T07:00:00Z", nowMs)).toBe("5h ago");
@@ -73,7 +76,7 @@ describe("Admin dashboard formatting & health classification", () => {
     expect(classifyPipelineHealth(makePipeline(), nowMs)).toEqual({ tone: "ok", label: "Healthy" });
     expect(classifyPipelineHealth(makePipeline({ enabled: false }), nowMs)).toEqual({
       tone: "muted",
-      label: "Paused",
+      label: "Disabled",
     });
     expect(classifyPipelineHealth(makePipeline({ lastStatus: "failed" }), nowMs)).toEqual({
       tone: "error",

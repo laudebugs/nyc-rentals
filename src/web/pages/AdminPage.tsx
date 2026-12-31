@@ -1,13 +1,15 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { BusyLine } from "../../components/BusyLine";
 import { Button } from "../../components/Button";
 import { Chips } from "../../components/Chips";
 import { FactStrip } from "../../components/FactStrip";
+import { Icon } from "../../components/Icon";
 import { Link } from "../../components/Link";
 import { LoadingRows } from "../../components/LoadingRows";
 import { Notice } from "../../components/Notice";
 import { PageHead } from "../../components/PageHead";
 import { SectionHead } from "../../components/SectionHead";
+import { Tag } from "../../components/Tag";
 import { Toast } from "../../components/Toast";
 import type { AdminOverviewResponse, IngestionPipelineItem, IngestionRunItem, MetaResponse } from "../../shared/types";
 import {
@@ -20,13 +22,8 @@ import {
   type HealthTone,
   type RunStatusFilter,
 } from "../admin/format";
+import { type BusyAction, useAdminOverview } from "../admin/useAdminOverview";
 import { AppPage } from "../components/AppPage";
-
-type OverviewLoadState =
-  | { kind: "loading" }
-  | { kind: "unauthorized"; status: 401 | 403; message: string }
-  | { kind: "error"; message: string }
-  | { kind: "ready"; data: AdminOverviewResponse };
 
 const RUN_FILTER_OPTIONS: ReadonlyArray<{ value: RunStatusFilter; label: string }> = [
   { value: "all", label: "All runs" },
@@ -35,18 +32,20 @@ const RUN_FILTER_OPTIONS: ReadonlyArray<{ value: RunStatusFilter; label: string 
   { value: "dry_run", label: "Dry runs" },
 ];
 
-function StatusPill({ tone, label }: { tone: HealthTone; label: string }) {
-  return <span className={`admin-pill admin-pill--${tone}`}>{label}</span>;
+function StatusTag({ tone, label }: { tone: HealthTone; label: string }) {
+  return <Tag kind={tone === "muted" ? "plain" : tone}>{label}</Tag>;
 }
 
 function PipelineTable({
   pipelines,
+  runsById,
   busyAction,
   onTrigger,
   onToggle,
 }: {
   pipelines: readonly IngestionPipelineItem[];
-  busyAction: string | null;
+  runsById: ReadonlyMap<string, IngestionRunItem>;
+  busyAction: BusyAction | null;
   onTrigger: (pipeline: IngestionPipelineItem, dryRun: boolean) => void;
   onToggle: (pipeline: IngestionPipelineItem) => void;
 }) {
@@ -55,20 +54,23 @@ function PipelineTable({
       <table className="admin-table">
         <thead>
           <tr>
-            <th>Pipeline</th>
-            <th>Cadence</th>
-            <th>Status</th>
-            <th>Last run</th>
-            <th>Next due</th>
-            <th>Actions</th>
+            <th scope="col">Pipeline</th>
+            <th scope="col">Cadence</th>
+            <th scope="col">Status</th>
+            <th scope="col">Last run</th>
+            <th scope="col">Duration</th>
+            <th scope="col">Upserted</th>
+            <th scope="col">Next due</th>
+            <th scope="col">Actions</th>
           </tr>
         </thead>
         <tbody>
           {pipelines.map((pipeline) => {
             const health = classifyPipelineHealth(pipeline);
-            const runBusy = busyAction === `run:${pipeline.pipelineId}`;
-            const dryBusy = busyAction === `dry:${pipeline.pipelineId}`;
-            const toggleBusy = busyAction === `toggle:${pipeline.pipelineId}`;
+            const lastRun = pipeline.lastRunId ? runsById.get(pipeline.lastRunId) : undefined;
+            const runBusy = busyAction?.kind === "run" && busyAction.pipelineId === pipeline.pipelineId;
+            const dryBusy = busyAction?.kind === "dry" && busyAction.pipelineId === pipeline.pipelineId;
+            const toggleBusy = busyAction?.kind === "toggle" && busyAction.pipelineId === pipeline.pipelineId;
             return (
               <tr key={pipeline.pipelineId}>
                 <td>
@@ -80,18 +82,21 @@ function PipelineTable({
                 </td>
                 <td className="admin-mono">{pipeline.cadence}</td>
                 <td>
-                  <StatusPill tone={health.tone} label={health.label} />
+                  <StatusTag tone={health.tone} label={health.label} />
                 </td>
                 <td title={pipeline.lastRunAt ?? undefined}>{formatRelativeTime(pipeline.lastRunAt)}</td>
+                <td className="admin-mono">{formatDuration(lastRun?.durationMs ?? null)}</td>
+                <td className="admin-mono">{lastRun ? lastRun.recordsUpserted.toLocaleString("en-US") : "—"}</td>
                 <td title={pipeline.nextDueAt ?? undefined}>
-                  {pipeline.enabled ? formatRelativeTime(pipeline.nextDueAt) : "Paused"}
+                  {pipeline.enabled ? formatRelativeTime(pipeline.nextDueAt, Date.now(), "Not scheduled") : "Disabled"}
                 </td>
                 <td>
                   <div className="admin-actions">
                     <Button
-                      kind="main"
+                      kind="line"
                       isBusy={runBusy}
                       disabled={busyAction !== null && !runBusy}
+                      aria-label={`${runBusy ? "Running" : "Run now"} ${pipeline.name}`}
                       onClick={() => onTrigger(pipeline, false)}
                     >
                       {runBusy ? "Running" : "Run now"}
@@ -100,6 +105,7 @@ function PipelineTable({
                       kind="line"
                       isBusy={dryBusy}
                       disabled={busyAction !== null && !dryBusy}
+                      aria-label={`${dryBusy ? "Testing" : "Dry run"} ${pipeline.name}`}
                       onClick={() => onTrigger(pipeline, true)}
                     >
                       {dryBusy ? "Testing" : "Dry run"}
@@ -108,6 +114,7 @@ function PipelineTable({
                       kind="quiet"
                       isBusy={toggleBusy}
                       disabled={busyAction !== null && !toggleBusy}
+                      aria-label={`${pipeline.enabled ? "Disable" : "Enable"} ${pipeline.name}`}
                       onClick={() => onToggle(pipeline)}
                     >
                       {pipeline.enabled ? "Disable" : "Enable"}
@@ -123,11 +130,18 @@ function PipelineTable({
   );
 }
 
-function RunHistoryTable({ runs }: { runs: readonly IngestionRunItem[] }) {
+function RunHistoryTable({ runs, totalRunCount }: { runs: readonly IngestionRunItem[]; totalRunCount: number }) {
+  if (totalRunCount === 0) {
+    return (
+      <Notice kind="info" title="No runs recorded yet">
+        Use Run now or Dry run on any pipeline above to start a run.
+      </Notice>
+    );
+  }
   if (runs.length === 0) {
     return (
       <Notice kind="info" title="No runs match this filter">
-        Use Run now or Dry run on any pipeline above to record the first execution.
+        Choose another status filter above, or use Run now or Dry run on any pipeline to start a new run.
       </Notice>
     );
   }
@@ -136,13 +150,13 @@ function RunHistoryTable({ runs }: { runs: readonly IngestionRunItem[] }) {
       <table className="admin-table">
         <thead>
           <tr>
-            <th>Pipeline</th>
-            <th>Status</th>
-            <th>Trigger</th>
-            <th>Started</th>
-            <th>Duration</th>
-            <th>Records</th>
-            <th>Details</th>
+            <th scope="col">Pipeline</th>
+            <th scope="col">Status</th>
+            <th scope="col">Trigger</th>
+            <th scope="col">Started</th>
+            <th scope="col">Duration</th>
+            <th scope="col">Records</th>
+            <th scope="col">Details</th>
           </tr>
         </thead>
         <tbody>
@@ -153,7 +167,7 @@ function RunHistoryTable({ runs }: { runs: readonly IngestionRunItem[] }) {
               <tr key={run.runId}>
                 <td className="admin-mono">{run.pipelineId}</td>
                 <td>
-                  <StatusPill tone={status.tone} label={status.label} />
+                  <StatusTag tone={status.tone} label={status.label} />
                 </td>
                 <td>
                   <span>{run.trigger}</span>
@@ -168,7 +182,10 @@ function RunHistoryTable({ runs }: { runs: readonly IngestionRunItem[] }) {
                 <td>
                   {run.errorMessage ? (
                     <details className="admin-error-details">
-                      <summary>View error</summary>
+                      <summary>
+                        <span>View error</span>
+                        <Icon name="down" />
+                      </summary>
                       <pre>{run.errorMessage}</pre>
                     </details>
                   ) : (
@@ -188,7 +205,7 @@ function FreshnessTable({ sources }: { sources: readonly MetaResponse["sources"]
   if (sources.length === 0) {
     return (
       <Notice kind="info" title="No datasets recorded yet">
-        Data sources appear here after an initial load or scheduled pipeline run completes.
+        Datasets appear here after an initial load or pipeline run completes.
       </Notice>
     );
   }
@@ -197,10 +214,10 @@ function FreshnessTable({ sources }: { sources: readonly MetaResponse["sources"]
       <table className="admin-table">
         <thead>
           <tr>
-            <th>Dataset</th>
-            <th>Records</th>
-            <th>Retrieved</th>
-            <th>Freshness</th>
+            <th scope="col">Dataset</th>
+            <th scope="col">Records</th>
+            <th scope="col">Retrieved</th>
+            <th scope="col">Freshness</th>
           </tr>
         </thead>
         <tbody>
@@ -220,7 +237,7 @@ function FreshnessTable({ sources }: { sources: readonly MetaResponse["sources"]
                 <td className="admin-mono">{source.recordCount.toLocaleString("en-US")}</td>
                 <td className="admin-mono">{source.retrievedOn}</td>
                 <td>
-                  <StatusPill tone={freshness.tone} label={freshness.label} />
+                  <StatusTag tone={freshness.tone} label={freshness.label} />
                 </td>
               </tr>
             );
@@ -231,109 +248,116 @@ function FreshnessTable({ sources }: { sources: readonly MetaResponse["sources"]
   );
 }
 
+function AdminDashboard({
+  data,
+  isRefreshing,
+  busyAction,
+  runFilter,
+  onRunFilterChange,
+  onRefresh,
+  onTrigger,
+  onToggle,
+}: {
+  data: AdminOverviewResponse;
+  isRefreshing: boolean;
+  busyAction: BusyAction | null;
+  runFilter: RunStatusFilter;
+  onRunFilterChange: (next: RunStatusFilter[]) => void;
+  onRefresh: () => void;
+  onTrigger: (pipeline: IngestionPipelineItem, dryRun: boolean) => void;
+  onToggle: (pipeline: IngestionPipelineItem) => void;
+}) {
+  const runsById = useMemo(() => new Map(data.recentRuns.map((run) => [run.runId, run] as const)), [data.recentRuns]);
+  const filteredRuns = useMemo(() => filterRunsByStatus(data.recentRuns, runFilter), [data.recentRuns, runFilter]);
+
+  return (
+    <>
+      <div className="admin-operator-bar">
+        <div className="admin-operator-identity">
+          <span className="admin-operator-label">Signed in as</span>{" "}
+          <strong className="admin-mono">{data.operator.email}</strong>{" "}
+          <StatusTag
+            tone={data.operator.authMode === "cloudflare-access" ? "ok" : "warn"}
+            label={data.operator.authMode === "cloudflare-access" ? "Cloudflare Access" : "Local dev"}
+          />
+        </div>
+        <div className="admin-operator-actions">
+          {isRefreshing && <BusyLine>Refreshing</BusyLine>}
+          <Button kind="line" onClick={onRefresh} isBusy={isRefreshing}>
+            Refresh
+          </Button>
+        </div>
+      </div>
+
+      <FactStrip
+        facts={[
+          {
+            label: "Enabled pipelines",
+            value: `${data.summary.enabledPipelines} of ${data.summary.totalPipelines}`,
+          },
+          { label: "Failing pipelines", value: String(data.summary.failingPipelines) },
+          { label: "Never run", value: String(data.summary.neverRunPipelines) },
+          {
+            label: "Source records",
+            value: data.summary.totalSourceRecords.toLocaleString("en-US"),
+          },
+        ]}
+      />
+
+      <section className="admin-section" aria-label="Scheduled pipelines">
+        <SectionHead title="Scheduled pipelines">
+          <span className="note">Daily Cron trigger at 07:00 UTC</span>
+        </SectionHead>
+        <PipelineTable
+          pipelines={data.pipelines}
+          runsById={runsById}
+          busyAction={busyAction}
+          onTrigger={onTrigger}
+          onToggle={onToggle}
+        />
+      </section>
+
+      <section className="admin-section" aria-label="Recent runs">
+        <SectionHead title="Recent runs">
+          <Chips
+            label="Filter runs by status"
+            choices={RUN_FILTER_OPTIONS}
+            values={[runFilter]}
+            onChange={onRunFilterChange}
+          />
+        </SectionHead>
+        <p className="sr" aria-live="polite">
+          Showing {filteredRuns.length} of {data.recentRuns.length} recent runs.
+        </p>
+        <RunHistoryTable runs={filteredRuns} totalRunCount={data.recentRuns.length} />
+      </section>
+
+      <section className="admin-section" aria-label="Dataset freshness">
+        <SectionHead title="Dataset freshness">
+          <span className="note">Backed by D1 data_sources</span>
+        </SectionHead>
+        <FreshnessTable sources={data.sources} />
+      </section>
+    </>
+  );
+}
+
 export function AdminPage() {
-  const [state, setState] = useState<OverviewLoadState>({ kind: "loading" });
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [busyAction, setBusyAction] = useState<string | null>(null);
+  const { state, isRefreshing, busyAction, toastMessage, clearToast, loadOverview, handleTrigger, handleToggle } =
+    useAdminOverview();
   const [runFilter, setRunFilter] = useState<RunStatusFilter>("all");
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  const loadOverview = useCallback(async (background = false) => {
-    if (background) setIsRefreshing(true);
-    else setState({ kind: "loading" });
-    try {
-      const response = await fetch("/api/admin/overview", { cache: "no-store" });
-      if (response.status === 401 || response.status === 403) {
-        const body = (await response.json().catch(() => null)) as { error?: string } | null;
-        setState({
-          kind: "unauthorized",
-          status: response.status,
-          message: body?.error ?? "Sign in through Cloudflare Access to view ingestion pipelines.",
-        });
-        return;
-      }
-      if (!response.ok) {
-        setState({ kind: "error", message: `Admin API responded with HTTP ${response.status}.` });
-        return;
-      }
-      const data = (await response.json()) as AdminOverviewResponse;
-      setState({ kind: "ready", data });
-    } catch (error) {
-      setState({
-        kind: "error",
-        message: error instanceof Error ? error.message : "Could not reach /api/admin/overview.",
-      });
-    } finally {
-      setIsRefreshing(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadOverview(false);
-  }, [loadOverview]);
-
-  const handleTrigger = useCallback(
-    async (pipeline: IngestionPipelineItem, dryRun: boolean) => {
-      setBusyAction(`${dryRun ? "dry" : "run"}:${pipeline.pipelineId}`);
-      try {
-        const res = await fetch(`/api/admin/pipelines/${encodeURIComponent(pipeline.pipelineId)}/run`, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ dryRun }),
-        });
-        const body = (await res.json().catch(() => null)) as { run?: IngestionRunItem; error?: string } | null;
-        if (!res.ok || body?.run?.status === "failed") {
-          const reason = body?.run?.errorMessage ?? body?.error ?? `HTTP ${res.status}`;
-          setToastMessage(`${pipeline.name} failed: ${reason}`);
-        } else {
-          const count = body?.run?.recordsUpserted ?? 0;
-          setToastMessage(
-            dryRun
-              ? `${pipeline.name} dry run parsed ${count.toLocaleString("en-US")} records (no writes).`
-              : `${pipeline.name} synced ${count.toLocaleString("en-US")} records.`,
-          );
-        }
-        await loadOverview(true);
-      } finally {
-        setBusyAction(null);
-      }
-    },
-    [loadOverview],
-  );
-
-  const handleToggle = useCallback(
-    async (pipeline: IngestionPipelineItem) => {
-      setBusyAction(`toggle:${pipeline.pipelineId}`);
-      try {
-        const nextEnabled = !pipeline.enabled;
-        const res = await fetch(`/api/admin/pipelines/${encodeURIComponent(pipeline.pipelineId)}`, {
-          method: "PATCH",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ enabled: nextEnabled }),
-        });
-        if (!res.ok) {
-          setToastMessage(`Could not update ${pipeline.name} (HTTP ${res.status}).`);
-        } else {
-          setToastMessage(`${pipeline.name} ${nextEnabled ? "enabled" : "paused"} for scheduled Cron runs.`);
-        }
-        await loadOverview(true);
-      } finally {
-        setBusyAction(null);
-      }
-    },
-    [loadOverview],
-  );
-
-  const filteredRuns = useMemo(
-    () => (state.kind === "ready" ? filterRunsByStatus(state.data.recentRuns, runFilter) : []),
-    [state, runFilter],
-  );
+  // Chips is multi-select; selecting a second chip switches to it, and deselecting resets to "all".
+  const handleRunFilterChange = (next: RunStatusFilter[]) => {
+    const picked = next.find((value) => value !== runFilter) ?? "all";
+    setRunFilter(picked);
+  };
 
   return (
     <AppPage currentHref="/admin" className="admin-page">
       <PageHead
         title="Ingestion pipelines"
-        summary="Monitor Cloudflare Cron schedules, inspect dataset freshness, and trigger dry-run or live refreshes."
+        summary="Monitor Cloudflare Cron schedules, inspect dataset freshness, and trigger dry or live runs."
       />
 
       {state.kind === "loading" && <LoadingRows label="Loading pipeline status" count={5} />}
@@ -342,9 +366,9 @@ export function AdminPage() {
         <Notice
           kind="warn"
           title={`Cloudflare Access authentication required (HTTP ${state.status})`}
-          actions={<Button onClick={() => void loadOverview(false)}>Retry sign-in check</Button>}
+          actions={<Button onClick={() => void loadOverview("initial")}>Retry sign-in check</Button>}
         >
-          {state.message} Sign in with your authorized Google account through Cloudflare Access to manage pipelines.
+          {state.message} Sign in with your authorized Google account to manage pipelines.
         </Notice>
       )}
 
@@ -352,83 +376,26 @@ export function AdminPage() {
         <Notice
           kind="error"
           title="Could not load admin overview"
-          actions={<Button onClick={() => void loadOverview(false)}>Try again</Button>}
+          actions={<Button onClick={() => void loadOverview("initial")}>Try again</Button>}
         >
           {state.message}
         </Notice>
       )}
 
       {state.kind === "ready" && (
-        <>
-          <div className="admin-operator-bar">
-            <div>
-              <span className="admin-operator-label">Signed in as</span>{" "}
-              <strong className="admin-mono">{state.data.operator.email}</strong>{" "}
-              <StatusPill
-                tone={state.data.operator.authMode === "cloudflare-access" ? "ok" : "warn"}
-                label={state.data.operator.authMode === "cloudflare-access" ? "Cloudflare Access" : "Local dev"}
-              />
-            </div>
-            <div className="admin-operator-actions">
-              {isRefreshing && <BusyLine>Refreshing</BusyLine>}
-              <Button kind="line" onClick={() => void loadOverview(true)} isBusy={isRefreshing}>
-                Refresh
-              </Button>
-            </div>
-          </div>
-
-          <FactStrip
-            facts={[
-              {
-                label: "Enabled pipelines",
-                value: `${state.data.summary.enabledPipelines} of ${state.data.summary.totalPipelines}`,
-              },
-              { label: "Failing pipelines", value: String(state.data.summary.failingPipelines) },
-              { label: "Never run", value: String(state.data.summary.neverRunPipelines) },
-              {
-                label: "Tracked source rows",
-                value: state.data.summary.totalSourceRecords.toLocaleString("en-US"),
-              },
-            ]}
-          />
-
-          <section className="admin-section" aria-label="Scheduled pipelines">
-            <SectionHead title="Scheduled pipelines">
-              <span className="note">Daily Cron trigger at 07:00 UTC</span>
-            </SectionHead>
-            <PipelineTable
-              pipelines={state.data.pipelines}
-              busyAction={busyAction}
-              onTrigger={(pipeline, dryRun) => void handleTrigger(pipeline, dryRun)}
-              onToggle={(pipeline) => void handleToggle(pipeline)}
-            />
-          </section>
-
-          <section className="admin-section" aria-label="Recent runs">
-            <SectionHead title="Recent runs">
-              <Chips
-                label="Filter runs by status"
-                choices={RUN_FILTER_OPTIONS}
-                values={[runFilter]}
-                onChange={(next) => {
-                  const picked = next.find((value) => value !== runFilter) ?? "all";
-                  setRunFilter(picked);
-                }}
-              />
-            </SectionHead>
-            <RunHistoryTable runs={filteredRuns} />
-          </section>
-
-          <section className="admin-section" aria-label="Dataset freshness">
-            <SectionHead title="Dataset freshness">
-              <span className="note">Backed by D1 data_sources</span>
-            </SectionHead>
-            <FreshnessTable sources={state.data.sources} />
-          </section>
-        </>
+        <AdminDashboard
+          data={state.data}
+          isRefreshing={isRefreshing}
+          busyAction={busyAction}
+          runFilter={runFilter}
+          onRunFilterChange={handleRunFilterChange}
+          onRefresh={() => void loadOverview("refresh")}
+          onTrigger={(pipeline, dryRun) => void handleTrigger(pipeline, dryRun)}
+          onToggle={(pipeline) => void handleToggle(pipeline)}
+        />
       )}
 
-      {toastMessage && <Toast onClose={() => setToastMessage(null)}>{toastMessage}</Toast>}
+      {toastMessage && <Toast onClose={clearToast}>{toastMessage}</Toast>}
     </AppPage>
   );
 }
