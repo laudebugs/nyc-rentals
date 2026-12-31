@@ -39,7 +39,7 @@ describe("NYC transit normalization, GeoJSON packaging, and nearest-stop matchin
     expect(estimateWalkMinutes(0)).toBe(0);
   });
 
-  it("packages transit GeoJSON layers preserving mode, color, bus service_class, and Citi Bike capacity", () => {
+  it("packages transit GeoJSON layers preserving mode, color, bus service_class, and nullable Citi Bike capacity", () => {
     const bus = packageTransitGeoJson(
       { file: "bus-routes.geojson", mode: "bus", hasStops: false },
       {
@@ -74,17 +74,24 @@ describe("NYC transit normalization, GeoJSON packaging, and nearest-stop matchin
             geometry: { type: "Point", coordinates: [-73.985, 40.758] },
             properties: { station_id: "cb-1", name: "Broadway & W 48 St", capacity: 39 },
           },
+          {
+            type: "Feature",
+            geometry: { type: "Point", coordinates: [-73.986, 40.759] },
+            properties: { station_id: "cb-2", name: "Missing Capacity Dock", capacity: null },
+          },
         ],
       },
     );
     expect(citibike.features[0].properties.capacity).toBe(39);
+    expect(citibike.features[1].properties.capacity).toBeNull();
     const stops = extractTransitStops({ file: "citibike.geojson", mode: "citibike", hasStops: true }, citibike);
-    expect(stops).toHaveLength(1);
+    expect(stops).toHaveLength(2);
     expect(stops[0].stop_id).toBe("citibike:cb-1");
     expect(stops[0].capacity).toBe(39);
+    expect(stops[1].capacity).toBeNull();
   });
 
-  it("matches each geocoded building to its nearest stop per transit mode", () => {
+  it("matches each geocoded building to its nearest in-range stop per mode and falls back when beyond search radius", () => {
     const stops = [
       {
         stop_id: "subway:120",
@@ -103,6 +110,7 @@ describe("NYC transit normalization, GeoJSON packaging, and nearest-stop matchin
         longitude: -73.9762,
       },
       {
+        // ~5.8 km away from 96 St; outside the 1500 m search radius
         stop_id: "ferry:4",
         mode: "ferry",
         name: "Hunters Point South",
@@ -111,34 +119,55 @@ describe("NYC transit normalization, GeoJSON packaging, and nearest-stop matchin
         longitude: -73.961,
       },
     ];
-    const buildings = [{ bbl: "1012430001", latitude: 40.7935, longitude: -73.972 }];
-    const nearest = computeNearestTransitForBuildings(buildings, stops, 1500);
-    expect(nearest).toHaveLength(1);
-    expect(nearest[0].mode).toBe("subway");
-    expect(nearest[0].stop_id).toBe("subway:120");
-    expect(nearest[0].walk_minutes).toBe(1);
+    const inRange = computeNearestTransitForBuildings(
+      [{ bbl: "1012430001", latitude: 40.7935, longitude: -73.972 }],
+      stops,
+      1500,
+    );
+    expect(inRange).toHaveLength(1);
+    expect(inRange[0].mode).toBe("subway");
+    expect(inRange[0].stop_id).toBe("subway:120");
+    expect(inRange[0].walk_minutes).toBe(1);
+
+    // Building in Staten Island (>20 km from all sample stops) still gets uncapped nearest-stop fallback
+    const farAway = computeNearestTransitForBuildings(
+      [{ bbl: "5000010001", latitude: 40.58, longitude: -74.15 }],
+      stops,
+      1500,
+    );
+    expect(farAway).toHaveLength(1);
+    expect(farAway[0].bbl).toBe("5000010001");
+    expect(farAway[0].distance_m).toBeGreaterThan(1500);
   });
 });
 
 describe("ACS, StreetEasy, and HUD FMR rent benchmarks", () => {
-  it("parses ACS median gross rent paid with explicit metric label and preserves null tracts", () => {
-    const valid = transformAcsRow({
+  it("parses ACS median gross rent paid, maps NYC county names to boroughs, and preserves null tracts", () => {
+    const bronx = transformAcsRow({
       geoid: "36005000200",
       county: "Bronx",
       medianGrossRent: 2083,
       acsVintage: 2024,
       sourceUrl: "https://www2.census.gov/programs-surveys/acs/2024",
     });
-    expect(valid?.source_kind).toBe("acs_rent_paid");
-    expect(valid?.metric_label).toBe("ACS 2024 Median Gross Rent Paid");
-    expect(valid?.rent_all).toBe(2083);
-    expect(valid?.borough).toBe("Bronx");
+    expect(bronx?.source_kind).toBe("acs_rent_paid");
+    expect(bronx?.metric_label).toBe("ACS 2024 Median Gross Rent Paid");
+    expect(bronx?.rent_all).toBe(2083);
+    expect(bronx?.borough).toBe("Bronx");
+
+    expect(transformAcsRow({ geoid: "36047000100", county: "Kings", medianGrossRent: 2400 })?.borough).toBe("Brooklyn");
+    expect(transformAcsRow({ geoid: "36061000100", county: "New York", medianGrossRent: 3100 })?.borough).toBe(
+      "Manhattan",
+    );
+    expect(transformAcsRow({ geoid: "36085000100", county: "Richmond", medianGrossRent: 1950 })?.borough).toBe(
+      "Staten Island",
+    );
 
     const missing = transformAcsRow({ geoid: "36005000100", county: "Bronx", medianGrossRent: null, acsVintage: 2024 });
     expect(missing?.rent_all).toBeNull();
   });
 
-  it("pivots StreetEasy latest benchmarks and leaves missing bedroom tiers null without interpolation", () => {
+  it("pivots StreetEasy latest benchmarks without letting trailing null months wipe prior valid rents", () => {
     const { trends, latestBenchmarks } = transformStreetEasyRows([
       {
         areaName: "Astoria",
@@ -172,7 +201,7 @@ describe("ACS, StreetEasy, and HUD FMR rent benchmarks", () => {
         borough: "Queens",
         areaType: "neighborhood",
         bedroomCount: "3+",
-        month: "2026-11",
+        month: "2026-12",
         medianAskingRent: null,
         yoyChangePct: null,
       },

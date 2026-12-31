@@ -1,9 +1,27 @@
-import { createReadStream, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { createReadStream, existsSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 
 export const DEFAULT_CHUNK_SIZE = 2000;
+
+export function stableId(prefix, key) {
+  return `${prefix}_${createHash("sha256").update(String(key)).digest("hex").slice(0, 12)}`;
+}
+
+export function parseOptionalInt(value) {
+  if (value === null || value === undefined || value === "") return null;
+  const num = Number(value);
+  return Number.isFinite(num) ? Math.round(num) : null;
+}
+
+export async function readJsonlIfExists(filePath) {
+  if (!existsSync(filePath)) return [];
+  const rows = [];
+  for await (const row of readJsonl(filePath)) rows.push(row);
+  return rows;
+}
 
 export function getDefaultResearchDir() {
   return process.env.NYC_RENTALS_RESEARCH_DIR ?? join(homedir(), "git/research/nyc-rentals");

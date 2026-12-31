@@ -7,26 +7,22 @@
  * Usage:
  *   node scripts/ingest/ingest_enrichment.mjs --research-dir <path> --out-dir <path> [--reference-date YYYY-MM-DD]
  */
-import { createHash } from "node:crypto";
-import { existsSync, mkdirSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { assertAllowedSourceUrl, parseNoticeText } from "../recipes/run-recipe.mjs";
 import { MIN_RESIDENTIAL_UNITS, normalizeBorough } from "./pluto_geo.mjs";
-import { getDefaultResearchDir, readJsonl, writeSqlChunks } from "./sql-helpers.mjs";
+import {
+  getDefaultResearchDir,
+  parseOptionalInt,
+  readJsonl,
+  readJsonlIfExists,
+  stableId,
+  writeSqlChunks,
+} from "./sql-helpers.mjs";
 
 const NEW_DEED_WINDOW_MONTHS = 18;
 const DEFAULT_REFERENCE_DATE = "2026-12-31";
-
-function stableId(prefix, key) {
-  return `${prefix}_${createHash("sha256").update(String(key)).digest("hex").slice(0, 12)}`;
-}
-
-function parseIntOrNull(value) {
-  if (value === null || value === undefined || value === "") return null;
-  const num = Number(value);
-  return Number.isFinite(num) ? Math.round(num) : null;
-}
 
 function toOptionalSqlBool(value) {
   if (typeof value !== "boolean") return null;
@@ -178,7 +174,7 @@ function emptyAffordablePathway(overrides) {
 }
 
 function sumOptionalInts(...values) {
-  const nums = values.map(parseIntOrNull).filter((n) => n !== null);
+  const nums = values.map(parseOptionalInt).filter((n) => n !== null);
   return nums.length ? nums.reduce((acc, n) => acc + n, 0) : null;
 }
 
@@ -197,16 +193,16 @@ function transformOpenLotteryRow(row, matchedBbl, addressRaw, referenceDate, ret
     address_raw: addressRaw,
     borough: row.borough ? normalizeBorough(row.borough) : null,
     zip: row.address_zipcode ? String(row.address_zipcode).trim() : null,
-    eli_units: parseIntOrNull(row.applied_income_ami_ext_low),
-    vli_units: parseIntOrNull(row.applied_income_ami_very_low),
-    li_units: parseIntOrNull(row.applied_income_ami_low),
-    mi_units: parseIntOrNull(row.applied_income_ami_moderate),
-    mid_units: parseIntOrNull(row.applied_income_ami_middle),
-    studio_units: parseIntOrNull(row.unit_distribution_studio),
-    br1_units: parseIntOrNull(row.unit_distribution_1bed),
-    br2_units: parseIntOrNull(row.unit_distribution_2bed),
-    br3_units: parseIntOrNull(row.unit_distribution_3bed),
-    total_affordable_units: parseIntOrNull(row.unit_count),
+    eli_units: parseOptionalInt(row.applied_income_ami_ext_low),
+    vli_units: parseOptionalInt(row.applied_income_ami_very_low),
+    li_units: parseOptionalInt(row.applied_income_ami_low),
+    mi_units: parseOptionalInt(row.applied_income_ami_moderate),
+    mid_units: parseOptionalInt(row.applied_income_ami_middle),
+    studio_units: parseOptionalInt(row.unit_distribution_studio),
+    br1_units: parseOptionalInt(row.unit_distribution_1bed),
+    br2_units: parseOptionalInt(row.unit_distribution_2bed),
+    br3_units: parseOptionalInt(row.unit_distribution_3bed),
+    total_affordable_units: parseOptionalInt(row.unit_count),
     lottery_url: row.lottery_id
       ? `https://housingconnect.nyc.gov/PublicWeb/details/${row.lottery_id}`
       : (row.sourceUrl ?? null),
@@ -230,17 +226,17 @@ function transformProductionRow(row, rawBbl, addressRaw, retrievedOn) {
     borough: row.borough ? normalizeBorough(row.borough) : null,
     zip: row.postcode ? String(row.postcode).trim() : null,
     extended_affordability: String(row.extended_affordability_status ?? "").toLowerCase() === "yes" ? 1 : 0,
-    eli_units: parseIntOrNull(row.extremely_low_income_units),
-    vli_units: parseIntOrNull(row.very_low_income_units),
-    li_units: parseIntOrNull(row.low_income_units),
-    mi_units: parseIntOrNull(row.moderate_income_units),
-    mid_units: parseIntOrNull(row.middle_income_units),
-    studio_units: parseIntOrNull(row.studio_units),
-    br1_units: parseIntOrNull(row._1_br_units),
-    br2_units: parseIntOrNull(row._2_br_units),
-    br3_units: parseIntOrNull(row._3_br_units),
+    eli_units: parseOptionalInt(row.extremely_low_income_units),
+    vli_units: parseOptionalInt(row.very_low_income_units),
+    li_units: parseOptionalInt(row.low_income_units),
+    mi_units: parseOptionalInt(row.moderate_income_units),
+    mid_units: parseOptionalInt(row.middle_income_units),
+    studio_units: parseOptionalInt(row.studio_units),
+    br1_units: parseOptionalInt(row._1_br_units),
+    br2_units: parseOptionalInt(row._2_br_units),
+    br3_units: parseOptionalInt(row._3_br_units),
     br4plus_units: br4plus,
-    total_affordable_units: parseIntOrNull(row.all_counted_units ?? row.counted_rental_units),
+    total_affordable_units: parseOptionalInt(row.all_counted_units ?? row.counted_rental_units),
     open_now: 0,
     waiting_list: 0,
     source_url: row.sourceUrl ?? null,
@@ -310,8 +306,8 @@ function resolveNoticeFields(item, noticeText) {
   return {
     open_now: item.openNow === true ? 1 : 0,
     waiting_list: item.waitingList === true ? 1 : 0,
-    income_min: parseIntOrNull(item.incomeMin),
-    income_max: parseIntOrNull(item.incomeMax),
+    income_min: parseOptionalInt(item.incomeMin),
+    income_max: parseOptionalInt(item.incomeMax),
     reserved_for: item.reservedFor ? String(item.reservedFor).trim() : null,
     apply_email: item.applyEmail ? String(item.applyEmail).trim().toLowerCase() : null,
     apply_phone: item.applyPhone ? String(item.applyPhone).trim() : null,
@@ -433,13 +429,6 @@ function parseCliArgs(argv) {
   return opts;
 }
 
-async function readIfExists(filePath) {
-  if (!existsSync(filePath)) return [];
-  const rows = [];
-  for await (const row of readJsonl(filePath)) rows.push(row);
-  return rows;
-}
-
 async function runCli() {
   const opts = parseCliArgs(process.argv.slice(2));
   const enrichDir = join(opts.researchDir, "data/enrichment");
@@ -453,28 +442,30 @@ async function runCli() {
   }
   const validBbls = new Set(buildingIndex.keys());
 
-  const policies = (await readIfExists(join(enrichDir, "direct-landlords.jsonl"))).map((r) =>
+  const policies = (await readJsonlIfExists(join(enrichDir, "direct-landlords.jsonl"))).map((r) =>
     transformDirectLandlord(r, opts.referenceDate),
   );
-  const portals = (await readIfExists(join(enrichDir, "building-leasing-portals.jsonl"))).map((r) =>
+  const portals = (await readJsonlIfExists(join(enrichDir, "building-leasing-portals.jsonl"))).map((r) =>
     transformLeasingPortal(r, validBbls, opts.referenceDate),
   );
 
   const noticeTextByKey = new Map();
-  for (const row of await readIfExists(join(enrichDir, "nychdc-notice-text.jsonl"))) {
+  for (const row of await readJsonlIfExists(join(enrichDir, "nychdc-notice-text.jsonl"))) {
     const key = row.listingKey ?? row.platformListingId;
     if (key && row.noticeText) noticeTextByKey.set(String(key), String(row.noticeText));
   }
 
   const pathways = [];
-  for (const row of await readIfExists(join(enrichDir, "affordable-buildings.jsonl"))) {
+  for (const row of await readJsonlIfExists(join(enrichDir, "affordable-buildings.jsonl"))) {
     const transformed = transformAffordableRow(row, { validBbls, referenceDate: opts.referenceDate });
     if (transformed) pathways.push(transformed);
   }
-  pathways.push(...transformNychaRows(await readIfExists(join(enrichDir, "nycha-bbls.jsonl")), opts.referenceDate));
+  pathways.push(
+    ...transformNychaRows(await readJsonlIfExists(join(enrichDir, "nycha-bbls.jsonl")), opts.referenceDate),
+  );
 
   const amenitiesByBbl = new Map();
-  for (const item of await readIfExists(join(enrichDir, "nychdc-rerentals.jsonl"))) {
+  for (const item of await readJsonlIfExists(join(enrichDir, "nychdc-rerentals.jsonl"))) {
     const noticeText = noticeTextByKey.get(item.listingKey) ?? noticeTextByKey.get(item.platformListingId);
     const pathway = transformNychdcRerental(item, { validBbls, noticeText, retrievedOn: opts.referenceDate });
     pathways.push(pathway);
@@ -483,19 +474,19 @@ async function runCli() {
     }
   }
   for (const file of ["mitchell-lama-managers.jsonl", "housing-connect-pql.jsonl"]) {
-    for (const row of await readIfExists(join(enrichDir, file))) {
+    for (const row of await readJsonlIfExists(join(enrichDir, file))) {
       const transformed = transformAffordableManager(row, opts.referenceDate);
       if (transformed) pathways.push(transformed);
     }
   }
 
   const dpsByBbl = new Map();
-  for (const row of await readIfExists(join(enrichDir, "dps-submetering.jsonl"))) {
+  for (const row of await readJsonlIfExists(join(enrichDir, "dps-submetering.jsonl"))) {
     if (row.bbl) dpsByBbl.set(String(row.bbl).trim(), row);
   }
 
   const freshnessByBbl = new Map();
-  for (const row of await readIfExists(join(enrichDir, "acris-last-deed.jsonl"))) {
+  for (const row of await readJsonlIfExists(join(enrichDir, "acris-last-deed.jsonl"))) {
     const bbl = String(row.bbl ?? "").trim();
     if (!validBbls.has(bbl)) continue;
     const dps = dpsByBbl.get(bbl);

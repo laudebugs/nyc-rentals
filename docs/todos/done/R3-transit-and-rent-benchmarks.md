@@ -3,14 +3,14 @@
 | Field | Value |
 |---|---|
 | ID | `R3` |
-| Status | `ongoing` |
+| Status | `done` |
 | Plan | [nyc-rentals-app](../../plans/nyc-rentals-app.md), D4, D6, and D11 |
 | Depends on | R2b |
 | ADRs | None |
 | Branch | `feat/r3-transit-and-rent-benchmarks` |
 | PR title | `feat(data): ingest full nyc transit layers and rent benchmarks` |
 | Size | M |
-| PR | — |
+| PR | #11 |
 
 ## Goal
 
@@ -42,10 +42,10 @@ Ingest NYC transit geometry (Subway, Bus, commuter rail, Ferry, Citi Bike) for m
 
 ## Steps
 
-- [ ] Add `migrations/0003_transit_and_benchmarks.sql`.
-- [ ] Build `ingest_transit.mjs` to output R2-ready GeoJSON files for subway, bus, commuter rail, ferry, and Citi Bike, and compute nearest stops per BBL.
-- [ ] Build `ingest_rent_benchmarks.mjs` to ingest ACS median gross rent paid, StreetEasy medians, and HUD ZIP FMRs with source dates.
-- [ ] Add fixture-based unit tests and verify against local D1.
+- [x] Add `migrations/0003_transit_and_benchmarks.sql`.
+- [x] Build `ingest_transit.mjs` to output R2-ready GeoJSON files for subway, bus, commuter rail, ferry, and Citi Bike, and compute nearest stops per BBL.
+- [x] Build `ingest_rent_benchmarks.mjs` to ingest ACS median gross rent paid, StreetEasy medians, and HUD ZIP FMRs with source dates.
+- [x] Add fixture-based unit tests and verify against local D1.
 
 ## Edge cases (must be covered)
 
@@ -81,10 +81,16 @@ make test
 
 ## Definition of done
 
-- [ ] Claimed: first commit moved this file `ready/` -> `ongoing/`
-- [ ] Follows the applicable guidelines
-- [ ] `/code-review` run per `AGENTS.md`; findings and fixes in commit messages
-- [ ] If code changed: `write-readable-code` readability review run; findings fixed or explained
-- [ ] `/writing-review` run on any prose
-- [ ] `make check` and `make test` green
-- [ ] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+- [x] Claimed: first commit moved this file `ready/` -> `ongoing/`
+- [x] Follows the applicable guidelines
+- [x] `/code-review` run per `AGENTS.md`; findings and fixes in commit messages
+- [x] If code changed: `write-readable-code` readability review run; findings fixed or explained
+- [x] `/writing-review` run on any prose
+- [x] `make check` and `make test` green
+- [x] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+
+## Implementation Record
+
+- **PR:** #11 (`feat/r3-transit-and-rent-benchmarks`)
+- **Delivered:** `migrations/0003_transit_and_benchmarks.sql` (`transit_stops`, `building_nearest_transit`, `rent_benchmarks`, `neighborhood_rent_trends`, `borough_rent_seasonality`), `scripts/ingest/ingest_transit.mjs` (6-layer R2 GeoJSON packager + spatial-grid & uncapped-fallback nearest-stop indexer), `scripts/ingest/ingest_rent_benchmarks.mjs` (ACS rent paid, StreetEasy 2010–2026 trends + latest snapshot + borough low-season calendar, HUD SAFMR with FY2027 preference), NYC county-to-borough normalization in `scripts/ingest/pluto_geo.mjs`, shared helpers in `scripts/ingest/sql-helpers.mjs`, and unit tests in `test/ingest/transit_and_benchmarks.test.mjs`.
+- **Verification:** Local D1 migrations `0001`–`0003` applied cleanly; packaged 3,474 R2 transit features / 3,068 stops and 2,920 rent benchmarks / 142,968 monthly trends / 5 borough seasonality rows; `make check` and 116/116 Vitest tests passing.

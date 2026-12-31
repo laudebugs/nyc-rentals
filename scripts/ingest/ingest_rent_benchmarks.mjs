@@ -7,40 +7,39 @@
  * - Borough low-season rent calendar computed from historical StreetEasy series
  *
  * Usage:
- *   node scripts/ingest/ingest_rent_benchmarks.mjs --research-dir <path> --out-dir <path>
+ *   node scripts/ingest/ingest_rent_benchmarks.mjs --research-dir <path> --out-dir <path> [--retrieved-on YYYY-MM-DD]
  */
-import { createHash } from "node:crypto";
 import { existsSync, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { normalizeBorough } from "./pluto_geo.mjs";
-import { getDefaultResearchDir, readJsonl, writeSqlChunks } from "./sql-helpers.mjs";
+import {
+  getDefaultResearchDir,
+  parseOptionalInt,
+  readJsonlIfExists,
+  stableId,
+  writeSqlChunks,
+} from "./sql-helpers.mjs";
 
 const DEFAULT_RETRIEVED_ON = "2026-12-31";
+const DEFAULT_ACS_VINTAGE = 2024;
+const DEFAULT_HUD_FISCAL_YEAR = 2026;
 const MIN_MONTHS_PER_YEAR_FOR_SEASONALITY = 10;
+const ISO_MONTH_RE = /^\d{4}-\d{2}$/;
 
 const BEDROOM_TO_COLUMN = {
   all: "rent_all",
   studio: "rent_studio",
   1: "rent_1br",
   2: "rent_2br",
+  // StreetEasy groups 3+ BR together; stored in rent_3br
   "3+": "rent_3br",
 };
 
-function stableId(prefix, key) {
-  return `${prefix}_${createHash("sha256").update(String(key)).digest("hex").slice(0, 12)}`;
-}
-
-function parseOptionalInt(value) {
+function parseOptionalRoundedFloat(value, decimals = 4) {
   if (value === null || value === undefined || value === "") return null;
   const num = Number(value);
-  return Number.isFinite(num) ? Math.round(num) : null;
-}
-
-function parseOptionalFloat(value) {
-  if (value === null || value === undefined || value === "") return null;
-  const num = Number(value);
-  return Number.isFinite(num) ? Number(num.toFixed(4)) : null;
+  return Number.isFinite(num) ? Number(num.toFixed(decimals)) : null;
 }
 
 export function resolveHudFmrPath(enrichDir) {
@@ -52,7 +51,7 @@ export function resolveHudFmrPath(enrichDir) {
 export function transformAcsRow(row, retrievedOn = DEFAULT_RETRIEVED_ON) {
   const geoid = String(row.geoid ?? "").trim();
   if (!geoid) return null;
-  const vintage = parseOptionalInt(row.acsVintage) ?? 2024;
+  const vintage = parseOptionalInt(row.acsVintage) ?? DEFAULT_ACS_VINTAGE;
   return {
     benchmark_id: stableId("acs", `${vintage}|${geoid}`),
     source_kind: "acs_rent_paid",
@@ -79,7 +78,7 @@ export function transformHudFmrRow(row, retrievedOn = DEFAULT_RETRIEVED_ON) {
   const geoKey = isZip ? String(row.zip ?? "").trim() : String(row.hudAreaCode ?? row.area ?? "").trim();
   if (!geoKey) return null;
 
-  const fy = parseOptionalInt(row.fy) ?? 2026;
+  const fy = parseOptionalInt(row.fy) ?? DEFAULT_HUD_FISCAL_YEAR;
   const sourceKind = isZip ? "hud_safmr" : "hud_area_fmr";
   const metricLabel = isZip ? `HUD FY${fy} ZIP Small Area FMR` : `HUD FY${fy} Metro Area FMR`;
 
@@ -104,6 +103,11 @@ export function transformHudFmrRow(row, retrievedOn = DEFAULT_RETRIEVED_ON) {
   };
 }
 
+/**
+ * Converts StreetEasy monthly rows into `trends` and a single-month `latestBenchmarks` snapshot
+ * per `(areaType, areaName)`. `month` is compared lexicographically as `YYYY-MM`, and rows with
+ * null rent never advance `latestBenchmarks` so a trailing null month cannot wipe valid prior rents.
+ */
 export function transformStreetEasyRows(rows, retrievedOn = DEFAULT_RETRIEVED_ON) {
   const trends = [];
   const latestByArea = new Map();
@@ -117,11 +121,11 @@ export function transformStreetEasyRows(rows, retrievedOn = DEFAULT_RETRIEVED_ON
       .trim()
       .toLowerCase();
     const month = String(row.month ?? "").trim();
-    if (!areaName || !bedroomTier || !month) continue;
+    if (!areaName || !bedroomTier || !ISO_MONTH_RE.test(month)) continue;
 
     const borough = row.borough ? normalizeBorough(row.borough) : null;
     const medianRent = parseOptionalInt(row.medianAskingRent);
-    const yoy = parseOptionalFloat(row.yoyChangePct);
+    const yoy = parseOptionalRoundedFloat(row.yoyChangePct, 4);
     const rowRetrievedOn = row.retrievedOn ?? retrievedOn;
 
     trends.push({
@@ -138,7 +142,7 @@ export function transformStreetEasyRows(rows, retrievedOn = DEFAULT_RETRIEVED_ON
     });
 
     const column = BEDROOM_TO_COLUMN[bedroomTier];
-    if (!column) continue;
+    if (!column || medianRent === null) continue;
 
     const areaKey = `${areaType}|${areaName}`;
     let latest = latestByArea.get(areaKey);
@@ -281,16 +285,12 @@ function parseCliArgs(argv) {
     } else if (argv[i] === "--out-dir" && argv[i + 1]) {
       i += 1;
       opts.outDir = argv[i];
+    } else if (argv[i] === "--retrieved-on" && argv[i + 1]) {
+      i += 1;
+      opts.retrievedOn = argv[i];
     }
   }
   return opts;
-}
-
-async function readIfExists(filePath) {
-  if (!existsSync(filePath)) return [];
-  const rows = [];
-  for await (const row of readJsonl(filePath)) rows.push(row);
-  return rows;
 }
 
 async function runCli() {
@@ -298,14 +298,14 @@ async function runCli() {
   const enrichDir = join(opts.researchDir, "data/enrichment");
   mkdirSync(opts.outDir, { recursive: true });
 
-  const acsRaw = await readIfExists(join(enrichDir, "rent-acs-paid.jsonl"));
+  const acsRaw = await readJsonlIfExists(join(enrichDir, "rent-acs-paid.jsonl"));
   const acsRows = acsRaw.map((r) => transformAcsRow(r, opts.retrievedOn)).filter(Boolean);
 
   const hudPath = resolveHudFmrPath(enrichDir);
-  const hudRaw = await readIfExists(hudPath);
+  const hudRaw = await readJsonlIfExists(hudPath);
   const hudRows = hudRaw.map((r) => transformHudFmrRow(r, opts.retrievedOn)).filter(Boolean);
 
-  const seRaw = await readIfExists(join(enrichDir, "rent-streeteasy.jsonl"));
+  const seRaw = await readJsonlIfExists(join(enrichDir, "rent-streeteasy.jsonl"));
   const { trends, latestBenchmarks } = transformStreetEasyRows(seRaw, opts.retrievedOn);
   const seasonality = computeBoroughLowSeason(seRaw, opts.retrievedOn);
 
@@ -316,21 +316,21 @@ async function runCli() {
       name: "US Census ACS 5-Year Median Gross Rent Paid (B25064)",
       source_url: acsRows[0]?.source_url ?? null,
       record_count: acsRows.length,
-      retrieved_on: opts.retrievedOn,
+      retrieved_on: acsRows[0]?.retrieved_on ?? opts.retrievedOn,
     },
     {
       source_id: "hud-safmr",
       name: "HUD Small Area Fair Market Rents (ZIP SAFMR)",
       source_url: hudRows[0]?.source_url ?? null,
       record_count: hudRows.length,
-      retrieved_on: opts.retrievedOn,
+      retrieved_on: hudRows[0]?.retrieved_on ?? opts.retrievedOn,
     },
     {
       source_id: "streeteasy-trends",
       name: "StreetEasy Median Asking Rent Monthly Series",
       source_url: trends[0]?.source_url ?? null,
       record_count: trends.length,
-      retrieved_on: opts.retrievedOn,
+      retrieved_on: trends[0]?.retrieved_on ?? opts.retrievedOn,
     },
   ];
 

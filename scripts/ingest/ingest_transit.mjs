@@ -4,18 +4,19 @@
  * for `transit_stops` and `building_nearest_transit`.
  *
  * Usage:
- *   node scripts/ingest/ingest_transit.mjs --research-dir <path> --out-dir <path> --r2-out-dir <path> [--limit <n>]
+ *   node scripts/ingest/ingest_transit.mjs --research-dir <path> --out-dir <path> --r2-out-dir <path> [--limit <n>] [--retrieved-on YYYY-MM-DD]
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { MIN_RESIDENTIAL_UNITS, toSpatialBucket } from "./pluto_geo.mjs";
+import { MIN_RESIDENTIAL_UNITS, parseOptionalNumber, toSpatialBucket } from "./pluto_geo.mjs";
 import { getDefaultResearchDir, readJsonl, writeSqlChunks } from "./sql-helpers.mjs";
 
 const EARTH_RADIUS_METERS = 6_371_000;
 const WALK_METERS_PER_MINUTE = 80;
 const DEFAULT_MAX_SEARCH_METERS = 2_500;
-const GRID_CELL_DEGREES = 0.01;
+// Conservative lower bound on 0.01° east-west cell width at NYC latitude (~844 m)
+const MIN_GRID_CELL_METERS = 800;
 const DEFAULT_RETRIEVED_ON = "2026-12-31";
 
 const DEFAULT_MODE_COLORS = {
@@ -53,7 +54,7 @@ const SUBWAY_LINE_COLORS = {
   SIR: "#0039A6",
 };
 
-export const TRANSIT_LAYERS = [
+const TRANSIT_LAYERS = [
   { file: "subway-lines.geojson", mode: "subway", hasStops: false },
   { file: "subway-stations.geojson", mode: "subway", hasStops: true },
   { file: "bus-routes.geojson", mode: "bus", hasStops: false },
@@ -102,6 +103,11 @@ function resolveFeatureColor(mode, props, normalizedLines) {
   return DEFAULT_MODE_COLORS[mode] ?? "#555555";
 }
 
+function parseCitibikeCapacity(rawCapacity) {
+  const parsed = parseOptionalNumber(rawCapacity);
+  return parsed !== null ? Math.round(parsed) : null;
+}
+
 export function packageTransitGeoJson(layerSpec, rawGeoJson) {
   if (rawGeoJson?.type !== "FeatureCollection" || !Array.isArray(rawGeoJson.features)) {
     throw new Error(`Invalid GeoJSON FeatureCollection for ${layerSpec.file}`);
@@ -123,8 +129,7 @@ export function packageTransitGeoJson(layerSpec, rawGeoJson) {
         nextProps.service_class = props.service_class ? String(props.service_class).toLowerCase() : "local";
       }
       if (layerSpec.mode === "citibike") {
-        const cap = Number(props.capacity);
-        nextProps.capacity = Number.isFinite(cap) ? Math.round(cap) : null;
+        nextProps.capacity = parseCitibikeCapacity(props.capacity);
       }
       return {
         type: "Feature",
@@ -156,10 +161,7 @@ export function extractTransitStops(layerSpec, packagedGeoJson, retrievedOn = DE
     seen.add(stopId);
 
     const lines = normalizeTransitLines(props.lines);
-    const capacity =
-      layerSpec.mode === "citibike" && Number.isFinite(Number(props.capacity))
-        ? Math.round(Number(props.capacity))
-        : null;
+    const capacity = layerSpec.mode === "citibike" ? parseCitibikeCapacity(props.capacity) : null;
 
     stops.push({
       stop_id: stopId,
@@ -181,21 +183,20 @@ export function extractTransitStops(layerSpec, packagedGeoJson, retrievedOn = DE
   return stops;
 }
 
-function buildSpatialGrid(stops) {
+function buildSpatialGridsByMode(stops) {
   const byMode = new Map();
   for (const stop of stops) {
-    let grid = byMode.get(stop.mode);
-    if (!grid) {
-      grid = new Map();
-      byMode.set(stop.mode, grid);
+    let entry = byMode.get(stop.mode);
+    if (!entry) {
+      entry = { grid: new Map(), stops: [] };
+      byMode.set(stop.mode, entry);
     }
-    const cellLat = Math.floor(stop.latitude / GRID_CELL_DEGREES);
-    const cellLon = Math.floor(stop.longitude / GRID_CELL_DEGREES);
-    const key = `${cellLat},${cellLon}`;
-    let bucket = grid.get(key);
+    entry.stops.push(stop);
+    const key = `${toSpatialBucket(stop.latitude)},${toSpatialBucket(stop.longitude)}`;
+    let bucket = entry.grid.get(key);
     if (!bucket) {
       bucket = [];
-      grid.set(key, bucket);
+      entry.grid.set(key, bucket);
     }
     bucket.push(stop);
   }
@@ -203,15 +204,16 @@ function buildSpatialGrid(stops) {
 }
 
 function findNearestStopInGrid(grid, latitude, longitude, maxDistanceMeters) {
-  const baseLat = Math.floor(latitude / GRID_CELL_DEGREES);
-  const baseLon = Math.floor(longitude / GRID_CELL_DEGREES);
-  const maxRing = Math.max(1, Math.ceil(maxDistanceMeters / 800));
+  const baseLat = toSpatialBucket(latitude);
+  const baseLon = toSpatialBucket(longitude);
+  const maxRing = Math.max(1, Math.ceil(maxDistanceMeters / MIN_GRID_CELL_METERS));
   let bestStop = null;
   let bestDist = maxDistanceMeters;
 
   for (let ring = 0; ring <= maxRing; ring += 1) {
     for (let dLat = -ring; dLat <= ring; dLat += 1) {
       for (let dLon = -ring; dLon <= ring; dLon += 1) {
+        // perimeter cells only
         if (ring > 0 && Math.abs(dLat) < ring && Math.abs(dLon) < ring) continue;
         const bucket = grid.get(`${baseLat + dLat},${baseLon + dLon}`);
         if (!bucket) continue;
@@ -224,14 +226,45 @@ function findNearestStopInGrid(grid, latitude, longitude, maxDistanceMeters) {
         }
       }
     }
-    if (bestStop && ring * 800 > bestDist) break;
+    if (bestStop && ring * MIN_GRID_CELL_METERS > bestDist) break;
   }
 
   return bestStop ? { stop: bestStop, distanceMeters: bestDist } : null;
 }
 
+function findUncappedNearestStop(stops, latitude, longitude) {
+  let bestStop = null;
+  let bestDist = Number.POSITIVE_INFINITY;
+  for (const stop of stops) {
+    const dist = haversineMeters(latitude, longitude, stop.latitude, stop.longitude);
+    if (dist < bestDist) {
+      bestDist = dist;
+      bestStop = stop;
+    }
+  }
+  return bestStop ? { stop: bestStop, distanceMeters: bestDist } : null;
+}
+
+function buildNearestRow(bbl, mode, match) {
+  const distRounded = Math.round(match.distanceMeters);
+  return {
+    bbl: String(bbl),
+    mode,
+    stop_id: match.stop.stop_id,
+    stop_name: match.stop.name,
+    lines_json: match.stop.lines_json,
+    distance_m: distRounded,
+    walk_minutes: estimateWalkMinutes(distRounded),
+  };
+}
+
+/**
+ * Matches each geocoded building to its nearest transit stop per mode within `maxDistanceMeters`.
+ * If a building has no stop within that radius across all modes, falls back to an uncapped
+ * nearest-stop scan so every geocoded building receives nearest-transit metadata.
+ */
 export function computeNearestTransitForBuildings(buildings, stops, maxDistanceMeters = DEFAULT_MAX_SEARCH_METERS) {
-  const gridsByMode = buildSpatialGrid(stops);
+  const gridsByMode = buildSpatialGridsByMode(stops);
   const rows = [];
 
   for (const building of buildings) {
@@ -239,19 +272,19 @@ export function computeNearestTransitForBuildings(buildings, stops, maxDistanceM
     const lon = Number(building.longitude);
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
 
-    for (const [mode, grid] of gridsByMode.entries()) {
+    let matchedAny = false;
+    for (const [mode, { grid }] of gridsByMode.entries()) {
       const match = findNearestStopInGrid(grid, lat, lon, maxDistanceMeters);
       if (!match) continue;
-      const distRounded = Math.round(match.distanceMeters);
-      rows.push({
-        bbl: String(building.bbl),
-        mode,
-        stop_id: match.stop.stop_id,
-        stop_name: match.stop.name,
-        lines_json: match.stop.lines_json,
-        distance_m: distRounded,
-        walk_minutes: estimateWalkMinutes(distRounded),
-      });
+      matchedAny = true;
+      rows.push(buildNearestRow(building.bbl, mode, match));
+    }
+
+    if (!matchedAny && stops.length > 0) {
+      const fallback = findUncappedNearestStop(stops, lat, lon);
+      if (fallback) {
+        rows.push(buildNearestRow(building.bbl, fallback.stop.mode, fallback));
+      }
     }
   }
   return rows;
@@ -278,9 +311,28 @@ function parseCliArgs(argv) {
     } else if (argv[i] === "--limit" && argv[i + 1]) {
       i += 1;
       opts.limit = Number(argv[i]);
+    } else if (argv[i] === "--retrieved-on" && argv[i + 1]) {
+      i += 1;
+      opts.retrievedOn = argv[i];
     }
   }
   return opts;
+}
+
+function loadTransitProvenance(transitDir, fallbackRetrievedOn) {
+  const sourcesPath = join(transitDir, "sources.json");
+  if (!existsSync(sourcesPath)) {
+    return { sourceUrl: "https://new.mta.info/developers", retrievedOn: fallbackRetrievedOn };
+  }
+  try {
+    const parsed = JSON.parse(readFileSync(sourcesPath, "utf8"));
+    return {
+      sourceUrl: parsed.sourceUrl ?? parsed.subway?.sourceUrl ?? "https://new.mta.info/developers",
+      retrievedOn: parsed.retrievedOn ?? fallbackRetrievedOn,
+    };
+  } catch {
+    return { sourceUrl: "https://new.mta.info/developers", retrievedOn: fallbackRetrievedOn };
+  }
 }
 
 async function runCli() {
@@ -289,6 +341,7 @@ async function runCli() {
   mkdirSync(opts.outDir, { recursive: true });
   mkdirSync(opts.r2OutDir, { recursive: true });
 
+  const provenance = loadTransitProvenance(transitDir, opts.retrievedOn);
   const allStops = [];
   let totalFeatures = 0;
   for (const layer of TRANSIT_LAYERS) {
@@ -298,7 +351,7 @@ async function runCli() {
     const packaged = packageTransitGeoJson(layer, raw);
     totalFeatures += packaged.features.length;
     writeFileSync(join(opts.r2OutDir, layer.file), JSON.stringify(packaged), "utf8");
-    allStops.push(...extractTransitStops(layer, packaged, opts.retrievedOn));
+    allStops.push(...extractTransitStops(layer, packaged, provenance.retrievedOn));
   }
 
   const buildings = [];
@@ -314,9 +367,9 @@ async function runCli() {
     {
       source_id: "nyc-transit-layers",
       name: "NYC Multi-Mode Transit (MTA Subway/Bus/Rail, NYC Ferry, Citi Bike)",
-      source_url: "https://new.mta.info/developers",
+      source_url: provenance.sourceUrl,
       record_count: totalFeatures,
-      retrieved_on: opts.retrievedOn,
+      retrieved_on: provenance.retrievedOn,
     },
   ];
 

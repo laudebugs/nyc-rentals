@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS transit_stops (
   -- Citi Bike dock capacity (NULL for non-citibike modes)
   capacity INTEGER,
   lines_json TEXT,
+  -- Pipe-delimited uppercase tokens (e.g. |A|C|E|) for LIKE '%|C|%' line filtering
   lines_search TEXT,
   color TEXT,
   latitude REAL NOT NULL,
@@ -93,6 +94,7 @@ CREATE INDEX IF NOT EXISTS idx_rent_trends_borough
 CREATE TABLE IF NOT EXISTS borough_rent_seasonality (
   borough TEXT PRIMARY KEY,
   bedroom_tier TEXT NOT NULL DEFAULT 'all',
+  -- 1-12 calendar months; may wrap across Dec->Jan (e.g. 11..3)
   low_season_start_month INTEGER NOT NULL,
   low_season_end_month INTEGER NOT NULL,
   low_season_months_json TEXT NOT NULL,
