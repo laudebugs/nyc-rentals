@@ -35,10 +35,11 @@ Measured on 2026-12-31:
 
 | What | Result |
 |---|---|
-| Open violations, grouped by the city per building and class | 370,869 rows, 43 MB |
-| Heat complaints of 12 months, grouped per building | 42,025 rows, 4 MB |
-| Bedbug reports | 760,815 rows, about 130 MB |
-| One page of 50,000 rows | Violations 17 to 29 seconds, bedbugs 2 to 4 |
+| Open violations, grouped by the city per building and class | 370,869 rows. As one CSV file: 17 MB in 12 seconds |
+| Heat complaints of 12 months, grouped per building | 42,025 rows |
+| Bedbug reports | 760,815 rows. As one CSV file: 59 MB in 16 seconds |
+| The same violations in JSON pages of 50,000 rows | 8 requests of 3 to 75 seconds, because the city groups everything again for each page |
+| A run that reads the CSV files, on a laptop | About 3 seconds of CPU time, in a heap of 72 MB |
 | Violation rows whose status changed since the day before | 14,202, in 3,119 buildings |
 | Writing a building whose values did not change | 4 written rows with a plain upsert (the table and 3 indexes), 1 when only the dates are written |
 
@@ -53,13 +54,19 @@ Measured on 2026-12-31:
 | A. Many batches of 40 per run | 1.2 to 6 hours of batches, so 5 to 24 full runs | 12,948 | 745 million rows read | Passes the 15-minute limit. A daily pass would read 22 billion rows a month, close to the included amount |
 | B. A more frequent cron, one batch each | 3 days at one run a minute | 12,948 | 745 million rows read | Same load as A, a log row every minute, and still days behind |
 | C. Only rows that changed since the last run | Minutes | Tens | Small | A changed row does not show which building it left, heat complaints leave the 12-month window without a change, and a missed run leaves a gap |
-| **D. The whole city in one run** | **One run, a few minutes** | **About 25** | **0.9 to 1.3 million rows read, about 173,000 written** | A failed request costs that day's refresh |
+| **D. The whole city in one run** | **One run, about a minute** | **3** | **About 1.4 million rows read, 173,000 written and 4 more for each changed building** | A failed request costs that day's refresh |
 
 - Choice: D. It is the only one that is complete every day. The other options save work that the city already does cheaply: it groups 2.9 million violations into 371,000 rows by itself. It also matches rows as the importer does, because it holds every building at once.
 - The cron stays daily, because the city updates these datasets daily (bedbugs monthly). No limit or price changes.
 - An index on `hpd_building_id` is not needed, because a run reads `buildings` once.
 
-### D2: What does a run write?
+### D2: How does it read the city's answers?
+
+- Decided: 2026-12-31. Affects: `R9f`.
+- Options: A. JSON pages of 50,000 rows; B. one CSV file per dataset, handled while it arrives.
+- Choice: B. A was built first and gave the right values, but it took five minutes and used 111 MB of heap, too close to the limit of 128 MB. B needs one request per dataset, so its rows also come from one moment.
+
+### D3: What does a run write?
 
 - Decided: 2026-12-31. Affects: `R9f`.
 - Options: A. upsert every row; B. write the counts only where they changed, then the dates for all.
@@ -73,6 +80,6 @@ Measured on 2026-12-31:
 
 ## 6. Risks and open questions
 
-- **A slow day at the city.** One violations page once took 70 seconds. A run that fails or passes 15 minutes is not marked as done, so the next day's cron starts it again. Rows already written stay correct.
-- **The city updates a dataset during a run.** Rows can then move between pages, and a few buildings can be off until the next run. The cron runs at 07:00 UTC, and the city last updated at about 15:50 UTC.
-- **Memory.** A run holds all buildings and one page of city rows.
+- **A slow day at the city.** Each request may take three minutes. A run that fails is not marked as done, so the next day's cron starts it again. All city rows arrive before the first write, so a failed download changes nothing.
+- **Growth.** The heap grows with the number of buildings, not with the number of city rows.
+- **Not proved on Cloudflare.** The measurements come from a laptop. The first cron run after the merge shows the real duration on `/admin`.

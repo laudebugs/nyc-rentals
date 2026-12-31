@@ -15,6 +15,8 @@ import {
   toFiniteNumber,
 } from "./pipeline-helpers";
 
+/** Shown to people as the source, so it is the address that a browser opens in place of downloading. */
+const SOURCE_URL = "https://data.cityofnewyork.us/resource/wvxf-dwi5.json";
 const VIOLATIONS_URL = "https://data.cityofnewyork.us/resource/wvxf-dwi5.csv";
 const COMPLAINTS_URL = "https://data.cityofnewyork.us/resource/ygpa-z7cr.csv";
 const BEDBUGS_URL = "https://data.cityofnewyork.us/resource/wz6d-d3jb.csv";
@@ -362,6 +364,6 @@ export const runHpdBuildingRecord: PipelineHandler = async (ctx) => {
     summary: `Synced HPD violations, heat, and bedbugs for ${buildings.length} buildings, ${registeredCount} of them on the HPD register.`,
     sourceTable: "building_record",
     sourceTitle: "NYC HPD Violations, Heat & Bedbugs (Socrata)",
-    sourceUrl: VIOLATIONS_URL,
+    sourceUrl: SOURCE_URL,
   };
 };

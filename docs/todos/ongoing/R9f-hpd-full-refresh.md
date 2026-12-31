@@ -4,7 +4,7 @@
 |---|---|
 | ID | `R9f` |
 | Status | `ongoing` |
-| Plan | [hpd-full-refresh](../../plans/hpd-full-refresh.md), D1 and D2 |
+| Plan | [hpd-full-refresh](../../plans/hpd-full-refresh.md), D1 to D3 |
 | Depends on | R9c |
 | ADRs | [0004](../../decisions/0004-cloudflare-cron-and-access-admin.md) |
 | Branch | `feat/r9f-hpd-full-refresh` |
@@ -24,7 +24,7 @@ One daily run of `hpd-building-record` refreshes all 172,630 buildings, with the
 ## Scope
 
 **In scope:**
-- Read the three city datasets whole, in pages, and match their rows to all buildings in memory.
+- Read the three city datasets whole, as CSV files, and match their rows to all buildings in memory.
 - Write the counts only where they changed, and the dates for every building.
 
 **Out of scope:**
@@ -36,9 +36,9 @@ One daily run of `hpd-building-record` refreshes all 172,630 buildings, with the
 | File | Change |
 |---|---|
 | `src/worker/ingest/hpd-building-record.ts` | (edit) read and write the whole city |
-| `src/worker/ingest/pipeline-helpers.ts` | (edit) `fetchJson` takes a timeout |
-| `test/worker/hpd-building-record.test.ts` | (edit) paging, a failed dataset, unchanged rows |
-| `test/worker/fake-city-data.ts` | (edit) `$offset` |
+| `src/worker/ingest/pipeline-helpers.ts` | (edit) read a CSV answer while it arrives |
+| `test/worker/hpd-building-record.test.ts` | (edit) cut-off answers, a failed dataset, unchanged rows |
+| `test/worker/fake-city-data.ts` | (edit) CSV answers |
 
 ## Steps
 
@@ -50,7 +50,8 @@ One daily run of `hpd-building-record` refreshes all 172,630 buildings, with the
 
 | Input | Expected |
 |---|---|
-| More rows than one page | The run reads on |
+| An answer that arrives in pieces | Lines cut between two pieces are read whole |
+| An answer that is cut off, or a line that the parser does not support | The run fails and writes nothing |
 | One dataset fails | The run fails and writes nothing |
 | A building whose counts did not change | New dates, and the counts are not rewritten |
 | More buildings than one write holds | All are written |
@@ -74,7 +75,7 @@ make test
 
 ## Docs to update
 
-- The plan, ADR 0004 and `docs/plans/nyc-rentals-app.md`.
+- The plan and ADR 0004.
 
 ## Risks and open questions
 
