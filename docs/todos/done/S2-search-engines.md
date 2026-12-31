@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | ID | `S2` |
-| Status | `ongoing` |
+| Status | `done` |
 | Plan | [nyc-rentals-app](../../plans/nyc-rentals-app.md), section 5 |
 | Depends on | R7a, R11 |
 | ADRs | [0003](../../decisions/0003-data-scope-and-privacy.md) |
@@ -47,9 +47,9 @@ Someone who searches for a New York address, a manager or an affordable home fin
 
 ## Steps
 
-- [ ] Add the building page and put page content in the first HTML.
-- [ ] Add heads, structured data, the share image, `robots.txt` and sitemaps.
-- [ ] Test, review and record.
+- [x] Add the building page and put page content in the first HTML.
+- [x] Add heads, structured data, the share image, `robots.txt` and sitemaps.
+- [x] Test, review and record.
 
 ## Edge cases (must be covered)
 
@@ -80,8 +80,24 @@ make check
 
 ## Definition of done
 
-- [ ] All checks pass, both reviews are done, and the record below is filled in.
+- [x] All checks pass, both reviews are done, and the record below is filled in.
 
 ## Implementation Record
 
-Not started.
+**Built 2026-12-31.**
+
+- `/buildings/<lot number>` shows a building on its own page, with a map beside it. The map panel links to it.
+- Building, manager and affordable pages arrive with their content in the HTML. Wrong links answer 404, and a failed database answers 503.
+- Each public page has a title, a description, one main address and a share image. `/admin`, `/saved` and `/components` stay out of search results.
+- `/sitemap.xml` leads to one file for each borough. Together they list 68,948 buildings in the local copy of the data.
+
+**Decisions.**
+
+- A building page leaves out every name that may be a private person's, though the map panel shows some of them. Search engines keep a copy of a page, and city records name trustees and family members. Of 90,356 names without a class, the page shows 83,849 as companies.
+- The page is read through the API's own code, inside the server. No second public way to read the data was added.
+
+**Reviews.** A bug review found eight problems and a readability review ten. All were fixed, except that the sitemaps leave out the smallest buildings, as the scope now says.
+
+**Tested.** Unit tests, all browser tests, and the pages read without a script on a full copy of the data. Pictures were checked in light on a wide screen and in dark on a phone.
+
+**Not tested.** Google's own tools can only read the live site, so they come after the merge. No phone or screen reader was used.
