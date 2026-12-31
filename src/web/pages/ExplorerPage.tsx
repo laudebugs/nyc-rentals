@@ -1,9 +1,10 @@
+import { useRouter } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "../../components/Button";
 import { ButtonGroup } from "../../components/ButtonGroup";
 import { FactStrip } from "../../components/FactStrip";
 import { Tabs } from "../../components/Tabs";
-import type { BuildingClusterItem, BuildingSearchResponse, PlaceItem } from "../../shared/types";
+import type { BuildingClusterItem, BuildingSearchResponse, Suggestion } from "../../shared/types";
 import { AppPage } from "../components/AppPage";
 import { AreaListings } from "../components/AreaListings";
 import { BuildingDrawer } from "../components/BuildingDrawer";
@@ -26,11 +27,11 @@ import {
   writeOverlays,
 } from "../explorer/search";
 import { useLatest, useSearchArea } from "../explorer/useMapTarget";
-import { formatAddress } from "../lib/address";
 import { useClearableFilters } from "../lib/useClearableFilters";
 import { useHere } from "../lib/useHere";
 import { useJson } from "../lib/useJson";
 import { useSettled } from "../lib/useSettled";
+import { nameOfSuggestion } from "../lib/useSuggestions";
 
 const MOST_PINS = 200;
 const WHOLE_CITY: MapView = { latitude: 40.72, longitude: -73.95, zoom: 11 };
@@ -115,12 +116,22 @@ export function ExplorerPage({ search, onChange, onClear }: ExplorerPageProps) {
   );
   const choose = useCallback((building: string | undefined) => onChange({ building }), [onChange]);
   const { setHere } = place;
-  const goTo = useCallback(
-    ({ address, bbl, latitude, longitude, isApartmentBuilding }: PlaceItem) => {
-      setHere({ latitude, longitude, label: formatAddress(address) });
-      onChange({ q: undefined, building: isApartmentBuilding && bbl ? bbl : undefined });
+  const router = useRouter();
+  const followSuggestion = useCallback(
+    (picked: Suggestion) => {
+      if (picked.kind === "manager") {
+        void router.navigate({ to: "/managers/$slug", params: { slug: picked.slug } });
+      } else if (picked.kind === "zip") {
+        onChange({ q: picked.zipcode, building: undefined, page: undefined });
+      } else if (picked.kind === "borough") {
+        onChange({ q: undefined, borough: picked.borough, building: undefined, page: undefined });
+      } else {
+        const { latitude, longitude } = picked;
+        setHere({ latitude, longitude, label: nameOfSuggestion(picked) });
+        onChange({ q: undefined, building: "bbl" in picked ? picked.bbl : undefined, page: undefined });
+      }
     },
-    [setHere, onChange],
+    [router, setHere, onChange],
   );
   const openCluster = useCallback(
     ({ latitude, longitude }: BuildingClusterItem) => setOpenedCluster({ latitude, longitude, zoom: BUILDINGS_ZOOM }),
@@ -134,7 +145,7 @@ export function ExplorerPage({ search, onChange, onClear }: ExplorerPageProps) {
         search={search}
         onChange={change}
         onClear={clear}
-        onGoTo={goTo}
+        onPickSuggestion={followSuggestion}
         clearCount={clearCount}
         voucherFiscalYear={summary?.voucherFiscalYear ?? null}
       />

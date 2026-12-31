@@ -3,8 +3,8 @@ import { handleAreaListings } from "./api/area-listings";
 import { handleBuildingDetail } from "./api/building-detail";
 import { badRequest, jsonResponse, methodNotAllowed, notFound } from "./api/http";
 import { handleListManagers, handleManagerDetail } from "./api/managers";
-import { handlePlaces } from "./api/places";
 import { handleSearchBuildings } from "./api/search-buildings";
+import { handleSuggest } from "./api/suggest";
 import { handleMeta, handleTransit } from "./api/transit";
 
 export interface ApiEnv {
@@ -75,9 +75,9 @@ export function handleApiRoute(request: Request, env: ApiEnv): Response | Promis
     return handleAffordable(request, env.DB, isHead);
   }
 
-  if (pathname === "/api/places") {
+  if (pathname === "/api/suggest") {
     if (!isRead) return methodNotAllowed(pathname, isHead);
-    return handlePlaces(request, env.DB, isHead);
+    return handleSuggest(request, env.DB, isHead);
   }
 
   if (pathname === "/api/transit") {

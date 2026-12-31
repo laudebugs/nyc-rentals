@@ -24,9 +24,9 @@ A renter can tell water, parks, roads, buildings, homes to rent and transit stop
 
 ## Scope
 
-**In scope:** the map's colors and layers as code, markers for homes and buildings, signs for stops, the freeze, a "Show my location" button, addresses from the city's lookup, and train lines in the colors of the MTA wherever the app names one.
+**In scope:** the map's colors and layers as code, markers for homes and buildings, signs for stops, the freeze, a "Show my location" button, suggestions in the address box with a tag for each kind, and train lines in the colors of the MTA wherever the app names one.
 
-**Out of scope:** the page of affordable homes, number suggestions, and the managers' pages. The official Citi Bike logo waits for the owner's approval of the file.
+**Out of scope:** the page of affordable homes, number suggestions, the meaning of terms, and the managers' pages. The official Citi Bike logo waits for the owner's approval of the file.
 
 ## Target files
 
@@ -34,7 +34,7 @@ A renter can tell water, parks, roads, buildings, homes to rent and transit stop
 |---|---|
 | `src/web/map/{palettes,style,transit,stop-images}.ts` | (new) colors, layers, transit on demand, drawn signs |
 | `src/web/components/PinMap.tsx` | pins inside the map's element, location button |
-| `src/worker/api/places.ts` | (new) `/api/places`, the address lookup |
+| `src/worker/api/suggest.ts` | (new) `/api/suggest`: tagged suggestions from our own data, then the city's address lookup |
 | `src/lib/subway.ts` | (new) line colors for the page and the map |
 
 ## Steps
@@ -42,14 +42,14 @@ A renter can tell water, parks, roads, buildings, homes to rent and transit stop
 - [ ] Measure the freeze and fix it.
 - [ ] Build the styles in TypeScript and remove the upload scripts.
 - [ ] Redraw pins and stops.
-- [ ] Add location and address lookup.
+- [ ] Add the location button and the tagged suggestions.
 - [ ] Show train lines as signs.
 - [ ] Add tests.
 
 ## Edge cases
 
 - The person refuses to share a location, or is outside the city: the map says so and offers an address.
-- The city's lookup does not answer: the box still searches by the typed words.
+- The city's lookup does not answer: the suggestions from our own data still show.
 - An express such as `6X` shares the sign of its line.
 
 ## Acceptance criteria

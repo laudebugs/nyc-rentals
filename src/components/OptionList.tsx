@@ -50,7 +50,7 @@ export function OptionList<Value>({
       {choices.map((choice, index) => (
         // biome-ignore lint/a11y/useKeyWithClickEvents: the control that opened the list handles every key.
         <div
-          key={`${choice.label} ${choice.note ?? ""}`}
+          key={`${choice.label} ${choice.detail ?? ""} ${choice.tag?.word ?? ""}`}
           id={optionId(index)}
           role="option"
           tabIndex={-1}
@@ -65,7 +65,14 @@ export function OptionList<Value>({
           )}
           <span className="grow">
             <ChoiceWords {...choice} />
+            {choice.detail && <span className="note">{choice.detail}</span>}
           </span>
+          {choice.tag && (
+            <span className="kind-tag">
+              <Icon name={choice.tag.icon} />
+              {choice.tag.word}
+            </span>
+          )}
           <span className="note num">{choice.note}</span>
         </div>
       ))}

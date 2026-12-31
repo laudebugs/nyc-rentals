@@ -398,18 +398,30 @@ export interface MetaResponse {
   lowSeasons: LowSeasonWindow[];
 }
 
-/** An address in the city, from the city's own lookup. */
-export interface PlaceItem {
-  address: string;
-  borough: string | null;
-  zipcode: string | null;
-  bbl: string | null;
+interface PointOnMap {
   latitude: number;
   longitude: number;
-  /** Whether we hold details of the building that stands there. */
-  isApartmentBuilding: boolean;
 }
 
-export interface PlacesResponse {
-  places: PlaceItem[];
+/** One thing that typed words may mean. */
+export type Suggestion =
+  | ({
+      kind: "building";
+      bbl: string;
+      address: string;
+      borough: string;
+      zipcode: string | null;
+      homes: number;
+      homesToRent: number;
+    } & PointOnMap)
+  | ({ kind: "project"; name: string; bbl: string; address: string; borough: string } & PointOnMap)
+  /** A place in the city that holds none of our apartment buildings. */
+  | ({ kind: "address"; address: string; borough: string | null; zipcode: string | null } & PointOnMap)
+  | ({ kind: "station"; stopId: string; name: string; lines: string[] } & PointOnMap)
+  | { kind: "manager"; slug: string; name: string }
+  | { kind: "zip"; zipcode: string; borough: string; buildings: number }
+  | { kind: "borough"; borough: string };
+
+export interface SuggestResponse {
+  suggestions: Suggestion[];
 }

@@ -102,23 +102,18 @@ test("a scroll that starts on a pin zooms the map, and an address or the device 
 }) => {
   await answerFromFixtures(page);
   const transitFiles = await stubMap(page);
-  await page.route("**/api/places?*", (route) =>
-    route.fulfill({
-      json: {
-        places: [
-          {
-            address: "66 PINE STREET",
-            borough: "Manhattan",
-            zipcode: "10005",
-            bbl: "1000410001",
-            latitude: 40.7064,
-            longitude: -74.0077,
-            isApartmentBuilding: true,
-          },
-        ],
-      },
-    }),
-  );
+  const suggestion = {
+    kind: "building",
+    bbl: "1000410001",
+    address: "66 PINE STREET",
+    borough: "Manhattan",
+    zipcode: "10005",
+    homes: 650,
+    homesToRent: 1,
+    latitude: 40.7064,
+    longitude: -74.0077,
+  };
+  await page.route("**/api/suggest?*", (route) => route.fulfill({ json: { suggestions: [suggestion] } }));
   await page.goto(CLOSE_BY);
   const map = page.getByRole("region", { name: "Map of buildings" });
   const zoomNow = () => Number(new URL(page.url()).searchParams.get("at")?.split(",")[2]);
@@ -130,7 +125,7 @@ test("a scroll that starts on a pin zooms the map, and an address or the device 
   await expect.poll(() => transitFiles).toContain("/map/transit/bus-routes.geojson");
 
   await page.getByLabel("Address, ZIP code or manager").fill("66 pine");
-  await page.getByRole("option", { name: /66 Pine Street/ }).click();
+  await page.getByRole("option", { name: /66 Pine Street.*Building/ }).click();
   await expect(page.getByRole("heading", { name: "66 Pine Street" })).toBeVisible();
   await expect(map.getByRole("img", { name: "66 Pine Street" })).toBeVisible();
 

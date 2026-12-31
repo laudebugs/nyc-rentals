@@ -7,7 +7,7 @@ import { SearchField } from "../../components/SearchField";
 import { SubwayLines } from "../../components/SubwayLines";
 import { useApplyAfterPause } from "../../components/useApplyAfterPause";
 import { signsOf } from "../../lib/subway";
-import type { PlaceItem } from "../../shared/types";
+import type { Suggestion } from "../../shared/types";
 import {
   AFFORDABLE_KINDS,
   chosenFilters,
@@ -21,7 +21,7 @@ import {
   SUBWAY_LINES,
   writeList,
 } from "../explorer/search";
-import { usePlaces } from "../lib/usePlaces";
+import { FEWEST_LETTERS, useSuggestions } from "../lib/useSuggestions";
 import { AmountFilter, BedsFilter, BoroughFilter, CountFilter, OptionalSelect } from "./filter-fields";
 
 const WALK_CHOICES = [3, 5, 10, 15].map((minutes) => ({ value: String(minutes), label: `${minutes} minutes` }));
@@ -59,8 +59,8 @@ interface FilterBarProps {
   search: ExplorerSearch;
   onChange: (change: ExplorerSearch) => void;
   onClear: () => void;
-  /** Runs for an address picked from the list of the city's addresses. */
-  onGoTo: (place: PlaceItem) => void;
+  /** Runs for a suggestion picked from the list below the address box. */
+  onPickSuggestion: (picked: Suggestion) => void;
   /** Grows with each "Clear all", which starts the fields afresh. */
   clearCount: number;
   /** The year of the federal rent limits, once the voucher filter has an answer. */
@@ -156,11 +156,11 @@ function MoreFields({ search, onChange }: FieldsProps) {
 }
 
 /** The address box. It keeps its own draft, because the address bar changes only once typing pauses. */
-function AddressSearch({ search, onChange, onGoTo }: FieldsProps & Pick<FilterBarProps, "onGoTo">) {
+function AddressSearch({ search, onChange, onPickSuggestion }: FieldsProps & Pick<FilterBarProps, "onPickSuggestion">) {
   const [draft, setDraft] = useState(search.q ?? "");
   const [lastAppliedQ, setLastAppliedQ] = useState(search.q);
   const { applyLater, cancel } = useApplyAfterPause((q: string) => onChange({ q: q.trim() || undefined }));
-  const suggestions = usePlaces(draft);
+  const suggestions = useSuggestions(draft);
   // Another control may change the words, such as "Clear all".
   if (search.q !== lastAppliedQ) {
     setLastAppliedQ(search.q);
@@ -178,17 +178,24 @@ function AddressSearch({ search, onChange, onGoTo }: FieldsProps & Pick<FilterBa
         applyLater(words);
       }}
       suggestions={suggestions}
-      fewestLetters={3}
+      fewestLetters={FEWEST_LETTERS}
       onPick={(picked) => {
         cancel();
         setDraft("");
-        onGoTo(picked);
+        onPickSuggestion(picked);
       }}
     />
   );
 }
 
-export function FilterBar({ search, onChange, onClear, onGoTo, clearCount, voucherFiscalYear }: FilterBarProps) {
+export function FilterBar({
+  search,
+  onChange,
+  onClear,
+  onPickSuggestion,
+  clearCount,
+  voucherFiscalYear,
+}: FilterBarProps) {
   const [isMoreOpen, setIsMoreOpen] = useState(false);
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const filters = chosenFilters(search);
@@ -196,7 +203,7 @@ export function FilterBar({ search, onChange, onClear, onGoTo, clearCount, vouch
   return (
     <section className="filter-bar" aria-label="Filters">
       <div className="filter-row">
-        <AddressSearch key={clearCount} {...fields} onGoTo={onGoTo} />
+        <AddressSearch key={clearCount} {...fields} onPickSuggestion={onPickSuggestion} />
         <div className="wide-only filter-row">
           <MainFields {...fields} />
           <Button

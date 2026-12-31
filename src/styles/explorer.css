@@ -34,6 +34,10 @@
 .filter-row .address-search {
   flex: 0 1 280px;
 }
+/* Room for a name, its details and its tag, wider than the box itself. */
+.address-search .float {
+  min-width: min(440px, calc(100vw - 32px));
+}
 .more-filters {
   display: grid;
   gap: 16px;
