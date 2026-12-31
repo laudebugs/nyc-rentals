@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "../../components/Button";
 import { ButtonGroup } from "../../components/ButtonGroup";
 import { FactStrip } from "../../components/FactStrip";
@@ -6,7 +6,8 @@ import { Tabs } from "../../components/Tabs";
 import type { BuildingClusterItem, BuildingSearchResponse } from "../../shared/types";
 import { AppPage } from "../components/AppPage";
 import { AreaListings } from "../components/AreaListings";
-import { BuildingList } from "../components/BuildingList";
+import { BuildingDrawer } from "../components/BuildingDrawer";
+import { BuildingList, rowIdOf } from "../components/BuildingList";
 import { BuildingMap } from "../components/BuildingMap";
 import { ChosenBuilding } from "../components/ChosenBuilding";
 import { FilterBar } from "../components/FilterBar";
@@ -55,6 +56,15 @@ function useChosenBuilding(bbl: string | undefined, { list, pins }: ReturnType<t
   return held ?? buildingsIn(lookup.data).find((building) => building.bbl === bbl);
 }
 
+/** Gives the keyboard back to the row of the building whose panel closed. */
+function useFocusAfterClose(building: string | undefined) {
+  const lastBuilding = useRef(building);
+  useEffect(() => {
+    if (!building && lastBuilding.current) document.getElementById(rowIdOf(lastBuilding.current))?.focus();
+    lastBuilding.current = building;
+  }, [building]);
+}
+
 const emptyTextFor = (search: ExplorerSearch) =>
   search.q
     ? `We found no building for “${search.q}”. Try the street number and name, such as 343 Gold Street, or a ZIP code.`
@@ -79,6 +89,7 @@ export function ExplorerPage({ search, onChange, onClear }: ExplorerPageProps) {
   const target = useLatest(searchArea, openedCluster);
   const overlays = useMemo(() => readOverlays({ layers: search.layers }), [search.layers]);
   const busClasses = useMemo(() => readBusClasses({ buses: search.buses }), [search.buses]);
+  useFocusAfterClose(search.building);
   const summary = list.data?.summary;
   const count = (value: number | undefined) => value?.toLocaleString("en-US") ?? "…";
 
@@ -150,7 +161,15 @@ export function ExplorerPage({ search, onChange, onClear }: ExplorerPageProps) {
             />
           )}
         </BuildingMap>
-        <div className="results">
+        {search.building && (
+          <BuildingDrawer
+            key={search.building}
+            bbl={search.building}
+            isShown={search.view === "list"}
+            onClose={() => choose(undefined)}
+          />
+        )}
+        <div className="results" hidden={search.building !== undefined}>
           <Tabs
             label="Results"
             tabs={[
@@ -163,8 +182,6 @@ export function ExplorerPage({ search, onChange, onClear }: ExplorerPageProps) {
                     total={list.data?.total ?? 0}
                     page={search.page ?? 1}
                     onPageChange={(page) => onChange({ page: page === 1 ? undefined : page })}
-                    chosen={chosen}
-                    isListShown={search.view === "list"}
                     onChoose={choose}
                     isLoading={list.isLoading}
                     hasFailed={list.hasFailed}

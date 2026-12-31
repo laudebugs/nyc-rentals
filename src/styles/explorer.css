@@ -334,7 +334,8 @@
     height: auto;
   }
   .split[data-view="list"] > .building-map,
-  .split[data-view="map"] > .results {
+  .split[data-view="map"] > .results,
+  .split[data-view="map"] > .building-drawer {
     display: none;
   }
   /* The map comes first. The numbers follow it. */
@@ -519,4 +520,76 @@
   .manager-head {
     display: none;
   }
+}
+
+/* One building, in the place of the list. */
+.building-drawer {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 14px;
+  min-width: 0;
+  overflow-y: auto;
+  margin-inline: -8px;
+  padding: 0 8px 24px;
+}
+.building-drawer > * {
+  max-width: 100%;
+}
+.building-drawer > :is(section, .strip, .loading, .notice) {
+  width: 100%;
+}
+.building-drawer > section {
+  margin-top: 14px;
+}
+.building-drawer h2 {
+  font-size: var(--t-title);
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+.building-drawer :is(h2, .contact > div):focus {
+  outline: none;
+}
+/* Listings and policies hold long words and addresses. */
+.building-drawer :is(dd, li) .note {
+  overflow-wrap: anywhere;
+}
+.building-drawer .strip > div {
+  flex-basis: 70px;
+}
+.ui .building-drawer > .btn {
+  margin-left: -8px;
+}
+.building-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.building-drawer .contact {
+  display: grid;
+  gap: 8px;
+}
+.building-drawer .manager-name {
+  font-size: var(--t-row);
+  font-weight: 600;
+}
+.inquiry {
+  display: grid;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.inquiry-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+}
+.ui .inquiry textarea {
+  min-height: 210px;
+}
+.building-drawer section > p {
+  margin-top: 8px;
+}
+.city-pages li {
+  padding: 6px 0;
 }

@@ -27,6 +27,8 @@ const FAMILY = {
 
 export type SubwayLine = keyof typeof FAMILY;
 
+export const isSubwayLine = (line: string): line is SubwayLine => Object.hasOwn(FAMILY, line);
+
 /** The bullets of the lines that stop at a station. */
 export function SubwayLines({ lines }: { lines: readonly SubwayLine[] }) {
   return (

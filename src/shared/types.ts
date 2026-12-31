@@ -155,7 +155,7 @@ export interface RentBenchmarkItem {
   retrievedOn: string;
 }
 
-interface RentTrendPoint {
+export interface RentTrendPoint {
   month: string;
   medianAskingRent: number | null;
   yoyChangePct: number | null;

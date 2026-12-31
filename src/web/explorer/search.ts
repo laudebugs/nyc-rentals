@@ -175,6 +175,13 @@ export function changeSearch(search: ExplorerSearch, change: ExplorerSearch): Ex
   });
 }
 
+/** Whether a change opens a building's details, so the Back button closes them again. */
+export function opensBuilding(last: ExplorerSearch, next: ExplorerSearch): boolean {
+  if (next.building === undefined) return false;
+  // On a phone the details show only in place of the list.
+  return last.building === undefined || (last.view !== "list" && next.view === "list");
+}
+
 export interface MapView {
   latitude: number;
   longitude: number;
