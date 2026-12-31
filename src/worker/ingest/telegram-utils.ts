@@ -30,7 +30,7 @@ function isExternalHttpsLink(href: string): boolean {
 }
 
 /** Reads the posts of one page of a channel's public web preview (`https://t.me/s/<channel>`). */
-export function parseTelegramPreview(html: string): TelegramPost[] {
+function parseTelegramPreview(html: string): TelegramPost[] {
   const posts: TelegramPost[] = [];
   for (const block of html.split('class="tgme_widget_message_wrap').slice(1)) {
     // Example: data-post="rerentalalert/516"

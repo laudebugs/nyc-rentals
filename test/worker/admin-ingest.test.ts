@@ -7,8 +7,8 @@ import { runDuePipelines, runPipelineById } from "../../src/worker/ingest/runner
 import { createPdf } from "./create-pdf";
 import { type CityRow, createFakeCityFetch } from "./fake-city-data";
 import { matchOperatorFixtureResponse } from "./operator-fixtures";
-import { matchTelegramAndHpdListFixture } from "./telegram-fixtures";
 import { createMigratedDb, createSqliteD1Adapter } from "./sqlite-d1";
+import { matchTelegramAndHpdListFixture } from "./telegram-fixtures";
 
 function createDbWithOneBuilding(): DatabaseSync {
   const db = createMigratedDb();

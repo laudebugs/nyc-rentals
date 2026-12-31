@@ -9,7 +9,7 @@ import { dateInNewYork, type PipelineExecutionResult, runStatementChunks } from 
 
 export const NYC_ZIP3_PREFIXES = new Set(["100", "101", "102", "103", "104", "110", "111", "112", "113", "114", "116"]);
 
-export type ListerRole = "manager" | "broker" | "lister" | "owner" | "unknown";
+type ListerRole = "manager" | "broker" | "lister" | "owner" | "unknown";
 
 /** One listing as a source publishes it, before the shared fields (keys, dates, lifecycle) are added. */
 export interface IngestedListing {

@@ -13,7 +13,7 @@ const HEADLINE_RE = new RegExp(`^(.*?)(?:\\s+in\\s+(?:the\\s+)?(${BOROUGHS}))?(?
 const UNIT_BULLET_RE = /^(Studio|\d+\s*BR)\b(?:.*?\$([\d,]+)\/mo)?/i;
 
 /** One income-restricted re-rental alert, read from a post of the channel. */
-export interface RerentalAlert {
+interface RerentalAlert {
   listing: IngestedListing;
   buildingName: string | null;
   borough: string | null;
@@ -55,11 +55,13 @@ function splitBuildingName(location: string): { buildingName: string | null; add
   const aka = location.match(/^(.*?)\s+AKA\s+(.+)$/i);
   if (aka?.[1] && aka[2]) return { buildingName: aka[1].trim(), address: aka[2].trim() };
   // A location without a digit is a building name such as "J&J Tower", published without a street address.
-  return /\d/.test(location) ? { buildingName: null, address: location } : { buildingName: location, address: location };
+  return /\d/.test(location)
+    ? { buildingName: null, address: location }
+    : { buildingName: location, address: location };
 }
 
 /** Reads one post of @ReRentalAlert. Returns null for a post without a 🏠 headline or a 📍 location. */
-export function parseRerentalAlert(post: TelegramPost): RerentalAlert | null {
+function parseRerentalAlert(post: TelegramPost): RerentalAlert | null {
   const lines = (post.text ?? "")
     .split("\n")
     .map((line) => line.trim())

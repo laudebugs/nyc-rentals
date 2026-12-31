@@ -1,8 +1,7 @@
-import type { DatabaseSync } from "node:sqlite";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { stableId } from "../../src/worker/ingest/pipeline-helpers";
 import { runPipelineById } from "../../src/worker/ingest/runner";
-import { createMigratedDb, createSqliteD1Adapter } from "./sqlite-d1";
+import { useMigratedDb } from "./sqlite-d1";
 import { matchTelegramAndHpdListFixture, TELEGRAM_FIXTURE_URLS } from "./telegram-fixtures";
 
 const NOW_MS = Date.parse("2026-12-31T07:00:00Z");
@@ -16,20 +15,10 @@ function createStrictFetch(overrides: Record<string, () => Response> = {}): type
 }
 
 describe("Telegram channel and HPD list pipelines", () => {
-  let db: DatabaseSync;
-  let d1: D1Database;
-
-  beforeEach(() => {
-    db = createMigratedDb();
-    d1 = createSqliteD1Adapter(db);
-  });
-
-  afterEach(() => {
-    db.close();
-  });
+  const database = useMigratedDb();
 
   const listing = (key: string) =>
-    db
+    database.db
       .prepare(
         `SELECT address_raw, borough, zip, rent, beds, baths, lister_name, lister_contact, lister_role, apply_url,
                 date_listed, available_date, fees_as_stated, availability_tier
@@ -38,7 +27,7 @@ describe("Telegram channel and HPD list pipelines", () => {
       .get(key) as Record<string, unknown> | undefined;
 
   const pathway = (id: string) =>
-    db
+    database.db
       .prepare(
         `SELECT pathway_kind, project_name, address_raw, borough, open_now, waiting_list, rent_min, rent_max,
                 bed_sizes, lottery_url, nychdc_rerental, apply_email, apply_phone, is_mitchell_lama, is_housing_connect_pql
@@ -47,7 +36,11 @@ describe("Telegram channel and HPD list pipelines", () => {
       .get(id) as Record<string, unknown> | undefined;
 
   it("reads single-unit, multi-unit and on-hold re-rental alerts into listings and affordable pathways", async () => {
-    const run = await runPipelineById(d1, "telegram-rerentalalert", { trigger: "manual", fetchImpl: createStrictFetch(), nowMs: NOW_MS });
+    const run = await runPipelineById(database.d1, "telegram-rerentalalert", {
+      trigger: "manual",
+      fetchImpl: createStrictFetch(),
+      nowMs: NOW_MS,
+    });
     expect(run?.status).toBe("succeeded");
     expect(run?.recordsUpserted).toBe(3);
 
@@ -87,16 +80,24 @@ describe("Telegram channel and HPD list pipelines", () => {
   });
 
   it("closes re-rental alerts that have left the channel's recent pages", async () => {
-    db.exec(`
+    database.db.exec(`
       INSERT INTO affordable_pathways (pathway_id, pathway_kind, project_name, open_now, waiting_list, retrieved_on)
       VALUES ('tgr_old', 'telegram-rerental', 'Old alert', 1, 0, '2026-11-01');
     `);
-    await runPipelineById(d1, "telegram-rerentalalert", { trigger: "cron", fetchImpl: createStrictFetch(), nowMs: NOW_MS });
+    await runPipelineById(database.d1, "telegram-rerentalalert", {
+      trigger: "cron",
+      fetchImpl: createStrictFetch(),
+      nowMs: NOW_MS,
+    });
     expect(pathway("tgr_old")).toMatchObject({ open_now: 0, waiting_list: 0 });
   });
 
   it("reads @BrokerIrina's cross-street posts as Brooklyn broker listings", async () => {
-    const run = await runPipelineById(d1, "telegram-brokeririna", { trigger: "manual", fetchImpl: createStrictFetch(), nowMs: NOW_MS });
+    const run = await runPipelineById(database.d1, "telegram-brokeririna", {
+      trigger: "manual",
+      fetchImpl: createStrictFetch(),
+      nowMs: NOW_MS,
+    });
     expect(run?.status).toBe("succeeded");
     expect(listing("telegram-brokeririna:15318")).toMatchObject({
       address_raw: "Emmons Ave, Brooklyn",
@@ -119,7 +120,11 @@ describe("Telegram channel and HPD list pipelines", () => {
   });
 
   it("reads @aptforrentNY's bilingual posts with the broker's phone and the borough from the ZIP", async () => {
-    const run = await runPipelineById(d1, "telegram-aptforrentny", { trigger: "manual", fetchImpl: createStrictFetch(), nowMs: NOW_MS });
+    const run = await runPipelineById(database.d1, "telegram-aptforrentny", {
+      trigger: "manual",
+      fetchImpl: createStrictFetch(),
+      nowMs: NOW_MS,
+    });
     expect(run?.status).toBe("succeeded");
     expect(listing("telegram-aptforrentny:24602")).toMatchObject({
       address_raw: "McDonald Ave & Avenue P, Midwood, Brooklyn",
@@ -137,7 +142,11 @@ describe("Telegram channel and HPD list pipelines", () => {
   });
 
   it("refreshes HPD's firm lists with the importer's keys and keeps only role mailboxes", async () => {
-    const run = await runPipelineById(d1, "hpd-official-lists", { trigger: "manual", fetchImpl: createStrictFetch(), nowMs: NOW_MS });
+    const run = await runPipelineById(database.d1, "hpd-official-lists", {
+      trigger: "manual",
+      fetchImpl: createStrictFetch(),
+      nowMs: NOW_MS,
+    });
     expect(run?.status).toBe("succeeded");
     expect(run?.recordsUpserted).toBe(3);
     expect(pathway(stableId("mlm", "andrews building corp."))).toMatchObject({
@@ -163,10 +172,15 @@ describe("Telegram channel and HPD list pipelines", () => {
       [TELEGRAM_FIXTURE_URLS.pql]: () => new Response("Bad gateway", { status: 502 }),
       [mirror]: () => matchTelegramAndHpdListFixture(TELEGRAM_FIXTURE_URLS.pql) ?? new Response(null, { status: 404 }),
     });
-    const run = await runPipelineById(d1, "hpd-official-lists", { trigger: "manual", dryRun: true, fetchImpl, nowMs: NOW_MS });
+    const run = await runPipelineById(database.d1, "hpd-official-lists", {
+      trigger: "manual",
+      dryRun: true,
+      fetchImpl,
+      nowMs: NOW_MS,
+    });
     expect(run?.status).toBe("dry_run");
     expect(run?.recordsUpserted).toBe(3);
-    const count = db.prepare("SELECT COUNT(*) AS n FROM affordable_pathways").get() as { n: number };
+    const count = database.db.prepare("SELECT COUNT(*) AS n FROM affordable_pathways").get() as { n: number };
     expect(count.n).toBe(0);
   });
 });

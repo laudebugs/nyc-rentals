@@ -1,5 +1,11 @@
 import { decodeHtmlEntities } from "./html-text";
-import { fetchHtml, type PipelineHandler, runStatementChunks, type StandaloneFetch, stableId } from "./pipeline-helpers";
+import {
+  fetchHtml,
+  type PipelineHandler,
+  runStatementChunks,
+  type StandaloneFetch,
+  stableId,
+} from "./pipeline-helpers";
 
 const HPD_LISTS = [
   {
@@ -33,7 +39,7 @@ const ROLE_WORDS = [
   "property",
 ];
 
-export interface HpdListFirm {
+interface HpdListFirm {
   firmName: string;
   list: (typeof HPD_LISTS)[number]["list"];
   /** Null when the list gives none, or when every address it gives is a person's own mailbox. */
@@ -45,7 +51,10 @@ export interface HpdListFirm {
 
 function cleanText(html: string): string {
   const withoutTags = html.replace(/<\/?(sup|sub)\b[^>]*>/gi, "").replace(/<[^>]+>/g, " ");
-  return decodeHtmlEntities(withoutTags).replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
+  return decodeHtmlEntities(withoutTags)
+    .replace(/\u00a0/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function isRoleEmail(email: string): boolean {
@@ -59,7 +68,9 @@ function isRoleEmail(email: string): boolean {
 function readFaqBlocks(html: string): Array<{ firmName: string; answerHtml: string }> {
   const answers = new Map<string, string>();
   // Example: <div class="faq-answers" id="answer-12"> ... </div>, which holds <p> tags but no nested div.
-  for (const match of html.matchAll(/<div\b[^>]*class="[^"]*faq-answers[^"]*"[^>]*id="([^"]+)"[^>]*>([\s\S]*?)<\/div>/gi)) {
+  for (const match of html.matchAll(
+    /<div\b[^>]*class="[^"]*faq-answers[^"]*"[^>]*id="([^"]+)"[^>]*>([\s\S]*?)<\/div>/gi,
+  )) {
     if (match[1]) answers.set(match[1], match[2] ?? "");
   }
   const blocks: Array<{ firmName: string; answerHtml: string }> = [];
@@ -74,7 +85,9 @@ function readFaqBlocks(html: string): Array<{ firmName: string; answerHtml: stri
 /** Reads "<strong>Email:</strong> x" segments, split by line breaks, from the answer's labelled paragraph. */
 function readLabelledFields(answerHtml: string): Map<string, string[]> {
   const paragraphs = [...answerHtml.matchAll(/<p>([\s\S]*?)<\/p>/g)].map((match) => match[1] ?? "");
-  const labelled = paragraphs.find((paragraph) => /<strong>\s*(Email|Phone|Address)\s*:?\s*<\/strong>/i.test(paragraph));
+  const labelled = paragraphs.find((paragraph) =>
+    /<strong>\s*(Email|Phone|Address)\s*:?\s*<\/strong>/i.test(paragraph),
+  );
   const fields = new Map<string, string[]>();
   for (const segment of (labelled ?? answerHtml).split(/<br\s*\/?>/i)) {
     const label = segment.match(/<strong>\s*([A-Za-z]+)\s*:?\s*<\/strong>/i);
@@ -87,7 +100,7 @@ function readLabelledFields(answerHtml: string): Map<string, string[]> {
 }
 
 /** Reads one of the two official HPD lists. A page without any firm fails, because the page has changed. */
-export function parseHpdListPage(html: string, list: HpdListFirm["list"], sourceUrl: string): HpdListFirm[] {
+function parseHpdListPage(html: string, list: HpdListFirm["list"], sourceUrl: string): HpdListFirm[] {
   const blocks = readFaqBlocks(html);
   if (blocks.length === 0) throw new Error(`No firms found on ${sourceUrl}`);
   return blocks.map(({ firmName, answerHtml }) => {

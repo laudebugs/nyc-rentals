@@ -1,3 +1,4 @@
+import { NYC_ZIP3_PREFIXES } from "./listing-sync";
 import {
   extractBalancedJson,
   extractJsonLdBlocks,
@@ -11,7 +12,6 @@ import {
   syncOperatorListings,
   walkJson,
 } from "./operator-utils";
-import { NYC_ZIP3_PREFIXES } from "./listing-sync";
 import { fetchHtml, type PipelineHandler, stableId } from "./pipeline-helpers";
 
 const AVALON_URL = "https://new.avaloncommunities.com/new-york/new-york-city-apartments/";

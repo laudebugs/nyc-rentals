@@ -33,8 +33,18 @@ const RERENTAL_PAGE = [
 
 const IRINA_PAGE = [
   telegramPost("BrokerIrina", 15318, "2026-08-30T15:00:00+00:00", "3 bedroom, 1.5 bathroom on Emmons, $2500"),
-  telegramPost("BrokerIrina", 15319, "2026-08-31T15:00:00+00:00", "Room on Ocean pkwy and Neptune, $1000, bills are included"),
-  telegramPost("BrokerIrina", 15320, "2026-09-01T15:00:00+00:00", "2 bedroom, lower level, McDonald ave and ave Y, $1600"),
+  telegramPost(
+    "BrokerIrina",
+    15319,
+    "2026-08-31T15:00:00+00:00",
+    "Room on Ocean pkwy and Neptune, $1000, bills are included",
+  ),
+  telegramPost(
+    "BrokerIrina",
+    15320,
+    "2026-09-01T15:00:00+00:00",
+    "2 bedroom, lower level, McDonald ave and ave Y, $1600",
+  ),
 ].join("");
 
 const APT_PAGE = telegramPost(

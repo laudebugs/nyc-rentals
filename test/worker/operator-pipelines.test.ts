@@ -1,9 +1,8 @@
-import type { DatabaseSync } from "node:sqlite";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { extractBalancedJson, nextOccurrenceMmDd } from "../../src/worker/ingest/operator-utils";
 import { runPipelineById } from "../../src/worker/ingest/runner";
 import { matchOperatorFixtureResponse } from "./operator-fixtures";
-import { createMigratedDb, createSqliteD1Adapter } from "./sqlite-d1";
+import { useMigratedDb } from "./sqlite-d1";
 
 function createStrictOperatorFetch(): typeof fetch {
   return async function strictOperatorFetch(this: unknown, input) {
@@ -30,29 +29,19 @@ describe("Direct-operator utilities", () => {
 });
 
 describe("Five direct-operator Cron pipelines", () => {
-  let db: DatabaseSync;
-  let d1: D1Database;
-
-  beforeEach(() => {
-    db = createMigratedDb();
-    d1 = createSqliteD1Adapter(db);
-  });
-
-  afterEach(() => {
-    db.close();
-  });
+  const database = useMigratedDb();
 
   it("parses and upserts all five direct-operator sources with NYC filtering and operator-confirmed tier", async () => {
     const fetchImpl = createStrictOperatorFetch();
     const nowMs = Date.parse("2026-12-31T07:00:00Z");
 
     for (const id of ["avalonbay-communities", "rockrose", "related-rentals", "stonehenge-nyc", "udr"]) {
-      const run = await runPipelineById(d1, id, { trigger: "manual", fetchImpl, nowMs });
+      const run = await runPipelineById(database.d1, id, { trigger: "manual", fetchImpl, nowMs });
       expect(run?.status).toBe("succeeded");
       expect(run?.recordsUpserted).toBe(1);
     }
 
-    const avalon = db
+    const avalon = database.db
       .prepare(
         "SELECT borough, zip, rent, beds, sqft, available_date, available_immediate, availability_tier FROM listings WHERE listing_key = 'avalonbay-communities:AVB-NY026-001-711'",
       )
@@ -69,12 +58,12 @@ describe("Five direct-operator Cron pipelines", () => {
     });
 
     // Yonkers non-NYC unit must be filtered out
-    const yonkers = db
+    const yonkers = database.db
       .prepare("SELECT 1 FROM listings WHERE listing_key = 'avalonbay-communities:AVB-YONKERS-1'")
       .get();
     expect(yonkers).toBeUndefined();
 
-    const related = db
+    const related = database.db
       .prepare(
         "SELECT address_raw, borough, zip, rent, available_date FROM listings WHERE listing_key = 'related-rentals:31224'",
       )
@@ -87,7 +76,7 @@ describe("Five direct-operator Cron pipelines", () => {
       available_date: "2027-02-10",
     });
 
-    const udr = db
+    const udr = database.db
       .prepare(
         "SELECT borough, zip, rent, sqft, fees_as_stated FROM listings WHERE listing_key = 'udr:21-chelsea-72683'",
       )
@@ -102,7 +91,7 @@ describe("Five direct-operator Cron pipelines", () => {
   });
 
   it("closes missing listings on full-pass operators while preserving unseen listings on partial-pass operators", async () => {
-    db.exec(`
+    database.db.exec(`
       INSERT INTO listings (
         listing_key, platform_id, platform_listing_id, listing_url, address_raw, borough,
         rent, beds, lister_role, availability_tier, status, first_seen, last_seen, episode_count
@@ -115,18 +104,18 @@ describe("Five direct-operator Cron pipelines", () => {
     const fetchImpl = createStrictOperatorFetch();
     const nowMs = Date.parse("2026-12-31T07:00:00Z");
 
-    const rockroseRun = await runPipelineById(d1, "rockrose", { trigger: "cron", fetchImpl, nowMs });
+    const rockroseRun = await runPipelineById(database.d1, "rockrose", { trigger: "cron", fetchImpl, nowMs });
     expect(rockroseRun?.status).toBe("succeeded");
 
-    const closed = db
+    const closed = database.db
       .prepare("SELECT status, off_market_date FROM listings WHERE listing_key = 'rockrose:old-99'")
       .get() as { status: string; off_market_date: string | null };
     expect(closed).toEqual({ status: "off-market", off_market_date: "2026-12-31" });
 
-    const stonehengeRun = await runPipelineById(d1, "stonehenge-nyc", { trigger: "cron", fetchImpl, nowMs });
+    const stonehengeRun = await runPipelineById(database.d1, "stonehenge-nyc", { trigger: "cron", fetchImpl, nowMs });
     expect(stonehengeRun?.status).toBe("succeeded");
 
-    const preserved = db
+    const preserved = database.db
       .prepare("SELECT status, off_market_date FROM listings WHERE listing_key = 'stonehenge-nyc:unseen-page-2'")
       .get() as { status: string; off_market_date: string | null };
     expect(preserved).toEqual({ status: "active", off_market_date: null });
@@ -134,7 +123,7 @@ describe("Five direct-operator Cron pipelines", () => {
 
   it("leaves listings unchanged during dry runs", async () => {
     const fetchImpl = createStrictOperatorFetch();
-    const run = await runPipelineById(d1, "avalonbay-communities", {
+    const run = await runPipelineById(database.d1, "avalonbay-communities", {
       trigger: "manual",
       dryRun: true,
       fetchImpl,
@@ -142,12 +131,12 @@ describe("Five direct-operator Cron pipelines", () => {
     });
     expect(run?.status).toBe("dry_run");
     expect(run?.recordsUpserted).toBe(1);
-    const count = (db.prepare("SELECT COUNT(*) AS n FROM listings").get() as { n: number }).n;
+    const count = (database.db.prepare("SELECT COUNT(*) AS n FROM listings").get() as { n: number }).n;
     expect(count).toBe(0);
   });
 
   it("aborts full-pass closure when upstream drops more than half of active listings", async () => {
-    db.exec(`
+    database.db.exec(`
       INSERT INTO listings (
         listing_key, platform_id, platform_listing_id, listing_url, address_raw, borough,
         rent, beds, lister_role, availability_tier, status, first_seen, last_seen, episode_count
@@ -158,7 +147,7 @@ describe("Five direct-operator Cron pipelines", () => {
         ('rockrose:c', 'rockrose', 'c', 'https://rockrose.com/listing/c/', '110 Horatio St', 'Manhattan', 4700, 1, 'manager', 'operator-confirmed', 'active', '2026-12-20', '2026-12-30', 1);
     `);
 
-    const run = await runPipelineById(d1, "rockrose", {
+    const run = await runPipelineById(database.d1, "rockrose", {
       trigger: "cron",
       fetchImpl: createStrictOperatorFetch(),
       nowMs: Date.parse("2026-12-31T07:00:00Z"),
@@ -166,7 +155,9 @@ describe("Five direct-operator Cron pipelines", () => {
     expect(run?.status).toBe("failed");
 
     const stillActive = (
-      db.prepare("SELECT COUNT(*) AS n FROM listings WHERE platform_id = 'rockrose' AND status = 'active'").get() as {
+      database.db
+        .prepare("SELECT COUNT(*) AS n FROM listings WHERE platform_id = 'rockrose' AND status = 'active'")
+        .get() as {
         n: number;
       }
     ).n;

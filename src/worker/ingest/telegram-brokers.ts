@@ -60,9 +60,15 @@ function normaliseStreet(part: string): string {
 }
 
 function normaliseIrinaLocation(location: string): string {
-  const cleaned = location.trim().replace(/^,+|,+$/g, "").trim();
+  const cleaned = location
+    .trim()
+    .replace(/^,+|,+$/g, "")
+    .trim();
   if (IRINA_NEIGHBOURHOODS.has(cleaned.toLowerCase())) return cleaned.split(/\s+/).map(titleWord).join(" ");
-  return cleaned.split(/\s+and\s+/i).map(normaliseStreet).join(" and ");
+  return cleaned
+    .split(/\s+and\s+/i)
+    .map(normaliseStreet)
+    .join(" and ");
 }
 
 /** Amenity notes such as "With parking and terrace", which the research corpus files as stated fees. */
@@ -82,7 +88,7 @@ function readIrinaNote(line: string): { note: string | null; rest: string } {
  * Reads one post of @BrokerIrina, such as "3 bedroom, 1.5 bathroom on Emmons, $2500". Every post is in Brooklyn and
  * names a cross-street, never a house number. Returns null for a post without a location.
  */
-export function parseBrokerIrinaPost(post: TelegramPost): IngestedListing | null {
+function parseBrokerIrinaPost(post: TelegramPost): IngestedListing | null {
   if (!post.text) return null;
   const { note, rest } = readIrinaNote(post.text.replace(/\s+/g, " ").trim());
   const rentMatch = rest.match(/(?:,?\s*for)?\s*\$\s*([\d,]+)(?:\s*\/\s*month)?\s*\.?\s*$/);
@@ -144,7 +150,7 @@ function readAptRent(text: string): { rent: number | null; fees: string | null }
  * Reads one bilingual post of @aptforrentNY, whose lines start with emoji: 🏠 size ("1 Бедрум"), 📍 cross-streets,
  * "район <neighbourhood> ZIP <zip>", 💸 rent, and the broker's phone. Returns null for a post without a 📍 line.
  */
-export function parseAptForRentNyPost(post: TelegramPost): IngestedListing | null {
+function parseAptForRentNyPost(post: TelegramPost): IngestedListing | null {
   const text = post.text;
   const locationLine = text?.split("\n").find((line) => line.includes("📍"));
   const street = locationLine

@@ -28,5 +28,7 @@ export function decodeHtmlEntities(text: string): string {
 /** Plain text of an HTML fragment: line breaks kept as `\n`, other tags dropped, entities decoded. */
 export function htmlFragmentToText(html: string): string {
   const withBreaks = html.replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "");
-  return decodeHtmlEntities(withBreaks).replace(/\u00a0/g, " ").trim();
+  return decodeHtmlEntities(withBreaks)
+    .replace(/\u00a0/g, " ")
+    .trim();
 }
