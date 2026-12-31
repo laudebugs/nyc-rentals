@@ -36,6 +36,7 @@
   max-width: 280px;
 }
 /* Room for a name, its details and its tag, wider than the box itself. */
+.wide-list .float,
 .address-search .float {
   min-width: min(440px, calc(100vw - 32px));
 }
@@ -403,15 +404,6 @@
   align-items: start;
   margin-top: 16px;
 }
-.page-split:has(.below-map) {
-  grid-template-rows: auto 1fr;
-}
-.page-split > .below-map {
-  grid-column: 2;
-}
-.page-split > :first-child:not(:only-child) {
-  grid-row: 1 / span 2;
-}
 .page-split .map-frame {
   height: 430px;
 }
@@ -435,7 +427,7 @@
 }
 .building-row.opportunity {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 120px 200px 170px;
+  grid-template-columns: minmax(0, 1fr) 120px 190px 190px;
   gap: 4px 16px;
   align-items: start;
   padding: 11px 0 12px;
@@ -519,7 +511,7 @@
     flex-direction: column;
     align-items: stretch;
   }
-  .page-split > aside:not(.below-map) {
+  .page-split > aside {
     order: -1;
   }
   .page-split .map-frame {
@@ -528,7 +520,7 @@
   .building-row.opportunity {
     grid-template-columns: minmax(0, 1fr) auto;
   }
-  .opportunity > :first-child {
+  .opportunity > :is(:first-child, .tag) {
     grid-column: 1 / -1;
   }
   .manager-row {
@@ -609,6 +601,93 @@
 }
 .city-pages li {
   padding: 6px 0;
+}
+
+/* The button stands level with the box and not with its label. */
+.place-field {
+  display: grid;
+  grid-template-columns: 220px auto;
+  align-items: end;
+  gap: 6px 8px;
+}
+.place-field > [role="alert"] {
+  grid-column: 1 / -1;
+  max-width: 270px;
+}
+/* The words, the filters and the map stay while the list scrolls. A low window scrolls as a whole instead. */
+@media (min-width: 901px) and (min-height: 620px) {
+  .app-page:has(> .affordable) {
+    height: 100dvh;
+  }
+  .affordable {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .app-page > .affordable {
+    padding-bottom: 12px;
+  }
+  .affordable > .page-split {
+    flex: 1;
+    min-height: 0;
+    margin-top: 0;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+  }
+  /* The side space holds the focus frame of a row, which is wider than its words. */
+  .affordable-list {
+    overflow-y: auto;
+    margin-inline: -8px;
+    padding-inline: 8px;
+  }
+  .affordable > .page-split > aside {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .affordable > .page-split .map-frame {
+    flex: 1;
+    height: auto;
+  }
+}
+@media (min-width: 901px) {
+  .affordable > .page-split {
+    gap: 24px 32px;
+  }
+  .page-split[data-map="large"] {
+    grid-template-columns: minmax(330px, 420px) minmax(0, 1fr);
+  }
+  [data-map="large"] .building-row.opportunity {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  [data-map="large"] .opportunity > :is(:first-child, .tag) {
+    grid-column: 1 / -1;
+  }
+}
+/* On a phone the map stays at the top while the list goes by. */
+@media (max-width: 900px) {
+  .affordable > .page-split > aside {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: var(--paper);
+    border-bottom: 1px solid var(--ink);
+    padding-bottom: 8px;
+  }
+  .affordable > .page-split .map-frame {
+    height: 34dvh;
+    min-height: 200px;
+  }
+  .affordable > .page-split[data-map="large"] .map-frame {
+    height: 64dvh;
+  }
+  .affordable .opportunity {
+    scroll-margin-top: 60dvh;
+  }
+  .place-field {
+    grid-template-columns: minmax(0, 1fr) auto;
+    width: 100%;
+  }
 }
 
 /* The meaning of a term: the "i" beside a label, and the page of all terms. */

@@ -11,15 +11,21 @@ interface AmountFieldProps {
   per?: "month" | "year";
 }
 
+/** Smaller numbers are the start of a longer one, as in "35" on the way to 3,500. They must not filter yet. */
+const atLeast = (lowest: number, read: (text: string) => number | null) => (text: string) => {
+  const amount = read(text);
+  return amount !== null && amount >= lowest ? amount : null;
+};
+
 const KINDS = {
   month: {
     suggest: (text: string) => suggestNumbers(text, RENTS),
-    read: readRent,
+    read: atLeast(100, readRent),
     errorText: "Write a monthly rent, like 3500 or 3.5k.",
   },
   year: {
     suggest: (text: string) => suggestNumbers(text, INCOMES),
-    read: readIncome,
+    read: atLeast(1000, readIncome),
     errorText: "Write a yearly income, like 45000 or 45k.",
   },
 };
