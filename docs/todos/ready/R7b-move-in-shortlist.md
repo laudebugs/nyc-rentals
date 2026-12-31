@@ -25,8 +25,8 @@ Add a local-first Move-In Shortlist so renters planning a move months ahead can 
 **In scope:**
 - Typed `localStorage` store (`src/web/state/shortlist.ts`) with schema validation and corrupt-payload recovery.
 - Save/unsave button in `BuildingDrawer` and `BuildingList`.
-- `ShortlistPanel.tsx`: groups saved buildings by target move-in month and shows each building's upcoming `availableDate`/`moveOutDate` count alongside borough YoY rent-trend and seasonality hints (from `/api/meta`). Tracks managing-agent outreach (`Interested`, `Contacted`, `Replied`, `Toured`), personal notes, and CSV export.
-- `ComparePanel.tsx`: compares up to four saved homes side by side on rent, fees, size, walk to transit, elevator, building record, and contact. A missing value reads "Not stated".
+- `ShortlistPanel.tsx`: groups saved buildings by target move-in month and shows upcoming `availableDate`/`moveOutDate` counts alongside neighborhood "Best Month to Move" seasonality and YoY rent-trend hints. Tracks managing-agent outreach (`Interested`, `Contacted`, `Replied`, `Toured`), personal notes, and CSV export.
+- `ComparePanel.tsx`: compares up to four saved homes side by side on rent, fees, qualification policy (income multiple, guarantor rules, pet policy), size, floor count, walk to transit, elevator, building record, and contact. Missing values read "Not stated".
 
 **Out of scope:**
 - Cloud sync or user accounts, automated reminders.
@@ -61,7 +61,7 @@ Add a local-first Move-In Shortlist so renters planning a move months ahead can 
 
 ## Tests
 
-- Unit tests for `shortlist.ts` CRUD, corrupt-storage recovery, and CSV escaping.
+- Unit tests for `shortlist.ts` CRUD, corrupt-storage recovery, CSV escaping, and `ComparePanel` qualification-policy rows (missing values render "Not stated").
 
 ## Verification
 
