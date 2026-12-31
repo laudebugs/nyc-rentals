@@ -1,36 +1,61 @@
-import type { AdminOverviewResponse } from "../../shared/types";
+import type { AdminOverviewResponse, MetaResponse } from "../../shared/types";
 import { type AdminAccessEnv, verifyAdminAccess } from "../admin/access";
-import { mapPipelineRow, mapRunRow, runPipelineById } from "../ingest/runner";
-import { badRequest, jsonResponse, notFound, parseOptionalIntParam } from "./http";
-import { nullableString } from "./query-helpers";
+import { mapPipelineRow, mapRunRow, parseJsonObject, runPipelineById } from "../ingest/runner";
+import { badRequest, jsonResponse, notFound, parseOptionalEnumParam, parseOptionalIntParam } from "./http";
 
 export interface AdminRouteEnv extends AdminAccessEnv {
-  DB: D1Database;
+  DB?: D1Database;
 }
 
-const MAX_RUNS_LIMIT = 100;
+const VALID_RUN_STATUSES = new Set(["running", "succeeded", "failed", "dry_run"]);
 const DEFAULT_RUNS_LIMIT = 30;
+const MAX_RUNS_LIMIT = 100;
+
+function adminMethodNotAllowed(allow: string, omitBody: boolean): Response {
+  return jsonResponse(
+    { error: "Method not allowed" },
+    { status: 405, omitBody, cacheControl: "no-store", headers: { allow } },
+  );
+}
+
+function isCrossSiteMutation(request: Request): boolean {
+  const secFetchSite = request.headers.get("sec-fetch-site")?.toLowerCase();
+  if (secFetchSite && secFetchSite !== "same-origin" && secFetchSite !== "same-site" && secFetchSite !== "none") {
+    return true;
+  }
+  const origin = request.headers.get("origin");
+  if (!origin) return false;
+  try {
+    return new URL(origin).origin !== new URL(request.url).origin;
+  } catch {
+    return true;
+  }
+}
 
 async function handleOverview(
   db: D1Database,
   operator: { email: string; authMode: "cloudflare-access" | "local-dev" },
   omitBody: boolean,
 ): Promise<Response> {
-  const [pipelineRows, runRows, sourceRows] = await Promise.all([
+  const [pipelinesRes, runsRes, sourcesRes] = await Promise.all([
     db.prepare("SELECT * FROM ingestion_pipelines ORDER BY pipeline_id ASC").all<Record<string, unknown>>(),
-    db.prepare("SELECT * FROM ingestion_runs ORDER BY started_at DESC LIMIT 30").all<Record<string, unknown>>(),
-    db.prepare("SELECT * FROM data_sources ORDER BY source_id ASC").all<Record<string, unknown>>(),
+    db
+      .prepare("SELECT * FROM ingestion_runs ORDER BY started_at DESC LIMIT ?")
+      .bind(DEFAULT_RUNS_LIMIT)
+      .all<Record<string, unknown>>(),
+    db
+      .prepare(
+        `SELECT source_id AS sourceId, name, source_url AS sourceUrl,
+                record_count AS recordCount, retrieved_on AS retrievedOn
+         FROM data_sources
+         ORDER BY retrieved_on DESC, source_id ASC`,
+      )
+      .all<MetaResponse["sources"][number]>(),
   ]);
 
-  const pipelines = (pipelineRows.results ?? []).map(mapPipelineRow);
-  const recentRuns = (runRows.results ?? []).map(mapRunRow);
-  const sources = (sourceRows.results ?? []).map((row) => ({
-    sourceId: String(row.source_id),
-    name: String(row.name),
-    sourceUrl: nullableString(row.source_url),
-    recordCount: Number(row.record_count ?? 0),
-    retrievedOn: String(row.retrieved_on),
-  }));
+  const pipelines = (pipelinesRes.results ?? []).map(mapPipelineRow);
+  const recentRuns = (runsRes.results ?? []).map(mapRunRow);
+  const sources = sourcesRes.results ?? [];
 
   const payload: AdminOverviewResponse = {
     operator,
@@ -39,37 +64,40 @@ async function handleOverview(
       enabledPipelines: pipelines.filter((p) => p.enabled).length,
       failingPipelines: pipelines.filter((p) => p.lastStatus === "failed").length,
       neverRunPipelines: pipelines.filter((p) => p.lastRunAt === null).length,
-      totalSourceRecords: sources.reduce((sum, s) => sum + s.recordCount, 0),
+      totalSourceRecords: sources.reduce((sum, src) => sum + (src.recordCount ?? 0), 0),
     },
     pipelines,
     recentRuns,
     sources,
   };
+
   return jsonResponse(payload, { omitBody, cacheControl: "no-store" });
 }
 
-async function handleRunsList(request: Request, db: D1Database, omitBody: boolean): Promise<Response> {
-  const params = new URL(request.url).searchParams;
-  const limit = parseOptionalIntParam(params, "limit", { min: 1, max: MAX_RUNS_LIMIT });
-  if (!limit.ok) return badRequest(limit.error, omitBody);
+async function handleRunsList(db: D1Database, url: URL, omitBody: boolean): Promise<Response> {
+  const pipelineId = url.searchParams.get("pipeline_id")?.trim() || null;
+  const statusParsed = parseOptionalEnumParam(url.searchParams, "status", VALID_RUN_STATUSES);
+  if (!statusParsed.ok) return badRequest(statusParsed.error, omitBody);
 
-  const pipelineId = params.get("pipelineId")?.trim() || null;
-  const status = params.get("status")?.trim().toLowerCase() || null;
+  const limitParsed = parseOptionalIntParam(url.searchParams, "limit", { min: 1, max: MAX_RUNS_LIMIT });
+  if (!limitParsed.ok) return badRequest(limitParsed.error, omitBody);
+  const limit = limitParsed.value ?? DEFAULT_RUNS_LIMIT;
+
   const clauses: string[] = [];
   const binds: unknown[] = [];
-
   if (pipelineId) {
     clauses.push("pipeline_id = ?");
     binds.push(pipelineId);
   }
-  if (status) {
+  if (statusParsed.value) {
     clauses.push("status = ?");
-    binds.push(status);
+    binds.push(statusParsed.value);
   }
+
   const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : "";
   const rows = await db
     .prepare(`SELECT * FROM ingestion_runs ${whereSql} ORDER BY started_at DESC LIMIT ?`)
-    .bind(...binds, limit.value ?? DEFAULT_RUNS_LIMIT)
+    .bind(...binds, limit)
     .all<Record<string, unknown>>();
 
   return jsonResponse({ runs: (rows.results ?? []).map(mapRunRow) }, { omitBody, cacheControl: "no-store" });
@@ -78,111 +106,114 @@ async function handleRunsList(request: Request, db: D1Database, omitBody: boolea
 async function readJsonBody(request: Request): Promise<Record<string, unknown> | null> {
   const text = await request.text();
   if (!text.trim()) return {};
-  try {
-    const parsed = JSON.parse(text);
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : null;
-  } catch {
-    return null;
-  }
+  return parseJsonObject(text);
 }
 
-/**
- * Handles `/api/admin/*` routes after verifying Cloudflare Access authentication.
- */
+async function handleTriggerPipeline(
+  db: D1Database,
+  pipelineId: string,
+  request: Request,
+  adminEmail: string,
+  fetchImpl?: typeof fetch,
+): Promise<Response> {
+  const body = await readJsonBody(request);
+  if (body === null) return badRequest("Invalid JSON request body");
+  const dryRun = body.dryRun === true;
+  const run = await runPipelineById(db, pipelineId, {
+    trigger: "manual",
+    triggeredBy: adminEmail,
+    dryRun,
+    fetchImpl,
+  });
+  if (!run) return notFound("Pipeline not found", { pipelineId });
+  return jsonResponse({ run }, { status: run.status === "failed" ? 502 : 200, cacheControl: "no-store" });
+}
+
+async function handleTogglePipeline(db: D1Database, pipelineId: string, request: Request): Promise<Response> {
+  const body = await readJsonBody(request);
+  if (body === null || typeof body.enabled !== "boolean") {
+    return badRequest("Invalid JSON body: expected boolean 'enabled'");
+  }
+
+  const existing = await db
+    .prepare("SELECT pipeline_id FROM ingestion_pipelines WHERE pipeline_id = ?")
+    .bind(pipelineId)
+    .first<{ pipeline_id: string }>();
+  if (!existing) return notFound("Pipeline not found", { pipelineId });
+
+  await db
+    .prepare("UPDATE ingestion_pipelines SET enabled = ? WHERE pipeline_id = ?")
+    .bind(body.enabled ? 1 : 0, pipelineId)
+    .run();
+
+  const updated = await db
+    .prepare("SELECT * FROM ingestion_pipelines WHERE pipeline_id = ?")
+    .bind(pipelineId)
+    .first<Record<string, unknown>>();
+  return jsonResponse({ pipeline: updated ? mapPipelineRow(updated) : null }, { cacheControl: "no-store" });
+}
+
 export async function handleAdminRoute(
   request: Request,
   env: AdminRouteEnv,
-  options: { fetchImpl?: typeof fetch; nowMs?: number } = {},
+  options: { fetchImpl?: typeof fetch } = {},
 ): Promise<Response> {
-  const auth = await verifyAdminAccess(request, env, options);
+  const url = new URL(request.url);
   const omitBody = request.method === "HEAD";
+  const auth = await verifyAdminAccess(request, env, { fetchImpl: options.fetchImpl });
   if (!auth.ok) {
     return jsonResponse({ error: auth.error }, { status: auth.status, omitBody, cacheControl: "no-store" });
   }
+  if (!env.DB) {
+    return jsonResponse({ error: "Database unavailable" }, { status: 503, omitBody, cacheControl: "no-store" });
+  }
 
-  const { pathname } = new URL(request.url);
-  const isRead = request.method === "GET" || omitBody;
+  const path = url.pathname;
+  const isRead = request.method === "GET" || request.method === "HEAD";
 
-  if (pathname === "/api/admin/overview") {
-    if (!isRead)
-      return jsonResponse(
-        { error: "Method not allowed" },
-        { status: 405, headers: { allow: "GET, HEAD" }, cacheControl: "no-store" },
-      );
+  if (!isRead && isCrossSiteMutation(request)) {
+    return jsonResponse({ error: "Cross-site mutation rejected" }, { status: 403, omitBody, cacheControl: "no-store" });
+  }
+
+  if (path === "/api/admin/overview") {
+    if (!isRead) {
+      return adminMethodNotAllowed("GET, HEAD", omitBody);
+    }
     return handleOverview(env.DB, { email: auth.email, authMode: auth.authMode }, omitBody);
   }
 
-  if (pathname === "/api/admin/pipelines") {
-    if (!isRead)
-      return jsonResponse(
-        { error: "Method not allowed" },
-        { status: 405, headers: { allow: "GET, HEAD" }, cacheControl: "no-store" },
-      );
-    const rows = await env.DB.prepare("SELECT * FROM ingestion_pipelines ORDER BY pipeline_id ASC").all<
+  if (path === "/api/admin/pipelines") {
+    if (!isRead) {
+      return adminMethodNotAllowed("GET, HEAD", omitBody);
+    }
+    const res = await env.DB.prepare("SELECT * FROM ingestion_pipelines ORDER BY pipeline_id ASC").all<
       Record<string, unknown>
     >();
-    return jsonResponse(
-      { pipelines: (rows.results ?? []).map(mapPipelineRow) },
-      { omitBody, cacheControl: "no-store" },
-    );
+    return jsonResponse({ pipelines: (res.results ?? []).map(mapPipelineRow) }, { omitBody, cacheControl: "no-store" });
   }
 
-  if (pathname === "/api/admin/runs") {
-    if (!isRead)
-      return jsonResponse(
-        { error: "Method not allowed" },
-        { status: 405, headers: { allow: "GET, HEAD" }, cacheControl: "no-store" },
-      );
-    return handleRunsList(request, env.DB, omitBody);
+  if (path === "/api/admin/runs") {
+    if (!isRead) {
+      return adminMethodNotAllowed("GET, HEAD", omitBody);
+    }
+    return handleRunsList(env.DB, url, omitBody);
   }
 
-  const runMatch = /^\/api\/admin\/pipelines\/([a-z0-9-]+)\/run$/.exec(pathname);
-  if (runMatch) {
+  const runMatch = path.match(/^\/api\/admin\/pipelines\/([a-z0-9-]+)\/run$/);
+  if (runMatch?.[1]) {
     if (request.method !== "POST") {
-      return jsonResponse(
-        { error: "Method not allowed" },
-        { status: 405, headers: { allow: "POST" }, cacheControl: "no-store" },
-      );
+      return adminMethodNotAllowed("POST", omitBody);
     }
-    const body = await readJsonBody(request);
-    if (body === null) return badRequest("Invalid JSON request body");
-    const dryRun = body.dryRun === true;
-    const run = await runPipelineById(env.DB, runMatch[1] as string, {
-      trigger: "manual",
-      triggeredBy: auth.email,
-      dryRun,
-      fetchImpl: options.fetchImpl,
-    });
-    if (!run) return notFound("Pipeline not found", { pipelineId: runMatch[1] });
-    return jsonResponse({ run }, { status: 200, cacheControl: "no-store" });
+    return handleTriggerPipeline(env.DB, runMatch[1], request, auth.email, options.fetchImpl);
   }
 
-  const toggleMatch = /^\/api\/admin\/pipelines\/([a-z0-9-]+)$/.exec(pathname);
-  if (toggleMatch) {
+  const toggleMatch = path.match(/^\/api\/admin\/pipelines\/([a-z0-9-]+)$/);
+  if (toggleMatch?.[1]) {
     if (request.method !== "PATCH") {
-      return jsonResponse(
-        { error: "Method not allowed" },
-        { status: 405, headers: { allow: "PATCH" }, cacheControl: "no-store" },
-      );
+      return adminMethodNotAllowed("PATCH", omitBody);
     }
-    const body = await readJsonBody(request);
-    if (!body || typeof body.enabled !== "boolean") {
-      return badRequest("Expected JSON body with boolean `enabled` field");
-    }
-    const pipelineId = toggleMatch[1] as string;
-    const existing = await env.DB.prepare("SELECT * FROM ingestion_pipelines WHERE pipeline_id = ?")
-      .bind(pipelineId)
-      .first<Record<string, unknown>>();
-    if (!existing) return notFound("Pipeline not found", { pipelineId });
-
-    await env.DB.prepare("UPDATE ingestion_pipelines SET enabled = ? WHERE pipeline_id = ?")
-      .bind(body.enabled ? 1 : 0, pipelineId)
-      .run();
-    const updated = await env.DB.prepare("SELECT * FROM ingestion_pipelines WHERE pipeline_id = ?")
-      .bind(pipelineId)
-      .first<Record<string, unknown>>();
-    return jsonResponse({ pipeline: updated ? mapPipelineRow(updated) : null }, { cacheControl: "no-store" });
+    return handleTogglePipeline(env.DB, toggleMatch[1], request);
   }
 
-  return notFound("Not found", { path: pathname }, omitBody);
+  return notFound("Unknown admin API route", { path }, omitBody);
 }

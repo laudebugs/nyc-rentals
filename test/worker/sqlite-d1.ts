@@ -24,5 +24,12 @@ export function createSqliteD1Adapter(db: DatabaseSync): D1Database {
       };
       return stmt;
     },
+    async batch(statements: D1PreparedStatement[]) {
+      const results = [];
+      for (const stmt of statements) {
+        results.push(await stmt.run());
+      }
+      return results;
+    },
   } as unknown as D1Database;
 }

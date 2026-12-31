@@ -14,7 +14,7 @@
 
 ## Goal
 
-Build the `/admin` monitoring dashboard (protected behind Cloudflare Access with Google authentication) so the owner can inspect data freshness, view pipeline run history and errors, toggle schedules, and trigger dry-run or live runs on demand.
+Build the `/admin` monitoring dashboard behind Cloudflare Access (Google authentication) so the owner can inspect data freshness, review run history and errors, toggle schedules, and trigger dry-run or live runs.
 
 ## Context
 
@@ -25,13 +25,13 @@ Build the `/admin` monitoring dashboard (protected behind Cloudflare Access with
 
 **In scope:**
 - Route `src/routes/admin.tsx` and page `src/web/pages/AdminPage.tsx` built with the repository's shared component library (`AppPage`, `PageHead`, `FactStrip`, `Notice`, `Button`, `Chips`, `BusyLine`, `Toast`).
-- Pipeline status table showing cadence, last status, last run time, duration, upserted count, next due time, Enable/Disable toggle, Dry Run button, and Run Now button.
+- Pipeline status table showing schedule and last-run columns (cadence, status, run time, duration, upserted count, next due) alongside Enable/Disable, Dry Run, and Run Now controls.
 - Dataset freshness table sourced from `data_sources` (`/api/admin/overview`).
 - Recent run history table with status filter (`all` / `succeeded` / `failed`) and expandable error messages.
-- Signed-in operator identity banner (from Cloudflare Access email claim) and clear unauthorized state if accessed without Access auth.
+- Banner showing the signed-in operator's email (from the Cloudflare Access email claim) and an unauthorized state when no Access JWT is present.
 
 **Out of scope:**
-- Modifying D1 records directly from the browser, user management (handled in Cloudflare Zero Trust).
+- Direct D1 record editing from the browser and user management (handled in Cloudflare Zero Trust).
 
 ## Target files
 
@@ -53,14 +53,14 @@ Build the `/admin` monitoring dashboard (protected behind Cloudflare Access with
 
 | Input | Expected |
 |---|---|
-| `/api/admin/overview` returns `401` or `403` | Shows clear Access authentication notice without crashing |
+| `/api/admin/overview` returns `401` or `403` | Shows an Access authentication notice without crashing |
 | Pipeline run fails on Run Now | Shows error toast and refreshes run history with error details |
 | Zero runs recorded yet | Shows empty-state guidance with working Run Now / Dry Run controls |
 
 ## Acceptance criteria
 
 - `/admin` renders pipeline health, dataset freshness, and run history using the repo's design tokens and shared components.
-- Triggering Run Now, Dry Run, or Enable/Disable updates state cleanly and refreshes the dashboard.
+- Triggering Run Now, Dry Run, or Enable/Disable updates state and refreshes the dashboard.
 
 ## Tests
 

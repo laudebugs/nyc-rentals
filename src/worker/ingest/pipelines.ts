@@ -1,8 +1,10 @@
+import { SPATIAL_BUCKET_SCALE } from "../api/query-helpers";
+
 interface PipelineExecutionContext {
   db: D1Database;
   fetchImpl: typeof fetch;
-  dryRun: boolean;
   cursor: Record<string, unknown> | null;
+  dryRun: boolean;
   nowIso: string;
 }
 
@@ -11,443 +13,670 @@ interface PipelineExecutionResult {
   recordsUpserted: number;
   recordsSkipped: number;
   nextCursor: Record<string, unknown> | null;
-  meta?: Record<string, unknown>;
+  summary: string;
+  sourceTable: string;
+  sourceTitle: string;
+  sourceUrl: string;
 }
 
 type PipelineHandler = (ctx: PipelineExecutionContext) => Promise<PipelineExecutionResult>;
 
-const BORO_NAMES: Record<string, string> = {
-  MN: "Manhattan",
-  MANHATTAN: "Manhattan",
-  BK: "Brooklyn",
-  BROOKLYN: "Brooklyn",
-  QN: "Queens",
-  QUEENS: "Queens",
-  BX: "Bronx",
-  BRONX: "Bronx",
-  "THE BRONX": "Bronx",
-  SI: "Staten Island",
-  "STATEN ISLAND": "Staten Island",
-};
+const NYCHDC_RERENTALS_URL = "https://www.nychdc.com/find-re-rentals";
+const HOUSING_CONNECT_URL = "https://data.cityofnewyork.us/resource/vy5i-a666.json?$limit=250";
+const CITIBIKE_GBFS_URL = "https://gbfs.citibikenyc.com/gbfs/en/station_information.json";
+const HPD_VIOLATIONS_BASE = "https://data.cityofnewyork.us/resource/wvxf-dwi5.json";
+const HPD_HEAT_BASE = "https://data.cityofnewyork.us/resource/ygpa-z7cr.json";
+const HPD_BEDBUGS_BASE = "https://data.cityofnewyork.us/resource/wz6d-d3jb.json";
+const ACRIS_MASTER_BASE = "https://data.cityofnewyork.us/resource/bnx9-e6tj.json";
+const ACRIS_LEGALS_BASE = "https://data.cityofnewyork.us/resource/8h5j-fqxa.json";
 
-const BORO_TO_CODE: Record<string, string> = {
-  1: "1",
-  2: "2",
-  3: "3",
-  4: "4",
-  5: "5",
-  MN: "1",
-  MANHATTAN: "1",
-  BX: "2",
-  BRONX: "2",
-  "THE BRONX": "2",
-  BK: "3",
-  BROOKLYN: "3",
-  QN: "4",
-  QUEENS: "4",
-  SI: "5",
-  "STATEN ISLAND": "5",
-};
-
-const NYCHDC_ENDPOINT = "https://www.nychdc.com/api/re-rentals";
-const HOUSING_CONNECT_ENDPOINT = "https://data.cityofnewyork.us/resource/vy5i-a666.json";
-const CITIBIKE_GBFS_ENDPOINT = "https://gbfs.citibikenyc.com/gbfs/en/station_information.json";
-const HPD_VIOLATIONS_ENDPOINT = "https://data.cityofnewyork.us/resource/wvxf-dwi5.json";
-const ACRIS_MASTER_ENDPOINT = "https://data.cityofnewyork.us/resource/bnx9-e6tj.json";
-const ACRIS_LEGALS_ENDPOINT = "https://data.cityofnewyork.us/resource/8h5j-fqxa.json";
-const MAX_NYCHDC_PAGES = 10;
 const WORKER_BATCH_LIMIT = 250;
-const SPATIAL_BUCKET_SCALE = 100;
+const D1_STATEMENT_CHUNK_SIZE = 50;
+const HPD_BBL_BATCH_SIZE = 40;
+// Keeps Socrata $where IN(...) query length safely below URL limits and matches master fetch size.
+const MAX_ACRIS_DEEDS_PER_RUN = 50;
+const FETCH_TIMEOUT_MS = 15_000;
+
+const BOROUGH_BY_CODE: Record<string, string> = {
+  "1": "Manhattan",
+  "2": "Bronx",
+  "3": "Brooklyn",
+  "4": "Queens",
+  "5": "Staten Island",
+};
+
+const BOROUGH_ALIASES: Record<string, string> = {
+  manhattan: "Manhattan",
+  mn: "Manhattan",
+  "new york": "Manhattan",
+  bronx: "Bronx",
+  bx: "Bronx",
+  "the bronx": "Bronx",
+  brooklyn: "Brooklyn",
+  bk: "Brooklyn",
+  kings: "Brooklyn",
+  queens: "Queens",
+  qn: "Queens",
+  "staten island": "Staten Island",
+  si: "Staten Island",
+  richmond: "Staten Island",
+};
 
 function normalizeBorough(raw: unknown): string | null {
-  if (!raw) return null;
-  const trimmed = String(raw).trim();
-  return BORO_NAMES[trimmed.toUpperCase()] ?? trimmed;
+  if (typeof raw !== "string") return null;
+  const cleaned = raw.trim().toLowerCase();
+  if (!cleaned) return null;
+  return BOROUGH_ALIASES[cleaned] ?? BOROUGH_BY_CODE[cleaned] ?? null;
 }
 
-function toIntOrNull(raw: unknown): number | null {
-  if (raw === null || raw === undefined || raw === "") return null;
-  const num = Number(raw);
-  return Number.isFinite(num) ? Math.round(num) : null;
+function toFiniteNumber(raw: unknown): number | null {
+  if (typeof raw === "number" && Number.isFinite(raw)) return raw;
+  if (typeof raw === "string" && raw.trim() !== "") {
+    const parsed = Number(raw);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return null;
 }
 
-function extractZip(raw: unknown): string | null {
-  const match = String(raw ?? "").match(/\b(1[01]\d{3})\b/);
+function toNonEmptyString(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function extractZip(text: string | null): string | null {
+  if (!text) return null;
+  // Matches 5-digit NYC ZIP codes (10000-11999, e.g., 10036, 11212).
+  const match = text.match(/\b(1[01]\d{3})\b/);
   return match?.[1] ?? null;
 }
 
-function composeBbl(boro: unknown, block: unknown, lot: unknown): string | null {
-  const code =
-    BORO_TO_CODE[
-      String(boro ?? "")
-        .trim()
-        .toUpperCase()
-    ];
-  const b = toIntOrNull(block);
-  const l = toIntOrNull(lot);
-  if (!code || b === null || l === null || b < 0 || l < 0) return null;
-  return `${code}${String(b).padStart(5, "0")}${String(l).padStart(4, "0")}`;
+function resolveSafeUrl(raw: unknown, base: string): string | null {
+  const value = toNonEmptyString(raw);
+  if (!value) return null;
+  try {
+    return new URL(value, base).toString();
+  } catch {
+    return null;
+  }
 }
 
-async function upsertDataSource(
-  db: D1Database,
-  sourceId: string,
-  name: string,
-  sourceUrl: string,
-  recordCount: number,
-  retrievedOn: string,
-): Promise<void> {
-  await db
-    .prepare(
-      `INSERT OR REPLACE INTO data_sources (source_id, name, source_url, record_count, retrieved_on)
-       VALUES (?, ?, ?, ?, ?)`,
-    )
-    .bind(sourceId, name, sourceUrl, recordCount, retrievedOn)
-    .run();
+function makeBbl(boroughCode: unknown, block: unknown, lot: unknown): string | null {
+  const boro = String(boroughCode ?? "").trim();
+  const blockNum = Number(block);
+  const lotNum = Number(lot);
+  if (!["1", "2", "3", "4", "5"].includes(boro)) return null;
+  if (!Number.isInteger(blockNum) || blockNum <= 0 || !Number.isInteger(lotNum) || lotNum <= 0) return null;
+  return `${boro}${String(blockNum).padStart(5, "0")}${String(lotNum).padStart(4, "0")}`;
+}
+
+function buildSocrataUrl(base: string, params: Record<string, string>): string {
+  const url = new URL(base);
+  for (const [key, value] of Object.entries(params)) {
+    url.searchParams.set(key, value);
+  }
+  return url.toString();
+}
+
+function isSafeSoqlTimestamp(value: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}(\.\d+)?)?$/.test(value);
+}
+
+function isSafeDocId(value: string): boolean {
+  return /^[A-Za-z0-9_-]{4,32}$/.test(value);
+}
+
+async function runStatementChunks(db: D1Database, statements: D1PreparedStatement[]): Promise<void> {
+  for (let i = 0; i < statements.length; i += D1_STATEMENT_CHUNK_SIZE) {
+    const chunk = statements.slice(i, i + D1_STATEMENT_CHUNK_SIZE);
+    await db.batch(chunk);
+  }
+}
+
+function parseNychdcRerentalsHtml(html: string): Array<Record<string, unknown>> {
+  const match = html.match(/<script[^>]*data-drupal-selector="drupal-settings-json"[^>]*>([\s\S]*?)<\/script>/i);
+  if (!match?.[1]) return [];
+  const parsed = JSON.parse(match[1]) as { properties?: unknown };
+  if (!Array.isArray(parsed.properties)) return [];
+  return parsed.properties.filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object"));
 }
 
 async function fetchJson<T>(fetchImpl: typeof fetch, url: string): Promise<T> {
-  const res = await fetchImpl(url, { headers: { accept: "application/json" } });
-  if (!res.ok) {
-    throw new Error(`Upstream HTTP ${res.status} for ${url}`);
+  const response = await fetchImpl(url, {
+    headers: { accept: "application/json", "user-agent": "nyc-rentals-ingest/1.0" },
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  });
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status} from ${url}`);
   }
-  return (await res.json()) as T;
+  return (await response.json()) as T;
 }
 
-async function runNychdcRerentals(ctx: PipelineExecutionContext): Promise<PipelineExecutionResult> {
-  const today = ctx.nowIso.slice(0, 10);
-  const items: Array<Record<string, unknown>> = [];
-  const seen = new Set<string>();
-  let pageCount = 1;
-
-  for (let page = 1; page <= Math.min(pageCount, MAX_NYCHDC_PAGES); page += 1) {
-    const payload = await fetchJson<{
-      pagination?: { "page-count"?: number };
-      json?: Array<Record<string, unknown>>;
-    }>(ctx.fetchImpl, `${NYCHDC_ENDPOINT}?current-page=${page}`);
-    if (page === 1 && payload.pagination?.["page-count"]) {
-      pageCount = Number(payload.pagination["page-count"]) || 1;
-    }
-    for (const raw of payload.json ?? []) {
-      const nid = String(raw.nid ?? "").trim();
-      if (!nid || seen.has(nid)) continue;
-      seen.add(nid);
-      items.push(raw);
-    }
+const runNychdcRerentals: PipelineHandler = async (ctx) => {
+  const response = await ctx.fetchImpl(NYCHDC_RERENTALS_URL, {
+    headers: { accept: "text/html", "user-agent": "nyc-rentals-ingest/1.0" },
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  });
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status} from ${NYCHDC_RERENTALS_URL}`);
   }
+  const html = await response.text();
+  const properties = parseNychdcRerentalsHtml(html);
+  const retrievedOn = ctx.nowIso.slice(0, 10);
 
-  let upserted = 0;
-  if (!ctx.dryRun) {
-    for (const raw of items) {
-      const nid = String(raw.nid);
-      const addressRaw = raw.address ? String(raw.address).trim() : null;
-      const pdfUrl = raw.pdf ? new URL(String(raw.pdf), "https://www.nychdc.com").toString() : null;
-      const ctaUrl = raw.cta ? new URL(String(raw.cta), "https://www.nychdc.com").toString() : null;
-      await ctx.db
+  const statements: D1PreparedStatement[] = [];
+  let recordsUpserted = 0;
+  let recordsSkipped = 0;
+  const seenNids = new Set<string>();
+
+  for (const raw of properties) {
+    const nid = toNonEmptyString(String(raw.nid ?? ""));
+    if (!nid || seenNids.has(nid)) {
+      recordsSkipped += 1;
+      continue;
+    }
+    seenNids.add(nid);
+
+    const title = toNonEmptyString(raw.title) ?? `NYCHDC Property ${nid}`;
+    const address = toNonEmptyString(raw.address);
+    const borough = normalizeBorough(raw.borough);
+    const zip = extractZip(address);
+    const pdfUrl = resolveSafeUrl(raw.pdf, "https://www.nychdc.com");
+    const ctaUrl = resolveSafeUrl(raw.cta, "https://www.nychdc.com");
+
+    recordsUpserted += 1;
+    if (ctx.dryRun) continue;
+
+    statements.push(
+      ctx.db
         .prepare(
           `INSERT INTO affordable_pathways (
              pathway_id, bbl, pathway_kind, project_name, address_raw, borough, zip,
-             nychdc_rerental, lottery_url, open_now, waiting_list, notice_pdf_url, source_url, retrieved_on
-           ) VALUES (?, NULL, 'nychdc-rerental', ?, ?, ?, ?, 1, ?, 0, 0, ?, ?, ?)
+             nychdc_rerental, open_now, waiting_list, lottery_url, notice_pdf_url, source_url, retrieved_on
+           ) VALUES (?, NULL, 'nychdc-rerental', ?, ?, ?, ?, 1, 1, 0, ?, ?, ?, ?)
            ON CONFLICT(pathway_id) DO UPDATE SET
              project_name = excluded.project_name,
              address_raw = excluded.address_raw,
              borough = excluded.borough,
              zip = excluded.zip,
+             open_now = excluded.open_now,
              lottery_url = excluded.lottery_url,
              notice_pdf_url = excluded.notice_pdf_url,
              retrieved_on = excluded.retrieved_on`,
         )
         .bind(
-          `hdc_live_${nid}`,
-          raw.title ? String(raw.title).trim() : null,
-          addressRaw,
-          normalizeBorough(raw.borough),
-          extractZip(addressRaw),
-          ctaUrl ?? pdfUrl,
+          `nychdc:${nid}`,
+          title,
+          address,
+          borough,
+          zip,
+          ctaUrl ?? pdfUrl ?? NYCHDC_RERENTALS_URL,
           pdfUrl,
-          NYCHDC_ENDPOINT,
-          today,
-        )
-        .run();
-      upserted += 1;
-    }
-    await upsertDataSource(
-      ctx.db,
-      "nychdc-rerentals",
-      "NYCHDC Active Re-Rentals",
-      NYCHDC_ENDPOINT,
-      items.length,
-      today,
+          NYCHDC_RERENTALS_URL,
+          retrievedOn,
+        ),
     );
+  }
+
+  if (!ctx.dryRun && statements.length > 0) {
+    await runStatementChunks(ctx.db, statements);
   }
 
   return {
-    recordsFetched: items.length,
-    recordsUpserted: upserted,
-    recordsSkipped: 0,
-    nextCursor: null,
-    meta: { pagesRead: Math.min(pageCount, MAX_NYCHDC_PAGES) },
+    recordsFetched: properties.length,
+    recordsUpserted,
+    recordsSkipped,
+    nextCursor: { lastCount: seenNids.size },
+    summary: `Parsed ${properties.length} NYCHDC re-rental properties (${seenNids.size} unique).`,
+    sourceTable: "affordable_pathways",
+    sourceTitle: "NYCHDC Find Re-Rentals",
+    sourceUrl: NYCHDC_RERENTALS_URL,
   };
-}
+};
 
-async function runHousingConnectLotteries(ctx: PipelineExecutionContext): Promise<PipelineExecutionResult> {
-  const today = ctx.nowIso.slice(0, 10);
-  const url = `${HOUSING_CONNECT_ENDPOINT}?$where=lottery_status='Active'&$limit=${WORKER_BATCH_LIMIT}`;
-  const rows = await fetchJson<Array<Record<string, unknown>>>(ctx.fetchImpl, url);
+const runHousingConnectLotteries: PipelineHandler = async (ctx) => {
+  const rows = await fetchJson<Array<Record<string, unknown>>>(ctx.fetchImpl, HOUSING_CONNECT_URL);
+  const retrievedOn = ctx.nowIso.slice(0, 10);
+  const statements: D1PreparedStatement[] = [];
+  let recordsUpserted = 0;
+  let recordsSkipped = 0;
 
-  let upserted = 0;
-  let skipped = 0;
   for (const row of rows) {
-    const endDate = row.lottery_end_date ? String(row.lottery_end_date).slice(0, 10) : null;
-    if (endDate && endDate < today) {
-      skipped += 1;
-      continue;
-    }
-    if (ctx.dryRun) continue;
-    const lotteryId = String(row.lottery_id ?? "").trim();
+    const lotteryId = toNonEmptyString(row.lottery_id);
     if (!lotteryId) {
-      skipped += 1;
+      recordsSkipped += 1;
       continue;
     }
-    const bbl = row.bbl ? String(row.bbl).trim() : null;
-    const addressRaw = [row.house_number, row.street_name].filter(Boolean).join(" ").trim() || null;
-    await ctx.db
-      .prepare(
-        `INSERT OR REPLACE INTO affordable_pathways (
-           pathway_id, bbl, pathway_kind, project_name, address_raw, borough, zip,
-           eli_units, vli_units, li_units, mi_units, mid_units,
-           studio_units, br1_units, br2_units, br3_units, total_affordable_units,
-           lottery_url, lottery_end_date, open_now, waiting_list, source_url, retrieved_on
-         ) VALUES (?, ?, 'open-lottery', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?)`,
-      )
-      .bind(
-        `lot_live_${lotteryId}`,
-        bbl,
-        row.lottery_name ? String(row.lottery_name).trim() : null,
-        addressRaw,
-        normalizeBorough(row.borough),
-        row.address_zipcode ? String(row.address_zipcode).trim() : null,
-        toIntOrNull(row.applied_income_ami_ext_low),
-        toIntOrNull(row.applied_income_ami_very_low),
-        toIntOrNull(row.applied_income_ami_low),
-        toIntOrNull(row.applied_income_ami_moderate),
-        toIntOrNull(row.applied_income_ami_middle),
-        toIntOrNull(row.unit_distribution_studio),
-        toIntOrNull(row.unit_distribution_1bed),
-        toIntOrNull(row.unit_distribution_2bed),
-        toIntOrNull(row.unit_distribution_3bed),
-        toIntOrNull(row.unit_count),
-        `https://housingconnect.nyc.gov/PublicWeb/details/${lotteryId}`,
-        endDate,
-        HOUSING_CONNECT_ENDPOINT,
-        today,
-      )
-      .run();
-    upserted += 1;
-  }
 
-  if (!ctx.dryRun) {
-    await upsertDataSource(
-      ctx.db,
-      "housing-connect-lotteries",
-      "NYC Housing Connect Active Lotteries",
-      HOUSING_CONNECT_ENDPOINT,
-      upserted,
-      today,
+    const projectName = toNonEmptyString(row.lottery_name) ?? `Housing Connect #${lotteryId}`;
+    const borough = normalizeBorough(row.borough);
+    const zip = toNonEmptyString(row.postcode);
+    const totalUnits = toFiniteNumber(row.unit_count);
+    const endDate = toNonEmptyString(row.lottery_end_date)?.slice(0, 10) ?? null;
+    const openNow = endDate ? (endDate >= retrievedOn ? 1 : 0) : 1;
+
+    recordsUpserted += 1;
+    if (ctx.dryRun) continue;
+
+    statements.push(
+      ctx.db
+        .prepare(
+          `INSERT INTO affordable_pathways (
+             pathway_id, bbl, pathway_kind, project_name, address_raw, borough, zip,
+             eli_units, vli_units, li_units, mi_units, mid_units, total_affordable_units,
+             lottery_url, lottery_end_date, open_now, waiting_list, source_url, retrieved_on
+           ) VALUES (?, ?, 'open-lottery', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
+           ON CONFLICT(pathway_id) DO UPDATE SET
+             project_name = excluded.project_name,
+             address_raw = excluded.address_raw,
+             borough = excluded.borough,
+             zip = excluded.zip,
+             eli_units = excluded.eli_units,
+             vli_units = excluded.vli_units,
+             li_units = excluded.li_units,
+             mi_units = excluded.mi_units,
+             mid_units = excluded.mid_units,
+             total_affordable_units = excluded.total_affordable_units,
+             lottery_url = excluded.lottery_url,
+             lottery_end_date = excluded.lottery_end_date,
+             open_now = excluded.open_now,
+             retrieved_on = excluded.retrieved_on`,
+        )
+        .bind(
+          `hc:${lotteryId}`,
+          toNonEmptyString(row.bbl),
+          projectName,
+          toNonEmptyString(row.address),
+          borough,
+          zip,
+          toFiniteNumber(row.extremely_low_income_units) ?? 0,
+          toFiniteNumber(row.very_low_income_units) ?? 0,
+          toFiniteNumber(row.low_income_units) ?? 0,
+          toFiniteNumber(row.moderate_income_units) ?? 0,
+          toFiniteNumber(row.middle_income_units) ?? 0,
+          totalUnits,
+          `https://housingconnect.nyc.gov/PublicWeb/details/${lotteryId}`,
+          endDate,
+          openNow,
+          HOUSING_CONNECT_URL,
+          retrievedOn,
+        ),
     );
   }
 
-  return { recordsFetched: rows.length, recordsUpserted: upserted, recordsSkipped: skipped, nextCursor: null };
-}
+  if (!ctx.dryRun && statements.length > 0) {
+    await runStatementChunks(ctx.db, statements);
+  }
 
-async function runCitibikeStations(ctx: PipelineExecutionContext): Promise<PipelineExecutionResult> {
-  const today = ctx.nowIso.slice(0, 10);
+  return {
+    recordsFetched: rows.length,
+    recordsUpserted,
+    recordsSkipped,
+    nextCursor: { lastSyncedOn: retrievedOn },
+    summary: `Synced ${recordsUpserted} NYC Housing Connect lottery rows.`,
+    sourceTable: "affordable_pathways",
+    sourceTitle: "NYC Housing Connect Lotteries (Socrata vy5i-a666)",
+    sourceUrl: HOUSING_CONNECT_URL,
+  };
+};
+
+const runCitibikeStations: PipelineHandler = async (ctx) => {
   const payload = await fetchJson<{ data?: { stations?: Array<Record<string, unknown>> } }>(
     ctx.fetchImpl,
-    CITIBIKE_GBFS_ENDPOINT,
+    CITIBIKE_GBFS_URL,
   );
-  const stations = payload.data?.stations ?? [];
+  const allStations = payload.data?.stations ?? [];
+  const startOffset =
+    typeof ctx.cursor?.offset === "number" && Number.isInteger(ctx.cursor.offset) && ctx.cursor.offset >= 0
+      ? ctx.cursor.offset
+      : 0;
+  const effectiveOffset = startOffset >= allStations.length ? 0 : startOffset;
+  const batch = allStations.slice(effectiveOffset, effectiveOffset + WORKER_BATCH_LIMIT);
+  const retrievedOn = ctx.nowIso.slice(0, 10);
 
-  let upserted = 0;
-  let skipped = 0;
-  for (const st of stations) {
-    const id = String(st.station_id ?? "").trim();
-    const lat = Number(st.lat);
-    const lon = Number(st.lon);
-    if (!id || !Number.isFinite(lat) || !Number.isFinite(lon)) {
-      skipped += 1;
+  const statements: D1PreparedStatement[] = [];
+  let recordsUpserted = 0;
+  let recordsSkipped = 0;
+
+  for (const station of batch) {
+    const stationId = toNonEmptyString(station.station_id);
+    const name = toNonEmptyString(station.name);
+    const lat = toFiniteNumber(station.lat);
+    const lon = toFiniteNumber(station.lon);
+    if (!stationId || !name || lat === null || lon === null) {
+      recordsSkipped += 1;
       continue;
     }
-    if (ctx.dryRun) continue;
-    await ctx.db
-      .prepare(
-        `INSERT OR REPLACE INTO transit_stops (
-           stop_id, mode, name, agency, service_class, capacity, lines_json, lines_search,
-           color, latitude, longitude, lat_bucket, lon_bucket, retrieved_on
-         ) VALUES (?, 'citibike', ?, 'Citi Bike', NULL, ?, NULL, NULL, '#0055B8', ?, ?, ?, ?, ?)`,
-      )
-      .bind(
-        `citibike:${id}`,
-        String(st.name ?? id).trim(),
-        toIntOrNull(st.capacity),
-        lat,
-        lon,
-        Math.floor(lat * SPATIAL_BUCKET_SCALE),
-        Math.floor(lon * SPATIAL_BUCKET_SCALE),
-        today,
-      )
-      .run();
-    upserted += 1;
-  }
 
-  if (!ctx.dryRun) {
-    await upsertDataSource(
-      ctx.db,
-      "citibike-gbfs",
-      "Citi Bike Live GBFS Stations",
-      CITIBIKE_GBFS_ENDPOINT,
-      upserted,
-      today,
+    const capacity = toFiniteNumber(station.capacity);
+    recordsUpserted += 1;
+    if (ctx.dryRun) continue;
+
+    statements.push(
+      ctx.db
+        .prepare(
+          `INSERT INTO transit_stops (
+             stop_id, mode, name, agency, capacity, lines_json, lines_search,
+             latitude, longitude, lat_bucket, lon_bucket, retrieved_on
+           ) VALUES (?, 'citibike', ?, 'Citi Bike', ?, '["Citi Bike"]', '|CITI BIKE|', ?, ?, ?, ?, ?)
+           ON CONFLICT(stop_id) DO UPDATE SET
+             name = excluded.name,
+             capacity = excluded.capacity,
+             latitude = excluded.latitude,
+             longitude = excluded.longitude,
+             lat_bucket = excluded.lat_bucket,
+             lon_bucket = excluded.lon_bucket,
+             retrieved_on = excluded.retrieved_on`,
+        )
+        .bind(
+          `citibike:${stationId}`,
+          name,
+          capacity,
+          lat,
+          lon,
+          Math.floor(lat * SPATIAL_BUCKET_SCALE),
+          Math.floor(lon * SPATIAL_BUCKET_SCALE),
+          retrievedOn,
+        ),
     );
   }
 
-  return { recordsFetched: stations.length, recordsUpserted: upserted, recordsSkipped: skipped, nextCursor: null };
-}
-
-async function runHpdBuildingRecord(ctx: PipelineExecutionContext): Promise<PipelineExecutionResult> {
-  const today = ctx.nowIso.slice(0, 10);
-  const offset = typeof ctx.cursor?.offset === "number" && ctx.cursor.offset >= 0 ? ctx.cursor.offset : 0;
-  const url = `${HPD_VIOLATIONS_ENDPOINT}?$select=violationid,buildingid,boroid,block,lot,bbl,class&$where=violationstatus='Open'&$order=:id&$limit=${WORKER_BATCH_LIMIT}&$offset=${offset}`;
-  const rows = await fetchJson<Array<Record<string, unknown>>>(ctx.fetchImpl, url);
-
-  const countsByBbl = new Map<string, { total: number; a: number; b: number; c: number }>();
-  let skipped = 0;
-  for (const row of rows) {
-    const bbl = (row.bbl ? String(row.bbl).trim() : null) ?? composeBbl(row.boroid, row.block, row.lot);
-    if (!bbl) {
-      skipped += 1;
-      continue;
-    }
-    const agg = countsByBbl.get(bbl) ?? { total: 0, a: 0, b: 0, c: 0 };
-    agg.total += 1;
-    const cls = String(row.class ?? "")
-      .trim()
-      .toUpperCase();
-    if (cls === "A") agg.a += 1;
-    else if (cls === "B") agg.b += 1;
-    else if (cls === "C") agg.c += 1;
-    countsByBbl.set(bbl, agg);
+  if (!ctx.dryRun && statements.length > 0) {
+    await runStatementChunks(ctx.db, statements);
   }
 
-  let upserted = 0;
-  if (!ctx.dryRun) {
-    for (const [bbl, agg] of countsByBbl.entries()) {
-      await ctx.db
+  // Wrap cursor back to 0 once the final slice of the GBFS station list is reached.
+  const nextOffset = effectiveOffset + batch.length >= allStations.length ? 0 : effectiveOffset + batch.length;
+
+  return {
+    recordsFetched: batch.length,
+    recordsUpserted,
+    recordsSkipped,
+    nextCursor: { offset: nextOffset, totalStations: allStations.length },
+    summary: `Synced ${recordsUpserted} Citi Bike GBFS stations (offset ${effectiveOffset}/${allStations.length}).`,
+    sourceTable: "transit_stops",
+    sourceTitle: "Citi Bike GBFS Station Information",
+    sourceUrl: CITIBIKE_GBFS_URL,
+  };
+};
+
+interface HpdBuildingCounts {
+  total: number;
+  a: number;
+  b: number;
+  c: number;
+  heat12m: number;
+  bedbugsLatest: number | null;
+  bedbugYear: number | null;
+}
+
+const runHpdBuildingRecord: PipelineHandler = async (ctx) => {
+  const lastBbl = typeof ctx.cursor?.lastBbl === "string" ? ctx.cursor.lastBbl : "";
+  const bblQuery = await ctx.db
+    .prepare("SELECT bbl FROM buildings WHERE bbl > ? ORDER BY bbl ASC LIMIT ?")
+    .bind(lastBbl, HPD_BBL_BATCH_SIZE)
+    .all<{ bbl: string }>();
+
+  let bbls = (bblQuery.results ?? []).map((row) => row.bbl).filter((b) => /^\d{10}$/.test(b));
+  let wrapped = false;
+  if (bbls.length === 0 && lastBbl !== "") {
+    const restartQuery = await ctx.db
+      .prepare("SELECT bbl FROM buildings ORDER BY bbl ASC LIMIT ?")
+      .bind(HPD_BBL_BATCH_SIZE)
+      .all<{ bbl: string }>();
+    bbls = (restartQuery.results ?? []).map((row) => row.bbl).filter((b) => /^\d{10}$/.test(b));
+    wrapped = true;
+  }
+
+  if (bbls.length === 0) {
+    return {
+      recordsFetched: 0,
+      recordsUpserted: 0,
+      recordsSkipped: 0,
+      nextCursor: { lastBbl: "" },
+      summary: "No buildings available in D1 for HPD building record sync.",
+      sourceTable: "building_record",
+      sourceTitle: "NYC HPD Violations, Heat & Bedbugs (Socrata)",
+      sourceUrl: HPD_VIOLATIONS_BASE,
+    };
+  }
+
+  const inClause = bbls.map((b) => `'${b}'`).join(",");
+  const oneYearAgo = new Date(Date.parse(ctx.nowIso) - 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+  const violationsUrl = buildSocrataUrl(HPD_VIOLATIONS_BASE, {
+    $select: "bbl,class,count(*) as cnt",
+    $where: `violationstatus='Open' AND bbl in(${inClause})`,
+    $group: "bbl,class",
+    $limit: "500",
+  });
+  const heatUrl = buildSocrataUrl(HPD_HEAT_BASE, {
+    $select: "bbl,count(*) as cnt",
+    $where: `receiveddate >= '${oneYearAgo}' AND bbl in(${inClause})`,
+    $group: "bbl",
+    $limit: "200",
+  });
+  const bedbugsUrl = buildSocrataUrl(HPD_BEDBUGS_BASE, {
+    $select: "bbl,infested_dwelling_unit_count,filing_date",
+    $where: `bbl in(${inClause})`,
+    $order: "filing_date DESC",
+    $limit: "200",
+  });
+
+  const [violations, heatRows, bedbugRows] = await Promise.all([
+    fetchJson<Array<{ bbl?: string; class?: string; cnt?: string }>>(ctx.fetchImpl, violationsUrl),
+    fetchJson<Array<{ bbl?: string; cnt?: string }>>(ctx.fetchImpl, heatUrl),
+    fetchJson<Array<{ bbl?: string; infested_dwelling_unit_count?: string; filing_date?: string }>>(
+      ctx.fetchImpl,
+      bedbugsUrl,
+    ),
+  ]);
+
+  const byBbl = new Map<string, HpdBuildingCounts>();
+  for (const bbl of bbls) {
+    byBbl.set(bbl, { total: 0, a: 0, b: 0, c: 0, heat12m: 0, bedbugsLatest: null, bedbugYear: null });
+  }
+
+  for (const row of violations) {
+    const entry = row.bbl ? byBbl.get(row.bbl) : undefined;
+    const count = toFiniteNumber(row.cnt) ?? 0;
+    if (!entry || count <= 0) continue;
+    const cls = String(row.class ?? "").toUpperCase();
+    entry.total += count;
+    if (cls === "A") entry.a += count;
+    else if (cls === "B") entry.b += count;
+    else if (cls === "C") entry.c += count;
+  }
+
+  for (const row of heatRows) {
+    const entry = row.bbl ? byBbl.get(row.bbl) : undefined;
+    const count = toFiniteNumber(row.cnt) ?? 0;
+    if (entry && count > 0) entry.heat12m = count;
+  }
+
+  for (const row of bedbugRows) {
+    const entry = row.bbl ? byBbl.get(row.bbl) : undefined;
+    if (!entry || entry.bedbugsLatest !== null) continue;
+    const infested = toFiniteNumber(row.infested_dwelling_unit_count);
+    if (infested !== null) {
+      entry.bedbugsLatest = infested;
+      const year = row.filing_date ? Number(String(row.filing_date).slice(0, 4)) : Number.NaN;
+      entry.bedbugYear = Number.isInteger(year) && year >= 2000 ? year : null;
+    }
+  }
+
+  const retrievedOn = ctx.nowIso.slice(0, 10);
+  const statements: D1PreparedStatement[] = [];
+  let recordsUpserted = 0;
+
+  for (const [bbl, counts] of byBbl.entries()) {
+    recordsUpserted += 1;
+    if (ctx.dryRun) continue;
+    statements.push(
+      ctx.db
         .prepare(
           `INSERT INTO building_record (
-             bbl, hpd_registered, open_violations_total, open_violations_a, open_violations_b, open_violations_c, violations_checked_at
-           ) VALUES (?, 1, ?, ?, ?, ?, ?)
+             bbl, hpd_registered, open_violations_total, open_violations_a, open_violations_b, open_violations_c,
+             heat_complaints_12m, bedbug_infested_units, bedbug_filing_year,
+             violations_checked_at, complaints_checked_at, bedbug_checked_at
+           ) VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT(bbl) DO UPDATE SET
              open_violations_total = excluded.open_violations_total,
              open_violations_a = excluded.open_violations_a,
              open_violations_b = excluded.open_violations_b,
              open_violations_c = excluded.open_violations_c,
-             violations_checked_at = excluded.violations_checked_at`,
+             heat_complaints_12m = excluded.heat_complaints_12m,
+             bedbug_infested_units = COALESCE(excluded.bedbug_infested_units, building_record.bedbug_infested_units),
+             bedbug_filing_year = COALESCE(excluded.bedbug_filing_year, building_record.bedbug_filing_year),
+             violations_checked_at = excluded.violations_checked_at,
+             complaints_checked_at = excluded.complaints_checked_at,
+             bedbug_checked_at = excluded.bedbug_checked_at`,
         )
-        .bind(bbl, agg.total, agg.a, agg.b, agg.c, today)
-        .run();
-      upserted += 1;
-    }
-    await upsertDataSource(
-      ctx.db,
-      "hpd-open-violations",
-      "NYC HPD Open Violations (Incremental)",
-      HPD_VIOLATIONS_ENDPOINT,
-      rows.length,
-      today,
+        .bind(
+          bbl,
+          counts.total,
+          counts.a,
+          counts.b,
+          counts.c,
+          counts.heat12m,
+          counts.bedbugsLatest,
+          counts.bedbugYear,
+          retrievedOn,
+          retrievedOn,
+          retrievedOn,
+        ),
     );
   }
 
-  const nextOffset = rows.length < WORKER_BATCH_LIMIT ? 0 : offset + WORKER_BATCH_LIMIT;
-  return {
-    recordsFetched: rows.length,
-    recordsUpserted: upserted,
-    recordsSkipped: skipped,
-    nextCursor: { offset: nextOffset },
-    meta: { offset, nextOffset, distinctBbls: countsByBbl.size },
-  };
-}
-
-async function runAcrisRecentDeeds(ctx: PipelineExecutionContext): Promise<PipelineExecutionResult> {
-  const today = ctx.nowIso.slice(0, 10);
-  const sinceDate = typeof ctx.cursor?.sinceDate === "string" ? ctx.cursor.sinceDate : `${today.slice(0, 7)}-01`;
-  const masterUrl = `${ACRIS_MASTER_ENDPOINT}?$select=document_id,recorded_datetime&$where=doc_type='DEED' AND recorded_datetime >= '${sinceDate}'&$order=recorded_datetime ASC&$limit=${WORKER_BATCH_LIMIT}`;
-  const masters = await fetchJson<Array<Record<string, unknown>>>(ctx.fetchImpl, masterUrl);
-
-  const dateByDoc = new Map<string, string>();
-  let latestDate = sinceDate;
-  for (const row of masters) {
-    const docId = String(row.document_id ?? "").trim();
-    const recDate = String(row.recorded_datetime ?? "").slice(0, 10);
-    if (docId && recDate) {
-      dateByDoc.set(docId, recDate);
-      if (recDate > latestDate) latestDate = recDate;
-    }
+  if (!ctx.dryRun && statements.length > 0) {
+    await runStatementChunks(ctx.db, statements);
   }
 
-  let upserted = 0;
-  let skipped = 0;
-  if (dateByDoc.size > 0) {
-    const docIds = [...dateByDoc.keys()].slice(0, 50);
-    const inClause = docIds.map((id) => `'${id.replaceAll("'", "")}'`).join(",");
-    const legalsUrl = `${ACRIS_LEGALS_ENDPOINT}?$select=document_id,borough,block,lot&$where=document_id in(${inClause})&$limit=${WORKER_BATCH_LIMIT}`;
-    const legals = await fetchJson<Array<Record<string, unknown>>>(ctx.fetchImpl, legalsUrl);
-    for (const legal of legals) {
-      const bbl = composeBbl(legal.borough, legal.block, legal.lot);
-      const docId = String(legal.document_id ?? "").trim();
-      const deedDate = dateByDoc.get(docId);
-      if (!bbl || !deedDate) {
-        skipped += 1;
-        continue;
-      }
-      if (ctx.dryRun) continue;
-      await ctx.db
+  const nextLastBbl = bbls.length < HPD_BBL_BATCH_SIZE && !wrapped ? "" : (bbls[bbls.length - 1] ?? "");
+  const totalFetched = violations.length + heatRows.length + bedbugRows.length;
+
+  return {
+    recordsFetched: totalFetched,
+    recordsUpserted,
+    recordsSkipped: 0,
+    nextCursor: { lastBbl: nextLastBbl },
+    summary: `Synced HPD violations, heat, and bedbugs for ${recordsUpserted} BBLs (cursor=${nextLastBbl || "wrapped"}).`,
+    sourceTable: "building_record",
+    sourceTitle: "NYC HPD Violations, Heat & Bedbugs (Socrata)",
+    sourceUrl: HPD_VIOLATIONS_BASE,
+  };
+};
+
+const runAcrisRecentDeeds: PipelineHandler = async (ctx) => {
+  const defaultSince = new Date(Date.parse(ctx.nowIso) - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 19);
+  const rawCursor =
+    typeof ctx.cursor?.sinceTimestamp === "string"
+      ? ctx.cursor.sinceTimestamp
+      : typeof ctx.cursor?.sinceDate === "string"
+        ? ctx.cursor.sinceDate
+        : defaultSince;
+  const sinceTimestamp = isSafeSoqlTimestamp(rawCursor) ? rawCursor : defaultSince;
+  const comparator = typeof ctx.cursor?.sinceTimestamp === "string" ? ">" : ">=";
+
+  const masterUrl = buildSocrataUrl(ACRIS_MASTER_BASE, {
+    $select: "document_id,recorded_datetime",
+    $where: `doc_type='DEED' AND recorded_datetime ${comparator} '${sinceTimestamp}'`,
+    $order: "recorded_datetime ASC",
+    $limit: String(MAX_ACRIS_DEEDS_PER_RUN),
+  });
+  const masters = await fetchJson<Array<{ document_id?: string; recorded_datetime?: string }>>(
+    ctx.fetchImpl,
+    masterUrl,
+  );
+
+  const dateByDoc = new Map<string, string>();
+  let latestTimestamp = sinceTimestamp;
+  for (const row of masters) {
+    const docId = toNonEmptyString(row.document_id);
+    const recordedAt = toNonEmptyString(row.recorded_datetime);
+    if (!docId || !isSafeDocId(docId) || !recordedAt) continue;
+    dateByDoc.set(docId, recordedAt.slice(0, 10));
+    if (recordedAt > latestTimestamp) latestTimestamp = recordedAt;
+  }
+
+  const docIds = [...dateByDoc.keys()];
+  if (docIds.length === 0) {
+    return {
+      recordsFetched: 0,
+      recordsUpserted: 0,
+      recordsSkipped: 0,
+      nextCursor: { sinceTimestamp: latestTimestamp },
+      summary: `No new ACRIS deeds since ${sinceTimestamp}.`,
+      sourceTable: "building_attributes_and_freshness",
+      sourceTitle: "NYC ACRIS Real Property Master & Legals (Socrata)",
+      sourceUrl: ACRIS_MASTER_BASE,
+    };
+  }
+
+  const inClause = docIds.map((id) => `'${id}'`).join(",");
+  const legalsUrl = buildSocrataUrl(ACRIS_LEGALS_BASE, {
+    $select: "document_id,borough,block,lot",
+    $where: `document_id in(${inClause})`,
+    $limit: "500",
+  });
+  const legals = await fetchJson<Array<{ document_id?: string; borough?: string; block?: string; lot?: string }>>(
+    ctx.fetchImpl,
+    legalsUrl,
+  );
+
+  const retrievedOn = ctx.nowIso.slice(0, 10);
+  const statements: D1PreparedStatement[] = [];
+  let recordsUpserted = 0;
+  let recordsSkipped = 0;
+
+  for (const legal of legals) {
+    const bbl = makeBbl(legal.borough, legal.block, legal.lot);
+    const docId = legal.document_id ?? null;
+    const recordedDate = docId ? dateByDoc.get(docId) : null;
+    if (!bbl || !docId || !recordedDate) {
+      recordsSkipped += 1;
+      continue;
+    }
+
+    recordsUpserted += 1;
+    if (ctx.dryRun) continue;
+
+    statements.push(
+      ctx.db
         .prepare(
           `INSERT INTO building_attributes_and_freshness (
-             bbl, last_deed_date, deed_document_id, new_deed_flag, hpd_stale_flag, source_url, retrieved_on
-           ) VALUES (?, ?, ?, 1, 0, ?, ?)
+             bbl, last_deed_date, deed_document_id, new_deed_flag, source_url, retrieved_on
+           ) VALUES (?, ?, ?, 1, ?, ?)
            ON CONFLICT(bbl) DO UPDATE SET
-             last_deed_date = excluded.last_deed_date,
+             last_deed_date = CASE
+               WHEN building_attributes_and_freshness.last_deed_date IS NULL
+                 OR excluded.last_deed_date > building_attributes_and_freshness.last_deed_date
+               THEN excluded.last_deed_date
+               ELSE building_attributes_and_freshness.last_deed_date
+             END,
              deed_document_id = excluded.deed_document_id,
              new_deed_flag = 1,
              retrieved_on = excluded.retrieved_on`,
         )
-        .bind(bbl, deedDate, docId, ACRIS_MASTER_ENDPOINT, today)
-        .run();
-      upserted += 1;
-    }
-  }
-
-  if (!ctx.dryRun) {
-    await upsertDataSource(
-      ctx.db,
-      "acris-recent-deeds",
-      "NYC ACRIS Recent Deeds (Incremental)",
-      ACRIS_MASTER_ENDPOINT,
-      upserted,
-      today,
+        .bind(bbl, recordedDate, docId, ACRIS_MASTER_BASE, retrievedOn),
     );
   }
 
+  if (!ctx.dryRun && statements.length > 0) {
+    await runStatementChunks(ctx.db, statements);
+  }
+
   return {
-    recordsFetched: masters.length,
-    recordsUpserted: upserted,
-    recordsSkipped: skipped,
-    nextCursor: { sinceDate: latestDate },
-    meta: { sinceDate, latestDate },
+    recordsFetched: legals.length,
+    recordsUpserted,
+    recordsSkipped,
+    nextCursor: { sinceTimestamp: latestTimestamp },
+    summary: `Updated last_deed_date for ${recordsUpserted} BBLs from ${docIds.length} ACRIS deeds.`,
+    sourceTable: "building_attributes_and_freshness",
+    sourceTitle: "NYC ACRIS Real Property Master & Legals (Socrata)",
+    sourceUrl: ACRIS_MASTER_BASE,
   };
-}
+};
 
 export const PIPELINE_HANDLERS: Record<string, PipelineHandler> = {
   "nychdc-rerentals": runNychdcRerentals,
