@@ -335,11 +335,14 @@ export function computeManagerViolationRates(links, buildingsByBbl, recordsByBbl
   }));
 }
 
-function parseCliArgs(argv) {
+/** Today as YYYY-MM-DD, which is how Canadian English writes a date. */
+const todayInNewYork = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+
+export function parseCliArgs(argv) {
   const opts = {
     researchDir: getDefaultResearchDir(),
     outDir: ".wrangler/seed",
-    checkedAt: DEFAULT_CHECKED_AT,
+    checkedAt: null,
     fetchLive: false,
     limit: null,
   };
@@ -360,6 +363,7 @@ function parseCliArgs(argv) {
       opts.fetchLive = true;
     }
   }
+  opts.checkedAt ??= opts.fetchLive ? todayInNewYork() : DEFAULT_CHECKED_AT;
   return opts;
 }
 

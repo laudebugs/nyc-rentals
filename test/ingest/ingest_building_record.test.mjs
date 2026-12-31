@@ -1,10 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   aggregateBuildingRecords,
   composeBblFromParts,
   computeManagerViolationRates,
   fetchRecordInputs,
   isHeatOrHotWaterComplaint,
+  parseCliArgs,
 } from "../../scripts/ingest/ingest_building_record.mjs";
 import { fetchSocrataBatches } from "../../scripts/ingest/socrata.mjs";
 
@@ -30,6 +31,14 @@ async function answerLikeSocrata(rawUrl) {
 }
 
 describe("building record download", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("dates a download with the day it runs in New York, unless a date is given", () => {
+    vi.useFakeTimers({ now: new Date("2027-02-02T03:00:00Z") });
+    expect(parseCliArgs(["--fetch"]).checkedAt).toBe("2027-02-01");
+    expect(parseCliArgs(["--fetch", "--checked-at", "2027-01-15"]).checkedAt).toBe("2027-01-15");
+  });
+
   it("asks each dataset only for columns that the city publishes", async () => {
     const inputs = await fetchRecordInputs("2026-12-31", { fetchImpl: answerLikeSocrata });
     expect(inputs).toEqual({

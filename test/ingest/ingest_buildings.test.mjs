@@ -1,3 +1,6 @@
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   applyListingStatsToBuildings,
@@ -13,7 +16,7 @@ import {
   sanitizeAgentRecord,
 } from "../../scripts/ingest/entities_portfolios.mjs";
 import { buildBuildingRow, toSpatialBucket } from "../../scripts/ingest/pluto_geo.mjs";
-import { buildInsertSql, normalizeEntityName } from "../../scripts/ingest/sql-helpers.mjs";
+import { buildInsertSql, normalizeEntityName, writeSqlChunks } from "../../scripts/ingest/sql-helpers.mjs";
 
 describe("pluto_geo", () => {
   it("excludes 1-2 family and non-residential lots (<3 residential units)", () => {
@@ -399,6 +402,19 @@ describe("clean_listings and observed rent aggregation", () => {
     expect(bldg.observed_rent_max).toBe(5000);
     expect(bldg.observed_listing_count).toBe(3);
     expect(bldg.forward_dated_count).toBe(2);
+  });
+
+  it("removes the chunks that a longer, earlier run left, and no other file", () => {
+    const outDir = mkdtempSync(join(tmpdir(), "seed-chunks-"));
+    try {
+      writeFileSync(join(outDir, "03-links-extra-0001.sql"), "");
+      const rows = [{ bbl: "1" }, { bbl: "2" }, { bbl: "3" }];
+      writeSqlChunks(outDir, "03-links", "building_entities", rows, null, 1);
+      writeSqlChunks(outDir, "03-links", "building_entities", rows.slice(0, 2), null, 1);
+      expect(readdirSync(outDir).sort()).toEqual(["03-links-0001.sql", "03-links-0002.sql", "03-links-extra-0001.sql"]);
+    } finally {
+      rmSync(outDir, { recursive: true });
+    }
   });
 
   it("escapes SQL strings safely and normalizes corporate suffixes and dotted initials", () => {
