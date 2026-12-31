@@ -32,6 +32,8 @@ function building(bbl: string, address: string, details: Partial<BuildingSearchI
     activeListingCount: 0,
     forwardDatedCount: 0,
     hasDirectContact: true,
+    isCityFinanced: false,
+    matchingHomes: null,
     ...details,
   };
 }

@@ -1,4 +1,5 @@
 import type { AreaListingItem, AreaListingsResponse } from "../../shared/types";
+import { appendAddressSearch } from "./address-search";
 import {
   badRequest,
   jsonResponse,
@@ -10,6 +11,8 @@ import { nullableNumber, nullableString, OPENING_WINDOW_KEYS, openingClause } fr
 
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 200;
+/** The address as written and as tidied, because a listing may hold either. */
+const AREA_ADDRESS = "(COALESCE(address_raw, '') || ' ' || COALESCE(address_normalised, ''))";
 
 function mapAreaListingRow(row: Record<string, unknown>): AreaListingItem {
   return {
@@ -67,14 +70,11 @@ export async function handleAreaListings(request: Request, db: D1Database, omitB
     binds.push(borough);
   }
   if (neighborhood) {
-    const like = `%${neighborhood.toLowerCase()}%`;
-    clauses.push("(LOWER(address_raw) LIKE ? OR LOWER(address_normalised) LIKE ?)");
-    binds.push(like, like);
+    clauses.push(`instr(LOWER(${AREA_ADDRESS}), ?) > 0`);
+    binds.push(neighborhood.toLowerCase());
   }
   if (q) {
-    const like = `%${q.toLowerCase()}%`;
-    clauses.push("(LOWER(address_raw) LIKE ? OR LOWER(address_normalised) LIKE ? OR zip = ?)");
-    binds.push(like, like, q);
+    appendAddressSearch(q, { addressSql: AREA_ADDRESS, zipSql: "zip" }, clauses, binds);
   }
   if (minRent.value !== null) {
     clauses.push("rent >= ?");
@@ -111,7 +111,7 @@ export async function handleAreaListings(request: Request, db: D1Database, omitB
                 fees_as_stated, status
          FROM listings
          ${whereSql}
-         ORDER BY available_date IS NULL, available_date ASC, rent ASC
+         ORDER BY address_raw IS NULL AND borough IS NULL, available_date IS NULL, available_date ASC, rent ASC
          LIMIT ? OFFSET ?`,
       )
       .bind(...binds, effectiveLimit, effectiveOffset)

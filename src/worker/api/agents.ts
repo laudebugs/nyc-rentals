@@ -4,10 +4,9 @@ import { normalizeCompareName, nullableString } from "./query-helpers";
 interface AgentRow {
   entity_id: string;
   display_name: string;
-  buildings_count: number;
 }
 
-/** The longest word of a firm's name, which finds its other spellings without reading all 60,000 agents. */
+/** The longest word of a firm's name. With it the database sends back a few candidates, not all 60,000 agents. */
 function longestWord(normalizedName: string): string {
   return normalizedName.split(" ").reduce((longest, word) => (word.length > longest.length ? word : longest), "");
 }
@@ -18,9 +17,9 @@ export async function findAgents(db: D1Database, normalizedNames: ReadonlySet<st
   // The words go in as JSON because D1 allows only 100 bound values.
   const rows = await db
     .prepare(
-      `SELECT entity_id, display_name, buildings_count FROM entities
+      `SELECT entity_id, display_name FROM entities
        WHERE entity_kind = 'agent'
-         AND EXISTS (SELECT 1 FROM json_each(?) WHERE instr(UPPER(display_name), value) > 0)`,
+         AND EXISTS (SELECT 1 FROM json_each(?) WHERE instr(UPPER(REPLACE(display_name, '.', '')), value) > 0)`,
     )
     .bind(JSON.stringify(words))
     .all<AgentRow>();

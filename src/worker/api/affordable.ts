@@ -35,6 +35,8 @@ export async function handleAffordable(request: Request, db: D1Database, omitBod
   if (!includeWaitingList.ok) return badRequest(includeWaitingList.error, omitBody);
   const income = parseOptionalIntParam(params, "income", { min: 0 });
   if (!income.ok) return badRequest(income.error, omitBody);
+  const anyAge = parseOptionalBoolParam(params, "anyAge");
+  if (!anyAge.ok) return badRequest(anyAge.error, omitBody);
   const limit = parseOptionalIntParam(params, "limit", { min: 1, max: MAX_LIMIT });
   if (!limit.ok) return badRequest(limit.error, omitBody);
   const offset = parseOptionalIntParam(params, "offset", { min: 0 });
@@ -76,9 +78,10 @@ export async function handleAffordable(request: Request, db: D1Database, omitBod
   if (adaptedOnly.value === true) {
     clauses.push("(reserved_for IS NOT NULL OR adapted_for IS NOT NULL)");
   }
+  if (anyAge.value === true) clauses.push("min_age IS NULL");
   if (ageLimit) {
-    clauses.push("LOWER(COALESCE(reserved_for, '') || ' ' || COALESCE(project_name, '')) LIKE ?");
-    binds.push(`%${ageLimit.toLowerCase()}%`);
+    clauses.push("instr(LOWER(COALESCE(reserved_for, '') || ' ' || COALESCE(project_name, '')), ?) > 0");
+    binds.push(ageLimit.toLowerCase());
   }
 
   const whereSql = `WHERE ${clauses.join(" AND ")}`;

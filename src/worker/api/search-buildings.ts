@@ -4,7 +4,9 @@ import type {
   BuildingSearchItem,
   BuildingSearchResponse,
   BuildingSearchSummary,
+  MatchingHomes,
 } from "../../shared/types";
+import { appendAddressSearch } from "./address-search";
 import { findDirectLeasingAgentIds } from "./agents";
 import {
   badRequest,
@@ -29,6 +31,8 @@ import {
 const CLUSTER_ZOOM_THRESHOLD = 14;
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 200;
+/** More groups than the largest screens hold, so none goes missing. */
+const MAX_CLUSTERS = 1000;
 
 const OWNER_TIERS = new Set(["single-building", "small", "mid-size", "large", "unknown"]);
 const AGENT_TIERS = new Set(["self-managed", "small", "mid-size", "large", "institutional"]);
@@ -258,42 +262,89 @@ function appendTransitClauses(filters: BuildingQueryFilters, clauses: string[], 
 }
 
 /**
- * Keeps the buildings with an active listing that passes `condition`. The subquery runs once and names a few hundred
- * buildings, where EXISTS would read every listing again for each building on the map.
+ * The active listings that pass every filter about a home, as a query of `bbl` and `rent`. One home must pass them all:
+ * a cheap studio does not make a building fit for someone who needs two bedrooms. Null when no filter is about a home,
+ * so the building's own rents decide.
  */
-function hasActiveListingWhere(condition: string): string {
-  return `b.bbl IN (SELECT COALESCE(l.billing_bbl, l.bbl) FROM listings l WHERE l.status = 'active' AND l.geo_valid = 1 AND ${condition})`;
+function matchingHomesQuery(filters: BuildingQueryFilters): { sql: string; binds: unknown[] } | null {
+  const { beds, moveInMonth, opens, minRent, maxRent } = filters;
+  if (beds === null && !moveInMonth && !opens) return null;
+  const clauses = ["l.status = 'active'", "l.geo_valid = 1"];
+  const binds: unknown[] = [];
+  if (beds !== null) {
+    clauses.push("ROUND(l.beds) = ?");
+    binds.push(beds);
+  }
+  if (moveInMonth) {
+    clauses.push("(substr(l.available_date, 1, 7) = ? OR substr(l.move_out_date, 1, 7) = ?)");
+    binds.push(moveInMonth, moveInMonth);
+  }
+  if (opens) clauses.push(openingClause("l", opens));
+  if (minRent !== null) {
+    clauses.push("l.rent >= ?");
+    binds.push(minRent);
+  }
+  if (maxRent !== null) {
+    clauses.push("l.rent <= ?");
+    binds.push(maxRent);
+  }
+  if (filters.underVoucherLimit) clauses.push(`l.rent <= ${voucherLimitSql("home", beds)}`);
+  return {
+    sql: `SELECT home.bbl AS bbl, l.rent AS rent
+      FROM listings l JOIN buildings home ON home.bbl = COALESCE(l.billing_bbl, l.bbl)
+      WHERE ${clauses.join(" AND ")}`,
+    binds,
+  };
+}
+
+/** The federal rent limit for a building's ZIP code. */
+function voucherLimitSql(building: string, beds: number | null): string {
+  return `(SELECT MAX(rb.${voucherColumnForBeds(beds)}) FROM rent_benchmarks rb
+    WHERE rb.source_kind = 'hud_safmr' AND rb.geo_level = 'zip' AND rb.geo_key = ${building}.zipcode)`;
 }
 
 function appendRentAndListingClauses(filters: BuildingQueryFilters, clauses: string[], binds: unknown[]) {
-  // Interval overlap: keep buildings whose [min, max] observed rent intersects [minRent, maxRent].
-  if (filters.minRent !== null) {
-    clauses.push("COALESCE(b.observed_rent_max, b.observed_rent_median) >= ?");
-    binds.push(filters.minRent);
-  }
-  if (filters.maxRent !== null) {
-    clauses.push("COALESCE(b.observed_rent_min, b.observed_rent_median) <= ?");
-    binds.push(filters.maxRent);
-  }
-  if (filters.beds !== null) {
-    clauses.push(hasActiveListingWhere("ROUND(l.beds) = ?"));
-    binds.push(filters.beds);
-  }
-  if (filters.underVoucherLimit === true) {
-    const col = voucherColumnForBeds(filters.beds);
-    clauses.push(
-      `EXISTS (SELECT 1 FROM rent_benchmarks rb WHERE rb.source_kind = 'hud_safmr' AND rb.geo_level = 'zip' AND rb.geo_key = b.zipcode AND rb.${col} IS NOT NULL AND COALESCE(b.observed_rent_min, b.observed_rent_median) <= rb.${col})`,
-    );
+  const homes = matchingHomesQuery(filters);
+  if (homes) {
+    // The subquery runs once and names a few hundred buildings. EXISTS would read every listing for each building.
+    clauses.push(`b.bbl IN (SELECT bbl FROM (${homes.sql}))`);
+    binds.push(...homes.binds);
+  } else {
+    // Interval overlap: keep buildings whose [min, max] observed rent intersects [minRent, maxRent].
+    if (filters.minRent !== null) {
+      clauses.push("COALESCE(b.observed_rent_max, b.observed_rent_median) >= ?");
+      binds.push(filters.minRent);
+    }
+    if (filters.maxRent !== null) {
+      clauses.push("COALESCE(b.observed_rent_min, b.observed_rent_median) <= ?");
+      binds.push(filters.maxRent);
+    }
+    if (filters.underVoucherLimit) {
+      clauses.push(`COALESCE(b.observed_rent_min, b.observed_rent_median) <= ${voucherLimitSql("b", null)}`);
+    }
   }
   if (filters.hasListings === true) clauses.push("b.active_listing_count > 0");
   if (filters.hasListings === false) clauses.push("b.active_listing_count = 0");
-  if (filters.moveInMonth) {
-    clauses.push(hasActiveListingWhere("(substr(l.available_date, 1, 7) = ? OR substr(l.move_out_date, 1, 7) = ?)"));
-    binds.push(filters.moveInMonth, filters.moveInMonth);
-  }
-  if (filters.opens) {
-    clauses.push(hasActiveListingWhere(openingClause("l", filters.opens)));
-  }
+}
+
+/** The count and rents of the homes that pass the filters, for each building of one page. */
+async function findMatchingHomes(
+  db: D1Database,
+  filters: BuildingQueryFilters,
+  bbls: readonly string[],
+): Promise<Map<string, MatchingHomes>> {
+  const homes = matchingHomesQuery(filters);
+  if (!homes) return new Map();
+  const rows = await db
+    .prepare(
+      `SELECT bbl, COUNT(*) AS count, MIN(rent) AS rent_min, MAX(rent) AS rent_max
+       FROM (${homes.sql}) WHERE bbl IN (SELECT value FROM json_each(?)) GROUP BY bbl`,
+    )
+    .bind(...homes.binds, JSON.stringify(bbls))
+    .all<{ bbl: string; count: number; rent_min: number | null; rent_max: number | null }>();
+  return new Map(
+    (rows.results ?? []).map((row) => [row.bbl, { count: row.count, rentMin: row.rent_min, rentMax: row.rent_max }]),
+  );
 }
 
 function buildWhereClause(
@@ -308,10 +359,11 @@ function buildWhereClause(
     clauses.push("LOWER(b.borough) = LOWER(?)");
     binds.push(filters.borough);
   }
-  if (filters.q) {
-    const like = `%${filters.q.toLowerCase()}%`;
-    clauses.push("(LOWER(b.address) LIKE ? OR b.zipcode = ? OR b.bbl = ?)");
-    binds.push(like, filters.q, filters.q);
+  if (filters.q && /^\d{10}$/.test(filters.q)) {
+    clauses.push("b.bbl = ?");
+    binds.push(filters.q);
+  } else if (filters.q) {
+    appendAddressSearch(filters.q, { addressSql: "b.address", zipSql: "b.zipcode" }, clauses, binds);
   }
   if (filters.ownerTiers.length > 0) {
     clauses.push(`b.owner_tier IN (${filters.ownerTiers.map(() => "?").join(", ")})`);
@@ -384,9 +436,10 @@ interface BuildingDbRow {
   active_listing_count: number;
   forward_dated_count: number;
   has_direct_contact: number;
+  is_city_financed: number;
 }
 
-function mapBuildingRow(row: BuildingDbRow): BuildingSearchItem {
+function mapBuildingRow(row: BuildingDbRow, matchingHomes: MatchingHomes | null): BuildingSearchItem {
   return {
     bbl: row.bbl,
     bin: row.bin,
@@ -410,6 +463,8 @@ function mapBuildingRow(row: BuildingDbRow): BuildingSearchItem {
     activeListingCount: row.active_listing_count,
     forwardDatedCount: row.forward_dated_count,
     hasDirectContact: row.has_direct_contact === 1,
+    isCityFinanced: row.is_city_financed === 1,
+    matchingHomes,
   };
 }
 
@@ -471,7 +526,7 @@ export async function handleSearchBuildings(request: Request, db: D1Database, om
          ORDER BY count DESC
          LIMIT ?`,
       )
-      .bind(bucketStep, bucketStep, ...binds, MAX_LIMIT)
+      .bind(bucketStep, bucketStep, ...binds, MAX_CLUSTERS)
       .all<{
         grid_lat: number;
         grid_lon: number;
@@ -499,7 +554,7 @@ export async function handleSearchBuildings(request: Request, db: D1Database, om
       mode: "clusters",
       total,
       summary,
-      limit: MAX_LIMIT,
+      limit: MAX_CLUSTERS,
       offset: 0,
       clusters,
     };
@@ -513,7 +568,9 @@ export async function handleSearchBuildings(request: Request, db: D1Database, om
          b.bldg_class, b.building_category, b.units_res, b.num_floors, b.year_built,
          b.is_condo, b.rgb_stabilized, b.owner_tier, b.agent_tier,
          b.observed_rent_min, b.observed_rent_median, b.observed_rent_max,
-         b.active_listing_count, b.forward_dated_count, b.has_direct_contact
+         b.active_listing_count, b.forward_dated_count, b.has_direct_contact,
+         EXISTS (SELECT 1 FROM affordable_pathways ap WHERE ap.bbl = b.bbl AND ap.pathway_kind = 'production')
+           AS is_city_financed
        FROM buildings b
        ${whereSql}
        ORDER BY b.active_listing_count DESC, b.units_res DESC, b.bbl ASC
@@ -522,13 +579,19 @@ export async function handleSearchBuildings(request: Request, db: D1Database, om
     .bind(...binds, filters.limit, filters.offset)
     .all<BuildingDbRow>();
 
+  const found = rows.results ?? [];
+  const homesByBbl = await findMatchingHomes(
+    db,
+    filters,
+    found.map((row) => row.bbl),
+  );
   const payload: BuildingSearchResponse = {
     mode: "buildings",
     total,
     summary,
     limit: filters.limit,
     offset: filters.offset,
-    buildings: (rows.results ?? []).map(mapBuildingRow),
+    buildings: found.map((row) => mapBuildingRow(row, homesByBbl.get(row.bbl) ?? null)),
   };
   return jsonResponse(payload, { omitBody });
 }

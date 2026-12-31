@@ -304,8 +304,8 @@ describe("D1 REST API endpoints (/api/*)", () => {
   it("returns only direct-leasing managers on /api/managers and portfolio buildings on /api/managers/:slug", async () => {
     type ManagerList = { total: number; managers: Array<{ slug: string; buildingsCount: number }> };
     const list = await fetchJson<ManagerList>("/api/managers");
-    // City records spell the firm "TF Cornerstone Inc."
-    expect(list.data.managers[0]?.buildingsCount).toBe(18);
+    // Its leasing page and "TF Cornerstone Inc." in city records name the same building.
+    expect(list.data.managers[0]?.buildingsCount).toBe(1);
     expect(list.status).toBe(200);
     expect(list.data.managers.map((m) => m.slug)).toEqual(["tf-cornerstone"]);
 
@@ -414,5 +414,38 @@ describe("D1 REST API endpoints (/api/*)", () => {
     expect(meta.data.boroughRentTrends[0]?.yoyChangePct).toBe(4.5);
     expect(meta.data.neighborhoodRentTrends[0]?.areaName).toBe("Astoria");
     expect(meta.data.lowSeasons[0]?.borough).toBe("Manhattan");
+  });
+
+  it("asks one home to pass the size, rent and voucher filters together", async () => {
+    // A cheap studio beside a dear two-bedroom home, in a ZIP code whose two-bedroom limit is $3,900.
+    const addHome = sqlite.prepare(
+      `INSERT INTO listings (listing_key, platform_id, listing_url, billing_bbl, geo_valid, rent, beds, status,
+         first_seen, last_seen)
+       VALUES (?, 'test', 'https://example.org', '1010007501', 1, ?, ?, 'active', '2026-12-31', '2026-12-31')`,
+    );
+    addHome.run("cheap-studio", 2900, 0);
+    addHome.run("dear-two-bed", 5700, 2);
+    const find = async (query: string) => {
+      const { data } = await fetchJson<BuildingSearchResponse>(`/api/buildings?${query}`);
+      if (data.mode !== "buildings") throw new Error("Expected buildings");
+      return data.buildings.map(({ bbl, matchingHomes }) => ({ bbl, matchingHomes }));
+    };
+    expect(await find("beds=2&underVoucherLimit=true")).toEqual([]);
+    expect(await find("beds=2&maxRent=3500")).toEqual([]);
+    expect(await find("beds=2")).toEqual([
+      { bbl: "1010007501", matchingHomes: { count: 1, rentMin: 5700, rentMax: 5700 } },
+    ]);
+    expect(await find("beds=0&underVoucherLimit=true")).toHaveLength(1);
+    sqlite.exec("DELETE FROM listings WHERE platform_id = 'test'");
+  });
+
+  it("takes a long address and wildcard characters as plain words", async () => {
+    const longAddress = encodeURIComponent(
+      "500 West 45th Street, New York, NY 10036, United States of America, floor 12",
+    );
+    for (const path of ["/api/buildings", "/api/listings/area"]) {
+      expect((await fetchJson(`${path}?q=${longAddress}`)).status).toBe(200);
+      expect((await fetchJson<{ total: number }>(`${path}?q=%25`)).data.total).toBe(0);
+    }
   });
 });
