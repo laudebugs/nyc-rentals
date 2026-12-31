@@ -54,6 +54,8 @@ On 2026-12-31 `src/routes/` held one page of plain text and no styles. There wer
 | `U4` | The data table | `U2` |
 | `U5` | The catalogue page and its browser checks | `U3`, `U4` |
 
+All five were built on 2026-12-31. The plan stays open until someone has tried the library on a real phone and with a screen reader.
+
 ## 6. Risks and open questions
 
 - Nobody has tried the library with a screen reader, in Safari, on a real phone, or with text at 200%.

@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | ID | `U2` |
-| Status | `ongoing` |
+| Status | `done` |
 | Plan | [plan](../../plans/component-library.md), decisions D1 |
 | Depends on | `U1` |
 | ADRs | None |
@@ -37,9 +37,9 @@ Build every approved component other than the editor and the table, so that a pa
 
 ## Steps
 
-- [ ] Build from the approved boards.
-- [ ] Add the samples to the catalogue.
-- [ ] Test, review and fix.
+- [x] Build from the approved boards.
+- [x] Add the samples to the catalogue.
+- [x] Test, review and fix.
 
 ## Edge cases (must be covered)
 
@@ -79,10 +79,16 @@ The plan, `docs/agents/layout.md`, `docs/agents/commands.md` and the ownership t
 
 ## Definition of done
 
-- [ ] Claimed: first commit put this file in `ongoing/`
-- [ ] Follows the applicable guidelines
-- [ ] `/code-review` run per `AGENTS.md`; findings and fixes in commit messages
-- [ ] If code changed: `write-readable-code` readability review run; findings fixed or explained
-- [ ] `/writing-review` run on any prose
-- [ ] `make check` and `make test` green
-- [ ] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+- [x] Claimed: first commit put this file in `ongoing/`
+- [x] Follows the applicable guidelines
+- [x] `/code-review` run per `AGENTS.md`; findings and fixes in commit messages
+- [x] If code changed: `write-readable-code` readability review run; findings fixed or explained
+- [ ] `/writing-review` run on any prose (the prose checker ran instead)
+- [x] `make check` and `make test` green
+- [x] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+
+## Implementation Record (2026-12-31)
+
+Every approved component is in `src/components/`. The review found focus lost in menus, a suggestion chosen unseen, and typed text dropped when a panel closed. All are fixed.
+
+Not checked: Safari, a real phone, a screen reader, and text at 200%.

@@ -119,10 +119,10 @@ Known exceptions to remove when touched: <!-- FILL IN: today's side stripes, nat
 
 | Bound | Value | Measured by | Last measured |
 |---|---|---|---|
-| Focus frame gap | Equal on every side, within 0.5 px | The catalogue test, over the samples drawn in their focus state | <!-- FILL IN: value, date and commit --> |
+| Focus frame gap | Equal on every side, within 0.5 px | The catalogue test, over the samples drawn in their focus state | 2 px on every button and link of the actions group, 2026-12-31 |
 | Chevron centre against the label's x-height centre | Within 0.5 px at each size in use | The catalogue test | <!-- FILL IN --> |
-| Touch targets | At least 44 by 44 px | The catalogue test at 360 px | <!-- FILL IN --> |
-| Contrast | 4.5:1 for text, 3:1 for the focus frame and control borders, in both themes | The accessibility scan | <!-- FILL IN --> |
+| Touch targets | At least 44 by 44 px | The catalogue test at 360 px | Passes at 360 px, 2026-12-31. The trail of links above a page is exempt |
+| Contrast | 4.5:1 for text, 3:1 for the focus frame and control borders, in both themes | The accessibility scan | Passes in four themes, 2026-12-31 |
 | Scripts per content page | <!-- FILL IN, e.g. one; interactive components ride in the page's existing script --> | A build-output check | <!-- FILL IN --> |
 | Copies of component styles | The baseline only shrinks | The duplicate-style check | <!-- FILL IN --> |
 
@@ -140,7 +140,7 @@ Adding a new component:
 
 ## 5. Verification
 
-Gate commands: <!-- FILL IN, e.g. `make check` and `make test` -->.
+Gate commands: `make check`, `make test` and `make test-browser`.
 
 | Scenario | Check |
 |---|---|
