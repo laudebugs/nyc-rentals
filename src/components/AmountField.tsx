@@ -1,4 +1,5 @@
 import { formatUsd, readIncome, readRent } from "../lib/money";
+import { INCOMES, RENTS, suggestNumbers } from "../lib/number-suggestions";
 import { ParsedField } from "./ParsedField";
 
 interface AmountFieldProps {
@@ -11,8 +12,16 @@ interface AmountFieldProps {
 }
 
 const KINDS = {
-  month: { read: readRent, errorText: "Write a monthly rent, like 3500 or 3.5k." },
-  year: { read: readIncome, errorText: "Write a yearly income, like 45000 or 45k." },
+  month: {
+    suggest: (text: string) => suggestNumbers(text, RENTS),
+    read: readRent,
+    errorText: "Write a monthly rent, like 3500 or 3.5k.",
+  },
+  year: {
+    suggest: (text: string) => suggestNumbers(text, INCOMES),
+    read: readIncome,
+    errorText: "Write a yearly income, like 45000 or 45k.",
+  },
 };
 
 /** A monthly rent or a yearly income. It also reads "3.5k". */

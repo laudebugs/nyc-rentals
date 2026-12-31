@@ -10,6 +10,8 @@ export interface ListboxLook {
   /** Shown above the control. Without it the label is only read out. */
   hasVisibleLabel?: boolean;
   icon?: IconName;
+  /** Goes beside a visible label, such as a button that explains it. */
+  labelNote?: ReactNode;
   className?: string;
   opensUp?: boolean;
   listMinWidth?: number;
@@ -44,6 +46,7 @@ export function ListboxButton<Value extends string | number>({
   name,
   hasVisibleLabel = false,
   icon,
+  labelNote,
   className = "",
   opensUp,
   listMinWidth,
@@ -127,8 +130,11 @@ export function ListboxButton<Value extends string | number>({
   if (!hasVisibleLabel) return control;
   return (
     <div className={`field ${className}`}>
-      <span className="label" id={`${id}-label`}>
-        {label}
+      <span className="label-row">
+        <span className="label" id={`${id}-label`}>
+          {label}
+        </span>
+        {labelNote}
       </span>
       {control}
     </div>

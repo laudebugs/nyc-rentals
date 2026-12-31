@@ -15,7 +15,7 @@
 }
 .app-page > .bottom {
   display: none;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   position: sticky;
   bottom: 0;
   z-index: 10;
@@ -32,7 +32,8 @@
   align-items: center;
 }
 .filter-row .address-search {
-  flex: 0 1 280px;
+  flex: 1 1 220px;
+  max-width: 280px;
 }
 /* Room for a name, its details and its tag, wider than the box itself. */
 .address-search .float {
@@ -333,6 +334,7 @@
   }
   .filter-row .address-search {
     flex: 1;
+    max-width: none;
     min-width: 0;
   }
   .filter-bar .wide-only {
@@ -607,4 +609,111 @@
 }
 .city-pages li {
   padding: 6px 0;
+}
+
+/* The meaning of a term: the "i" beside a label, and the page of all terms. */
+.label-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.ui .term-button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: -3px 0;
+  color: var(--soft);
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .ui .term-button:hover {
+    color: var(--ink);
+  }
+}
+@media (pointer: coarse) {
+  .ui .term-button {
+    width: 44px;
+    height: 44px;
+    margin: -12px 0;
+  }
+}
+.term-panel {
+  width: min(340px, calc(100vw - 32px));
+  padding: 14px;
+}
+.term-panel dl {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.term-panel dt {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 600;
+}
+.term-panel dd {
+  margin-top: 2px;
+}
+.explained-chips {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.terms > section,
+.terms > .note {
+  max-width: 860px;
+}
+.terms h2 {
+  font-size: var(--t-section);
+  margin: 32px 0 6px;
+}
+.term-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin-top: 14px;
+}
+.term {
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr);
+  gap: 4px 24px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.term:target {
+  background: var(--hover);
+}
+.term dt {
+  display: flex;
+  gap: 10px;
+  font-weight: 600;
+}
+.term dt .note {
+  display: block;
+  font-weight: 400;
+}
+.terms .pin-key {
+  display: grid;
+  gap: 12px;
+  margin: 10px 0 18px;
+}
+.term-lines .bullets {
+  display: flex;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.terms > .note {
+  margin-top: 28px;
+}
+@media (max-width: 900px) {
+  .term {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ui .term-links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
 }

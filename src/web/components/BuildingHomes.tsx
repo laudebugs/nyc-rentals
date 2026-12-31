@@ -9,11 +9,13 @@ import { compareWithLimit, describeOpening } from "../building/rents";
 import { formatBeds } from "../explorer/search";
 import { countOf } from "../lib/count";
 import { todayInNewYork } from "../lib/today";
+import { TermTag } from "../terms/TermTag";
+import { RENTING_TERMS, type Term } from "../terms/terms";
 
-const LISTER_WORDS: Readonly<Record<string, string>> = {
-  broker: "Broker listing",
-  manager: "Listed by the manager",
-  owner: "Listed by the owner",
+const LISTERS: Readonly<Record<string, Term>> = {
+  broker: RENTING_TERMS.broker,
+  manager: RENTING_TERMS.manager,
+  owner: RENTING_TERMS.owner,
 };
 
 function describeSize({ beds, baths, sqft }: BuildingListingItem): string {
@@ -34,6 +36,7 @@ interface HomeProps {
 function Home({ home, voucherLimits, onAsk }: HomeProps) {
   const { listingKey, listingUrl, unit, rent, beds, listerName, listerRole, feesAsStated, applyUrl } = home;
   const name = unit ? `Apt ${unit}` : "Home, number not stated";
+  const lister = LISTERS[listerRole];
   const limitWords = compareWithLimit(rent, beds, voucherLimits);
   return (
     <li className="building-row area-row">
@@ -44,7 +47,7 @@ function Home({ home, voucherLimits, onAsk }: HomeProps) {
         <span className="note">
           {describeSize(home)}. {describeOpening(home, todayInNewYork())}
         </span>
-        <Tag>{LISTER_WORDS[listerRole] ?? "Lister’s role not stated"}</Tag>
+        {lister ? <TermTag term={lister} /> : <Tag icon="ask">Lister’s role not stated</Tag>}
         {listerName && <span className="note">{listerName}</span>}
         {feesAsStated && <span className="note">Fees as stated: {feesAsStated}</span>}
         {applyUrl && applyUrl !== listingUrl && <Link href={applyUrl}>Apply on their site</Link>}

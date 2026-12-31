@@ -2,6 +2,7 @@ import type { CSSProperties, RefObject } from "react";
 import { CheckMark } from "./CheckMark";
 import { ChoiceWords } from "./ChoiceWords";
 import { Icon } from "./Icon";
+import { useKeepOnScreen } from "./useKeepOnScreen";
 import type { Choice } from "./useListbox";
 
 interface OptionListProps<Value> {
@@ -33,6 +34,7 @@ export function OptionList<Value>({
   opensUp = false,
   minWidth,
 }: OptionListProps<Value>) {
+  useKeepOnScreen(ref);
   const style: CSSProperties = { minWidth, ...(opensUp ? { top: "auto", bottom: "calc(100% + 6px)" } : {}) };
   return (
     <div
@@ -63,6 +65,7 @@ export function OptionList<Value>({
           ) : (
             <span className="mark">{isChosen(choice.value) && <Icon name="check" />}</span>
           )}
+          {choice.icon && <Icon name={choice.icon} />}
           <span className="grow">
             <ChoiceWords {...choice} />
             {choice.detail && <span className="note">{choice.detail}</span>}

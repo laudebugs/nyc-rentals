@@ -9,7 +9,6 @@ import { LoadingRows } from "../../components/LoadingRows";
 import { Notice } from "../../components/Notice";
 import { SectionHead } from "../../components/SectionHead";
 import { StopList } from "../../components/StopList";
-import { Tag } from "../../components/Tag";
 import { signsOf } from "../../lib/subway";
 import type { BuildingDetailResponse, NearestTransitItem } from "../../shared/types";
 import { checksBeforeApplying, cityPages, recordFacts } from "../building/checks";
@@ -26,6 +25,9 @@ import { otherStreets } from "../building/inquiry";
 import { formatAddress, formatCapitals } from "../lib/address";
 import { countOf } from "../lib/count";
 import { useJson } from "../lib/useJson";
+import { TermNote } from "../terms/TermNote";
+import { TermTag } from "../terms/TermTag";
+import { OWNERSHIP_TERMS, type Term } from "../terms/terms";
 import { BuildingContact } from "./BuildingContact";
 import { BuildingHomes } from "./BuildingHomes";
 import { BuildingRents } from "./BuildingRents";
@@ -42,6 +44,7 @@ type DetailProps = { detail: BuildingDetailResponse };
 function BuildingHead({ detail }: DetailProps) {
   const { building, freshness, applicationPolicy } = detail;
   const ownership = ownershipOf(building);
+  const terms: Term[] = [OWNERSHIP_TERMS[ownership], ...programsOf(detail)];
   const amenities = freshness?.amenities ?? [];
   const alsoListedAs = otherStreets(formatAddress(building.address), detail.listings);
   return (
@@ -50,12 +53,12 @@ function BuildingHead({ detail }: DetailProps) {
         {building.borough} {building.zipcode}. {describeAccess(building)}
       </p>
       {alsoListedAs.length > 0 && <p className="soft">Also listed as {alsoListedAs.join(", ")}</p>}
-      <p className="building-tags">
-        <Tag kind="framed">{ownership}</Tag>
-        {programsOf(detail).map((program) => (
-          <Tag key={program}>{program}</Tag>
+      <div className="building-tags">
+        {terms.map((term) => (
+          <TermTag key={term.label} term={term} kind={term === OWNERSHIP_TERMS[ownership] ? "framed" : undefined} />
         ))}
-      </p>
+        <TermNote about="The tags of this building" terms={terms} />
+      </div>
       {ownership !== "Rental building" && (
         <p className="note">
           Most homes in a {ownership.toLowerCase()} have their own owner, and a board may approve you.

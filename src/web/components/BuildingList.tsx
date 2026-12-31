@@ -3,6 +3,8 @@ import type { BuildingSearchItem } from "../../shared/types";
 import { rentsToShow, rentWords } from "../explorer/rents";
 import { formatAddress } from "../lib/address";
 import { countOf } from "../lib/count";
+import { TermTag } from "../terms/TermTag";
+import { PROGRAM_TERMS } from "../terms/terms";
 import { ListPager, ResultState, type ResultStateProps } from "./ResultState";
 
 /** The row to give the keyboard back to when the building's panel closes. */
@@ -33,13 +35,17 @@ function BuildingRow({ building, onChoose }: BuildingRowProps) {
             {building.yearBuilt ? `, built ${building.yearBuilt}` : ""}
           </span>
           <span className="building-tags">
-            {building.rgbStabilized && <Tag>Rent-stabilized homes</Tag>}
-            {building.isCityFinanced && <Tag>City-financed homes</Tag>}
+            {building.rgbStabilized && <TermTag term={PROGRAM_TERMS.stabilized} />}
+            {building.isCityFinanced && <TermTag term={PROGRAM_TERMS.production} />}
           </span>
         </span>
         <span className="building-rent">
           {rent ? <span className="num figure">{rent}</span> : <span className="soft">Nothing listed</span>}
-          {building.activeListingCount > 0 && <Tag kind="accent">{homesWords(building)}</Tag>}
+          {building.activeListingCount > 0 && (
+            <Tag kind="accent" icon="key">
+              {homesWords(building)}
+            </Tag>
+          )}
         </span>
       </button>
     </li>

@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { formatUsd, readRent } from "../../lib/money";
+import { RENTS, suggestNumbers } from "../../lib/number-suggestions";
 import { FieldMessage } from "../FieldMessage";
 import { Icon } from "../Icon";
-import { TextField } from "../TextField";
+import { SuggestField } from "../SuggestField";
 import { useApplyAfterPause } from "../useApplyAfterPause";
 import { usePopup } from "../usePopup";
 import type { AmountRange } from "./table-model";
@@ -23,6 +24,7 @@ function readRange(lowText: string, highText: string): AmountRange | null {
   return isLowWrong || isHighWrong || isUpsideDown ? null : [low, high];
 }
 
+const suggestRents = (text: string) => suggestNumbers(text, RENTS).map(formatUsd);
 const toText = (amount: number | null) => (amount === null ? "" : formatUsd(amount));
 
 interface RentFilterProps {
@@ -64,14 +66,16 @@ function RentPanel({ label, value, onChange }: Omit<RentFilterProps, "noFilterTe
   return (
     <div className="float rent-panel" role="dialog" aria-label={label}>
       <div className="two-fields">
-        <TextField
+        <SuggestField
+          suggestions={suggestRents(lowText)}
           label="From"
           inputMode="decimal"
           placeholder="Any"
           value={lowText}
           onChange={(text) => type(text, highText)}
         />
-        <TextField
+        <SuggestField
+          suggestions={suggestRents(highText)}
           label="To"
           inputMode="decimal"
           placeholder="Any"

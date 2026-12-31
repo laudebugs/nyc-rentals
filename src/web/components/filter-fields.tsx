@@ -1,9 +1,11 @@
+import type { ReactNode } from "react";
 import { AmountField } from "../../components/AmountField";
 import { Chips } from "../../components/Chips";
 import { ParsedField } from "../../components/ParsedField";
 import { Select } from "../../components/Select";
 import { useApplyAfterPause } from "../../components/useApplyAfterPause";
 import type { Choice } from "../../components/useListbox";
+import { type NumberChoices, suggestNumbers } from "../../lib/number-suggestions";
 import { BOROUGHS, formatBeds } from "../explorer/search";
 
 const ANY = "";
@@ -21,6 +23,8 @@ interface OptionalSelectProps {
   choices: readonly Choice<string>[];
   onChange: (value: string | undefined) => void;
   hasVisibleLabel?: boolean;
+  labelNote?: ReactNode;
+  listMinWidth?: number;
 }
 
 export function OptionalSelect({ anyText, value = ANY, choices, onChange, ...rest }: OptionalSelectProps) {
@@ -75,7 +79,12 @@ function readCount(text: string): number | null {
   return /^\d{1,5}$/.test(digits) ? Number(digits) : null;
 }
 
-export function CountFilter({ label, value = null, onChange }: NumberFilterProps) {
+export function CountFilter({
+  label,
+  value = null,
+  onChange,
+  choices,
+}: NumberFilterProps & { choices: NumberChoices }) {
   const { applyLater } = useApplyAfterPause(onChange);
   return (
     <ParsedField
@@ -83,6 +92,7 @@ export function CountFilter({ label, value = null, onChange }: NumberFilterProps
       value={value}
       onChange={(count) => applyLater(count ?? undefined)}
       read={readCount}
+      suggest={(text) => suggestNumbers(text, choices)}
       format={String}
       errorText="Write a whole number, like 12."
       inputMode="numeric"

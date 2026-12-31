@@ -8,6 +8,7 @@ export interface Choice<Value> {
   id?: string;
   /** Drawn in the place of the label, such as the sign of a train line. */
   look?: ReactNode;
+  icon?: IconName;
   /** Smaller words below the label. */
   detail?: string;
   /** What kind of thing it is, for a list that mixes several. */
@@ -108,8 +109,9 @@ export function useListbox<Value>({ choices, isChosen, onPick, staysOpen = false
     listRef,
     optionId,
     activeIndex,
-    activeId: isOpen && choices.length > 0 ? optionId(activeIndex) : undefined,
+    activeId: isOpen && activeIndex >= 0 ? optionId(activeIndex) : undefined,
     highlightFirst: () => setWantedIndex(0),
+    clearHighlight: () => setWantedIndex(-1),
     handleListKey,
     handleButtonKey,
   };
