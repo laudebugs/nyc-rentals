@@ -3,14 +3,14 @@
 | Field | Value |
 |---|---|
 | ID | `S3` |
-| Status | `ongoing` |
+| Status | `done` |
 | Plan | [nyc-rentals-app](../../plans/nyc-rentals-app.md), section 5 |
 | Depends on | S2 |
 | ADRs | [0002](../../decisions/0002-all-cloudflare-tanstack-start-stack.md) |
 | Branch | `feat/s3-rate-limits` |
 | PR title | `feat(worker): limit how fast one visitor can read the data` |
 | Size | M |
-| PR | — |
+| PR | PRLINK |
 
 ## Goal
 
@@ -44,9 +44,9 @@ A script that copies the data gets slowed down, while people and search engines 
 
 ## Steps
 
-- [ ] Add the counters, the headers and the deepest row.
-- [ ] Make the app wait when it is told to.
-- [ ] Test, review and record.
+- [x] Add the counters, the headers and the deepest row.
+- [x] Make the app wait when it is told to.
+- [x] Test, review and record.
 
 ## Edge cases (must be covered)
 
@@ -75,8 +75,31 @@ make check
 
 ## Definition of done
 
-- [ ] All checks pass, both reviews are done, and the record below is filled in.
+- [x] All checks pass, both reviews are done, and the record below is filled in.
 
 ## Implementation Record
 
-Not started.
+**Built 2026-12-31.** The limits for one visitor in one minute, at one Cloudflare location:
+
+| What | Limit |
+|---|---|
+| Pages | 120 |
+| Lists, for each 50 rows | 300 |
+| Details of a building or manager | 90 |
+| Map files | 1,500 |
+| Data asked for from outside the app's pages | 20, with one count for each 10 rows |
+
+- A list starts at row 5,000 at the furthest.
+- The app waits as long as it is told, asks again, and shows a notice meanwhile.
+- Every answer carries security headers. The API tells search engines to leave it out.
+
+**Decisions.**
+
+- A counter that fails lets the request through, because the site matters more than the count.
+- The limits slow a copier down and cannot stop one. The header that names the asking page can be faked, and a new address gets new counters. See the goal for the times.
+
+**Reviews.** The bug review found that a row count without end switched the limits off. That and its other findings were fixed. The readability review's six findings on this change were fixed too.
+
+**Tested.** Unit tests, all browser tests, and a flood against a local server: 30 requests for details from outside gave 20 answers and 10 refusals. The trick with the row count gave the same.
+
+**Not tested.** Cloudflare's own counters, which are approximate, can only be seen on the live site.
