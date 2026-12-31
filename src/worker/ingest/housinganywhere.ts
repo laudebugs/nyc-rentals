@@ -1,11 +1,10 @@
-import { type PipelineHandler, runStatementChunks, toFiniteNumber } from "./types";
+import { FETCH_TIMEOUT_MS, type PipelineHandler, runStatementChunks, toFiniteNumber } from "./pipeline-helpers";
 
 const BOOTSTRAP_URL = "https://housinganywhere.com/s/New-York--United-States";
 // Mirrors HousingAnywhere's live search filters + NYC 5-borough bounding box.
 const NYC_FILTER_BY =
   "(isSearchable:=true && isSyncedFromStudapart:!=true && exclusivityPartnerIDs:=0) && (_geoloc:(40.9176, -74.2591, 40.9176, -73.7004, 40.4774, -73.7004, 40.4774, -74.2591))";
 const PER_PAGE = 100;
-const FETCH_TIMEOUT_MS = 15_000;
 const MIN_VALID_SQFT = 100;
 const MAX_VALID_SQFT = 5000;
 // HousingAnywhere encodes "available now" using Go's zero-time sentinel.

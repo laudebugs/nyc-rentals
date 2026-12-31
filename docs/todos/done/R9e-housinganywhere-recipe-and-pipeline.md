@@ -1,8 +1,8 @@
-# R9c: Add HousingAnywhere NYC declarative recipe and Cloudflare Cron pipeline
+# R9e: Add HousingAnywhere NYC declarative recipe and Cloudflare Cron pipeline
 
 | Field | Value |
 |---|---|
-| ID | `R9c` |
+| ID | `R9e` |
 | Status | `done` |
 | Plan | [nyc-rentals-app](../../plans/nyc-rentals-app.md), D10, D12 |
 | Depends on | R9a |
@@ -27,7 +27,7 @@ Collect live NYC rental listings (including forward-dated availability and USD p
 - `recipes/housinganywhere-nyc/`: add `openapi.json`, sanitized fixtures (`bootstrap.html`, `page-1.json`), and `recipe.json` (two-step `bootstrap` + `typesense_multi_search` transport, pagination, NYC bounding-box filter, and `responseMap`).
 - `scripts/recipes/run-recipe.mjs`: add `bootstrap` + `typesense_multi_search` support in `--fixture` and `--live` modes, along with USD price extraction and forward-dated `availableDate`.
 - `migrations/0008_housinganywhere_pipeline.sql`: seed `housinganywhere-nyc` into `ingestion_pipelines` (daily cadence).
-- `src/worker/ingest/housinganywhere.ts`, `types.ts`, and `pipelines.ts`: add a resumable `housinganywhere-nyc` pipeline handler. It bootstraps Typesense config, fetches bounded pages (`per_page: 100`), normalizes USD prices (`pricingValues.flat` or `pricingValues.monthly`), forward-dated `available_date`, and utilities/stay notes, and upserts into `listings` via `db.batch()`.
+- `src/worker/ingest/housinganywhere.ts`, `pipeline-helpers.ts`, and `pipelines.ts`: add a resumable `housinganywhere-nyc` pipeline handler. It bootstraps Typesense config, fetches bounded pages (`per_page: 100`), normalizes USD prices (`pricingValues.flat` or `pricingValues.monthly`), forward-dated `available_date`, and utilities/stay notes, and upserts into `listings` via `db.batch()`.
 - Unit and integration tests in `test/recipes/run-recipe.test.mjs` and `test/worker/admin-ingest.test.ts`.
 
 **Out of scope:**
@@ -45,7 +45,7 @@ Collect live NYC rental listings (including forward-dated availability and USD p
 | `scripts/recipes/run-recipe.mjs` | (edit) add `bootstrap` + `typesense_multi_search` transport and HousingAnywhere normalization |
 | `migrations/0008_housinganywhere_pipeline.sql` | (new) seed `housinganywhere-nyc` in `ingestion_pipelines` |
 | `src/worker/ingest/housinganywhere.ts` | (new) resumable HousingAnywhere NYC Worker pipeline handler |
-| `src/worker/ingest/types.ts` | (new) shared pipeline handler types |
+| `src/worker/ingest/pipeline-helpers.ts` | (new) shared pipeline handler types |
 | `src/worker/ingest/pipelines.ts` | (edit) register `housinganywhere-nyc` handler |
 | `test/recipes/run-recipe.test.mjs` | (edit) add fixture and live mocked-fetch tests for `housinganywhere-nyc` |
 | `test/worker/admin-ingest.test.ts` | (edit) add `housinganywhere-nyc` Cron and upsert assertions |
@@ -53,7 +53,7 @@ Collect live NYC rental listings (including forward-dated availability and USD p
 ## Steps
 
 - [x] Add `recipes/housinganywhere-nyc/` (`recipe.json`, `openapi.json`, fixtures) and extend `scripts/recipes/run-recipe.mjs`.
-- [x] Add `migrations/0008_housinganywhere_pipeline.sql`, `src/worker/ingest/housinganywhere.ts`, and `src/worker/ingest/types.ts`.
+- [x] Add `migrations/0008_housinganywhere_pipeline.sql`, `src/worker/ingest/housinganywhere.ts`, and `src/worker/ingest/pipeline-helpers.ts`.
 - [x] Add tests in `test/recipes/run-recipe.test.mjs` and `test/worker/admin-ingest.test.ts`, and verify `make check` + `vitest`.
 
 ## Edge cases (must be covered)
@@ -99,5 +99,5 @@ make test
 ## Implementation Record
 
 - **Declarative recipe (`recipes/housinganywhere-nyc/`, `scripts/recipes/run-recipe.mjs`):** Added `recipe.json`, `openapi.json`, and sanitized fixtures, and extended `run-recipe.mjs` with `bootstrap` + `typesense_multi_search` transport (HTTPS host allowlist validation, 15s fetch timeouts, USD pricing from `pricingValues`, Go zero-time availability sentinel, and bounded `sqft`).
-- **Cloudflare Cron pipeline (`migrations/0008_housinganywhere_pipeline.sql`, `src/worker/ingest/housinganywhere.ts`, `types.ts`, `pipelines.ts`):** Seeded `housinganywhere-nyc` (daily) and implemented resumable page-cursor sync into `listings` and `data_sources` with SSRF host validation and safe `housinganywhere.com` URL checks.
+- **Cloudflare Cron pipeline (`migrations/0008_housinganywhere_pipeline.sql`, `src/worker/ingest/housinganywhere.ts`, `pipeline-helpers.ts`, `pipelines.ts`):** Seeded `housinganywhere-nyc` (daily) and implemented resumable page-cursor sync into `listings` and `data_sources` with SSRF host validation and safe `housinganywhere.com` URL checks.
 - **Verification:** `make check` and all 256 Vitest tests across 18 files pass.

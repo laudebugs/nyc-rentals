@@ -1,0 +1,81 @@
+import { DatabaseSync } from "node:sqlite";
+
+/**
+ * Some of the columns that each NYC Open Data dataset published on 2026-12-31. A query for any other column gets
+ * HTTP 400, so check the city's schema and add a column here before a pipeline uses it.
+ */
+const PUBLISHED_COLUMNS = {
+  "wvxf-dwi5":
+    "violationid buildingid registrationid boroid boro block lot class inspectiondate currentstatus violationstatus bin bbl",
+  "ygpa-z7cr":
+    "received_date problem_id complaint_id building_id borough block lot type major_category minor_category complaint_status problem_status bin bbl",
+  "wz6d-d3jb":
+    "building_id registration_id borough of_dwelling_units infested_dwelling_unit_count eradicated_unit_count filing_date filing_period_start_date filling_period_end_date bin bbl",
+  "vy5i-a666":
+    "lottery_id lottery_name lottery_status development_type lottery_start_date lottery_end_date building_count unit_count unit_distribution_studio unit_distribution_1bed unit_distribution_2bed unit_distribution_3bed unit_distribution_4bed applied_income_ami_ext_low applied_income_ami_very_low applied_income_ami_low applied_income_ami_moderate applied_income_ami_middle applied_income_ami_above borough postcode community_board latitude longitude",
+  "bnx9-e6tj":
+    "document_id record_type crfn recorded_borough doc_type document_date document_amt recorded_datetime modified_date good_through_date",
+  "8h5j-fqxa":
+    "document_id record_type borough block lot easement partial_lot property_type street_number street_name unit good_through_date",
+};
+
+export type CityDatasetId = keyof typeof PUBLISHED_COLUMNS;
+export type CityRow = Record<string, string>;
+
+function isCityDatasetId(id: string | undefined): id is CityDatasetId {
+  return id !== undefined && id in PUBLISHED_COLUMNS;
+}
+
+/** Socrata sends every value as text, and leaves out a column that is empty. */
+function toSocrataJson(row: Record<string, unknown>): CityRow {
+  return Object.fromEntries(
+    Object.entries(row)
+      .filter(([, value]) => value !== null)
+      .map(([column, value]) => [column, String(value)]),
+  );
+}
+
+/**
+ * Stands in for data.cityofnewyork.us. It holds raw rows in SQLite and runs each query on them, because the SoQL
+ * that the pipelines use is also valid SQL. An unknown column gives HTTP 400, as it does live.
+ */
+export function createFakeCityFetch(rowsByDataset: Partial<Record<CityDatasetId, CityRow[]>>): typeof fetch {
+  const city = new DatabaseSync(":memory:");
+  for (const [datasetId, columns] of Object.entries(PUBLISHED_COLUMNS)) {
+    city.exec(`CREATE TABLE "${datasetId}" (${columns.split(" ").join(" TEXT, ")} TEXT)`);
+  }
+  for (const [datasetId, rows] of Object.entries(rowsByDataset)) {
+    for (const row of rows) {
+      const columns = Object.keys(row);
+      city
+        .prepare(`INSERT INTO "${datasetId}" (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`)
+        .run(...Object.values(row));
+    }
+  }
+
+  return async (input) => {
+    const url = new URL(input instanceof Request ? input.url : input);
+    const datasetId = url.pathname.match(/^\/resource\/(.+)\.json$/)?.[1];
+    if (!isCityDatasetId(datasetId)) return new Response("Not found", { status: 404 });
+
+    // SQLite accepts an empty list, but Socrata does not.
+    if (url.searchParams.get("$where")?.includes("in()")) return new Response("Empty list", { status: 400 });
+
+    const clause = (keyword: string, parameter: string) => {
+      const value = url.searchParams.get(parameter);
+      return value ? ` ${keyword} ${value}` : "";
+    };
+    const sql =
+      `SELECT ${url.searchParams.get("$select") ?? "*"} FROM "${datasetId}"` +
+      clause("WHERE", "$where") +
+      clause("GROUP BY", "$group") +
+      // ":id" is Socrata's name for the row ID.
+      clause("ORDER BY", "$order").replace(":id", "rowid") +
+      ` LIMIT ${url.searchParams.get("$limit") ?? "1000"}`;
+    try {
+      return Response.json(city.prepare(sql).all().map(toSocrataJson));
+    } catch (error) {
+      return new Response(String(error), { status: 400 });
+    }
+  };
+}
