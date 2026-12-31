@@ -10,7 +10,7 @@
 | Branch | `feat/managers-split-view` |
 | PR title | `feat(web): compare managers in a table with a preview and a map` |
 | Size | M |
-| PR | None |
+| PR | [laudebugs/nyc-rentals#28](https://github.com/laudebugs/nyc-rentals/pull/28) |
 
 ## Goal
 
