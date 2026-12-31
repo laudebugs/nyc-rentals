@@ -3,6 +3,7 @@ import { BOROUGHS } from "../explorer/search";
 import { flag, knownValue, text, withoutBlanks } from "../lib/search-values";
 
 const SORT_KEYS = ["name", "buildings", "homes"] as const;
+export const DEFAULT_SORT = "buildings";
 export type ManagerSortKey = (typeof SORT_KEYS)[number];
 
 /** What the address bar holds on the page of managers. */
@@ -56,7 +57,7 @@ export function managersIn(managers: readonly ManagerSummary[], borough?: string
 
 export function sortManagers(
   managers: readonly ManagerInArea[],
-  { sort = "buildings", reversed }: Pick<ManagersSearch, "sort" | "reversed">,
+  { sort = DEFAULT_SORT, reversed }: Pick<ManagersSearch, "sort" | "reversed">,
 ): ManagerInArea[] {
   const byName = (one: ManagerInArea, other: ManagerInArea) =>
     one.manager.entityName.localeCompare(other.manager.entityName);

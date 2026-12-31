@@ -717,15 +717,14 @@
 .manager-split .grid thead th {
   background: var(--paper);
 }
-.manager-split .grid td {
-  position: relative;
-}
 /* The whole row can be pressed, and the button in it takes the keyboard. */
 .manager-split .grid tbody tr {
   position: relative;
 }
-.manager-split .grid td:first-child {
+.manager-split .grid tbody td {
   position: static;
+}
+.manager-split .grid td:first-child {
   white-space: normal;
 }
 .ui .manager-split td button {
@@ -747,14 +746,6 @@
   .ui .manager-split :is(th, td) button {
     width: 100%;
     min-height: 44px;
-  }
-}
-.manager-split tr[data-chosen="true"] {
-  background: var(--hover);
-}
-@media (hover: hover) {
-  .manager-split tbody tr:hover {
-    background: var(--hover);
   }
 }
 .preview-head {
@@ -825,9 +816,22 @@
     min-height: 0;
     margin-top: 10px;
   }
+  /* The side space holds the focus frame of a link. */
   .manager-facts {
     overflow-y: auto;
     min-height: 0;
+    margin-left: -8px;
+    padding-inline: 8px;
+  }
+}
+/* With the map above the facts, there is only room for the whole preview to scroll. */
+@media (min-width: 901px) and (max-width: 1240px) and (min-height: 620px) {
+  .manager-preview {
+    display: block;
+    overflow-y: auto;
+  }
+  .manager-facts {
+    overflow-y: visible;
   }
 }
 @media (min-width: 1241px) and (min-height: 620px) {
@@ -840,8 +844,8 @@
   }
 }
 @media (max-width: 900px) {
-  .manager-split[data-chosen="false"] > .manager-preview,
-  .manager-split[data-chosen="true"] > .manager-table {
+  .manager-split[data-preview-open="false"] > .manager-preview,
+  .manager-split[data-preview-open="true"] > .manager-table {
     display: none;
   }
   .preview-back {

@@ -20,8 +20,8 @@ interface HeldBuilding {
 function countByBorough(buildings: Iterable<HeldBuilding>): BoroughHoldings[] {
   const byBorough = new Map<string, BoroughHoldings>();
   for (const { borough, units_res } of buildings) {
-    const last = byBorough.get(borough) ?? { borough, buildings: 0, homes: 0 };
-    byBorough.set(borough, { borough, buildings: last.buildings + 1, homes: last.homes + (units_res ?? 0) });
+    const soFar = byBorough.get(borough) ?? { borough, buildings: 0, homes: 0 };
+    byBorough.set(borough, { borough, buildings: soFar.buildings + 1, homes: soFar.homes + (units_res ?? 0) });
   }
   return [...byBorough.values()].sort((one, other) => one.borough.localeCompare(other.borough));
 }

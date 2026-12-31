@@ -80,7 +80,10 @@ test("the table sorts and filters by borough, and the preview follows", async ({
   await expect(page.getByRole("columnheader", { name: "Homes" })).toHaveAttribute("aria-sort", "descending");
   expect(await namesOf(page)).toEqual(["Few Large", "Many Small"]);
 
-  await page.getByRole("button", { name: "Many Small" }).click();
+  // A press on a count counts too: the button of the row lies over it, so the press goes by place.
+  const count = await page.getByRole("cell", { name: "95", exact: true }).boundingBox();
+  if (!count) throw new Error("The count of homes is not on the page");
+  await page.mouse.click(count.x + count.width / 2, count.y + count.height / 2);
   await expect(page.getByRole("link", { name: "1 Bronx Street" })).toBeVisible();
   await page.getByRole("combobox", { name: "Borough" }).click();
   await page.getByRole("option", { name: /Queens/ }).click();
@@ -99,6 +102,7 @@ test.describe("on a phone", () => {
     await page.getByRole("button", { name: "Few Large" }).click();
     await expect(page.getByText("Few Large asks for")).toBeVisible();
     await expect(table).toBeHidden();
+    await expect(page.getByRole("heading", { name: "Few Large" })).toBeFocused();
     expect(await sidewaysScroll(page)).toBe(0);
     expect(await faintTexts(page)).toEqual([]);
     // A pin on the map is small on purpose, and the list holds the same building.
@@ -106,6 +110,7 @@ test.describe("on a phone", () => {
     expect(await brokenMarkup(page)).toEqual([]);
     await page.goBack();
     await expect(table).toBeVisible();
+    await expect(page.getByRole("button", { name: "Few Large" })).toBeFocused();
     await expect(page.getByText("Few Large asks for")).toBeHidden();
     expect(await smallTargets(page)).toEqual([]);
   });

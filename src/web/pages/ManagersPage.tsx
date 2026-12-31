@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { Button } from "../../components/Button";
 import { ButtonGroup } from "../../components/ButtonGroup";
 import { EmptyState } from "../../components/EmptyState";
@@ -83,14 +83,23 @@ export function ManagersPage({ search, onChange }: ManagersPageProps) {
     () => sortManagers(managersIn(data?.managers ?? [], search.borough), isSplit ? search : {}),
     [data, search, isSplit],
   );
+  const isGone = data !== null && !managers.some(({ manager }) => manager.slug === search.manager);
+  useEffect(() => {
+    // Left in the address bar, it would keep the next preview from being a step for the Back button.
+    if (search.manager && isGone) onChange({ manager: undefined });
+  }, [search.manager, isGone, onChange]);
+  const title = `${managers.length} ${managers.length === 1 ? "manager that rents" : "managers that rent"} direct`;
   const place = search.borough ? ` in ${search.borough}` : "";
   return (
     <AppPage currentHref="/managers" className={isSplit ? "managers is-split" : "managers"}>
       <PageHead
-        title={data ? `${managers.length} managers that rent direct${place}` : "Managers that rent direct"}
+        title={data ? `${title}${place}` : "Managers that rent direct"}
         summary="They lease some or all of their homes themselves, so you can write or call without a broker."
         actions={<ManagersToolbar search={search} onChange={onChange} />}
       />
+      <p className="sr" role="status">
+        {data ? `${title}${place}` : ""}
+      </p>
       {hasFailed && (
         <Notice
           kind="error"
@@ -116,7 +125,7 @@ export function ManagersPage({ search, onChange }: ManagersPageProps) {
           <ManagerList managers={managers} />
         ))}
       {data && (
-        <p className="note managers-sources">
+        <p className="note">
           Contacts and policies come from each company’s own site. Building counts come from the city’s housing
           registrations and the companies’ leasing pages, and miss names we cannot match.
         </p>

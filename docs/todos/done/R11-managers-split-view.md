@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | ID | `R11` |
-| Status | `ongoing` |
+| Status | `done` |
 | Plan | [nyc-rentals-app](../../plans/nyc-rentals-app.md) |
 | Depends on | R10 |
 | ADRs | None |
@@ -33,10 +33,10 @@ A renter who prefers one borough can find the managers with the most homes there
 
 ## Steps
 
-- [ ] Count buildings and homes by borough in the API.
-- [ ] Build the table and the preview.
-- [ ] Add the filter by borough, with the names of the counties.
-- [ ] Add tests.
+- [x] Count buildings and homes by borough in the API.
+- [x] Build the table and the preview.
+- [x] Add the filter by borough, with the names of the counties.
+- [x] Add tests.
 
 ## Options compared
 
@@ -48,8 +48,17 @@ A renter who prefers one borough can find the managers with the most homes there
 - A manager we cannot match to any building says "Not known", and leaves the table once a borough is chosen.
 - A chosen manager with nothing in the new borough gives way to the first row.
 - On a phone the preview takes the place of the table, and the Back button returns.
+- A manager with more than 500 buildings gets a line that says only the largest are listed.
+- On a phone, "Back to the table" leaves the preview in the browser's history, as the page of buildings does.
 
 ## Acceptance criteria
 
 - The counts in the table match the buildings in the preview for each borough.
 - The view, borough, order and manager survive a reload and a shared link.
+
+## Implementation Record (2026-12-31)
+
+- **Delivered:** the second view with its table, preview and map, the filter by borough in both views, and counts by borough from `/api/managers`.
+- **Differs from the plan:** nothing.
+- **Verified:** Vitest, with the counts tested against a real SQLite database, and browser tests of sorting, filtering, a reload, and the Back button on a phone. Looked at in light and dark, at 390, 1100 and 1440 pixels.
+- **Left:** a test on a real phone.
