@@ -1,0 +1,95 @@
+# R5: Build D1-backed Buildings, Listings, Transit, and Agent REST API
+
+| Field | Value |
+|---|---|
+| ID | `R5` |
+| Status | `ready` |
+| Plan | [nyc-rentals-app](../../plans/nyc-rentals-app.md), D5, D6, D7 |
+| Depends on | R2, R3 |
+| ADRs | None |
+| Branch | `feat/r5-buildings-and-transit-api` |
+| PR title | `feat(api): add d1 endpoints for buildings, area listings, transit, and agent contacts` |
+| Size | M |
+| PR | — |
+
+## Goal
+
+Expose typed JSON API routes on the Cloudflare Worker for viewport building search, multi-filter queries, area-level unmatched listings, nearby transit lookup, and full building details with managing-agent contacts.
+
+## Context
+
+- [nyc-rentals-app.md](../../plans/nyc-rentals-app.md): D2 (`billingBbl` join + unmatched area listings), D5 (owner/agent tiers), D6 (observed, ACS rent paid, and asking benchmarks), D7 (business contacts only and application context).
+
+## Scope
+
+**In scope:**
+- `src/worker/api/search-buildings.ts` (`GET /api/buildings`): supports `bbox` (`west,south,east,north`), `zoom`, `borough`, `q` (address/agent search), `minRent`, `maxRent`, `beds`, `ownerTier`, `agentTier`, `minUnits`, `maxUnits`, `stabilized`, `hasListings`, `hasContact`, `moveInMonth` (`YYYY-MM`), `transitLine`, `transitMode`, `maxWalkMin`, `limit`, `offset`. Returns grid clusters at `zoom < 14` and individual building markers at `zoom >= 14`.
+- `src/worker/api/building-detail.ts` (`GET /api/buildings/:bbl`): returns PLUTO/application profile (`isCondo`, `bldgClass`, `rgbStabilized`), owner and managing-agent portfolio stats, published business contacts (phone, email, website, contact page, business mailing address), active and forward-dated listings (joined via `COALESCE(billingBbl, bbl)`, with `listerRole`, `feesAsStated`, `applyUrl`), observed rent stats, and ACS/StreetEasy/HUD benchmarks.
+- `src/worker/api/area-listings.ts` (`GET /api/listings/area`): returns unmatched (`bbl IS NULL`) listings and forward-dated move-outs filtered by borough, neighborhood, rent, beds, and `moveInMonth`.
+- `src/worker/api/transit.ts` (`GET /api/transit`, `GET /api/meta`): returns transit stops/lines and dataset provenance from `data_sources`.
+- Parameterized SQL queries, strict query validation, and cache headers.
+
+**Out of scope:**
+- Frontend UI (`R6`, `R7a`, `R7b`), Phase 2 HPD/DOB signals (`R8`).
+
+## Target files
+
+| File | Change |
+|---|---|
+| `src/worker/api/search-buildings.ts` | (new) viewport search, filters, and low-zoom clustering |
+| `src/worker/api/building-detail.ts` | (new) single-BBL detail, contact, listing, and benchmark joins |
+| `src/worker/api/area-listings.ts` | (new) unmatched area-level listings and move-out dates endpoint |
+| `src/worker/api/transit.ts` | (new) transit stops and dataset provenance handlers |
+| `src/shared/types.ts` | (new) shared request/response types |
+| `test/worker/api-buildings.test.ts` | (new) API filter, clustering, and detail tests |
+
+## Steps
+
+- [ ] Define shared TypeScript types in `src/shared/types.ts`.
+- [ ] Implement `search-buildings.ts` with validated query parsing, spatial bucket filtering, and low-zoom clustering.
+- [ ] Implement `building-detail.ts` and `area-listings.ts` covering `billingBbl` joins, business contacts, and rent benchmarks.
+- [ ] Implement `transit.ts` and add Vitest tests against seeded local D1 fixtures.
+
+## Edge cases (must be covered)
+
+| Input | Expected |
+|---|---|
+| Invalid `bbox` or `minRent > maxRent` | `400 Bad Request` with structured error message |
+| Unknown `bbl` on `/api/buildings/:bbl` | `404 Not Found` |
+| `zoom = 11` over Manhattan | Returns grid clusters rather than dumping 26k pins |
+| Building with no listings | Returns `listings: []`, `observedRent: null`, and ACS + StreetEasy/HUD benchmarks with source labels |
+| Condo building queried by billing BBL | Returns all listings matched via `billingBbl` |
+
+## Acceptance criteria
+
+- All API routes validate inputs cleanly, use parameterized D1 queries, and pass Vitest integration tests.
+- No individual-owner home addresses appear in any API response.
+
+## Tests
+
+- Vitest suite testing every filter combination, low-zoom clustering, `billingBbl` detail joins, area listings, and 400/404 handling.
+
+## Verification
+
+```sh
+make check
+make test
+```
+
+## Docs to update
+
+- `docs/agents/layout.md`.
+
+## Risks and open questions
+
+- Tuning `zoom` threshold (13 vs 14) and max markers per viewport response once tested on dense Manhattan blocks.
+
+## Definition of done
+
+- [ ] Claimed: first commit moved this file `ready/` -> `ongoing/`
+- [ ] Follows the applicable guidelines
+- [ ] `/code-review` run per `AGENTS.md`; findings and fixes in commit messages
+- [ ] If code changed: `write-readable-code` readability review run; findings fixed or explained
+- [ ] `/writing-review` run on any prose
+- [ ] `make check` and `make test` green
+- [ ] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
