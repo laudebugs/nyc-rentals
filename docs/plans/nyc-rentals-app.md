@@ -1,6 +1,6 @@
 # NYC Rentals — Interactive Building & Transit Explorer
 
-- **Status:** In progress
+- **Status:** In progress. The first version (`R1`–`R7b`) is built; `R8` is next
 - **Date:** 2026-12-31
 - **Baseline:** `main` at `8ed963a`, inspected 2026-12-31
 - **Asked for by:** Laurence
