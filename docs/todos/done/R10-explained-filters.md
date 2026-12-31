@@ -3,14 +3,14 @@
 | Field | Value |
 |---|---|
 | ID | `R10` |
-| Status | `ongoing` |
+| Status | `done` |
 | Plan | [nyc-rentals-app](../../plans/nyc-rentals-app.md) |
 | Depends on | R9 |
 | ADRs | None |
 | Branch | `feat/explained-filters` |
 | PR title | `feat(web): explain the filters and keep them in place` |
-| Size | M |
-| PR | None |
+| Size | L |
+| PR | [laudebugs/nyc-rentals#26](https://github.com/laudebugs/nyc-rentals/pull/26) |
 
 ## Goal
 
@@ -40,11 +40,16 @@ A renter who has never heard of Mitchell-Lama can use every filter, picks an amo
 
 ## Steps
 
-- [ ] Collect the terms and check each definition against an official page.
-- [ ] Draw a sign for each tag.
-- [ ] Add suggestions to the number fields.
-- [ ] Rebuild the page of affordable homes.
-- [ ] Add tests.
+- [x] Collect the terms and check each definition against an official page.
+- [x] Draw a sign for each tag.
+- [x] Add suggestions to the number fields.
+- [x] Rebuild the page of affordable homes.
+- [x] Add tests.
+
+## Options compared
+
+- **Explain on hover, in a note that opens, or on a page only.** A hover does not work by touch, and a page alone takes people away from the filter. The note opens in place and links to the page.
+- **A list that scrolls by itself, or a page with sticky parts.** On a wide screen the list scrolls by itself, so the filters and the map can fill the height. On a phone two scrolling parts would trap the finger, so only the map sticks, with a button back to the filters.
 
 ## Edge cases
 
@@ -57,3 +62,11 @@ A renter who has never heard of Mitchell-Lama can use every filter, picks an amo
 - A tag, a note and the page of terms show the same sign and words for one term.
 - The filters and the map stay in view while the list scrolls.
 - Every note opens by touch and by keyboard, and closes with Escape.
+
+## Implementation Record (2026-12-31)
+
+- **Delivered:** the terms, tags, notes and `/terms` page from one list, suggestions in the number fields, and the new layout of the page of affordable homes with the nearest building first.
+- **Differs from the plan:** on a phone the filters scroll away, and a button beside the map leads back to them.
+- **Fixed on the way:** a building with an open lottery never got its tag, because the app read a mark that the city's records leave empty.
+- **Verified:** Vitest and browser tests, light and dark, at 360, 390, 1280 and 1440 pixels. Definitions were read against the city's and state's pages, except the Rent Guidelines Board, whose site refused the request.
+- **Left:** a test on a real phone, where the keyboard may cover the suggestions.

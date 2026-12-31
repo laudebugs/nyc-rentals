@@ -13,8 +13,14 @@ interface PlaceFieldProps {
 /** Asks where to measure from: an address or a station, or where the person is now. */
 export function PlaceField({ label, hereState }: PlaceFieldProps) {
   const { here, isLocating, locate, setHere, problem } = hereState;
+  const [lastHere, setLastHere] = useState(here);
   // The words as typed, or null when the box shows the place itself.
   const [draft, setDraft] = useState<string | null>(null);
+  // The map has a location button too. The box must not go on naming another place than the one in use.
+  if (here !== lastHere) {
+    setLastHere(here);
+    setDraft(null);
+  }
   // A manager, a ZIP code or a borough is not one point to measure from.
   const places = useSuggestions(draft ?? "").filter(({ value }) => "latitude" in value);
   return (
@@ -36,6 +42,7 @@ export function PlaceField({ label, hereState }: PlaceFieldProps) {
           setHere({ latitude: picked.latitude, longitude: picked.longitude, label: nameOfSuggestion(picked) });
         }}
         fewestLetters={FEWEST_LETTERS}
+        onBlur={() => setDraft(null)}
       />
       <IconButton
         label={isLocating ? "Finding you" : "Use my location"}
@@ -47,9 +54,8 @@ export function PlaceField({ label, hereState }: PlaceFieldProps) {
         }}
       />
       {problem && (
-        <div role="alert">
-          <FieldMessage kind="wrong">{problem}</FieldMessage>
-        </div>
+        // The map says it too, and is the one that screen readers announce.
+        <FieldMessage kind="wrong">{problem}</FieldMessage>
       )}
     </div>
   );

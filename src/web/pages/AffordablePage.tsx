@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "../../components/Button";
 import { Chips } from "../../components/Chips";
 import { Link } from "../../components/Link";
@@ -42,11 +42,10 @@ const DOT_PINS: readonly PinMeaning[] = [
   { pin: { kind: "home" }, meaning: "Open now" },
   { pin: { kind: "home", notOpenYet: true }, meaning: "Waiting list only" },
 ];
-const { openNow, adapted, anyAge, lottery, waitingList } = OPENING_TERMS;
 const YES_NO = [
-  { value: "open", label: openNow.label, icon: openNow.icon },
-  { value: "adapted", label: adapted.label, icon: adapted.icon },
-  { value: "anyAge", label: anyAge.label, icon: anyAge.icon },
+  { value: "open", label: OPENING_TERMS.openNow.label, icon: OPENING_TERMS.openNow.icon },
+  { value: "adapted", label: OPENING_TERMS.adapted.label, icon: OPENING_TERMS.adapted.icon },
+  { value: "anyAge", label: OPENING_TERMS.anyAge.label, icon: OPENING_TERMS.anyAge.icon },
 ] as const;
 
 const nameOf = ({ projectName, addressRaw }: AffordableOpportunityItem) => projectName ?? formatAddress(addressRaw);
@@ -62,16 +61,16 @@ function incomeWords({ incomeMin, incomeMax }: AffordableOpportunityItem): strin
 }
 
 function StatusTag({ opportunity }: { opportunity: AffordableOpportunityItem }) {
-  const { lotteryEndDate } = opportunity;
+  const { lotteryEndDate, openNow, waitingList } = opportunity;
   if (lotteryEndDate) {
     return (
-      <Tag kind="accent" icon={lottery.icon}>
+      <Tag kind="accent" icon={OPENING_TERMS.lottery.icon}>
         Lottery, apply by {formatDay(lotteryEndDate)}
       </Tag>
     );
   }
-  if (!opportunity.openNow) return <TermTag term={waitingList} />;
-  return <Tag kind="ok">{opportunity.waitingList ? "Open now and waiting list" : "Open now"}</Tag>;
+  if (!openNow) return <TermTag term={OPENING_TERMS.waitingList} />;
+  return <Tag kind="ok">{waitingList ? "Open now and waiting list" : "Open now"}</Tag>;
 }
 
 interface OpportunityRowProps {
@@ -197,7 +196,7 @@ function OtherPrograms() {
   );
 }
 
-interface PlacedOpportunity {
+interface OpportunityWithDistance {
   opportunity: AffordableOpportunityItem;
   miles: number | null;
 }
@@ -206,7 +205,7 @@ interface PlacedOpportunity {
 function sortByDistance(
   opportunities: readonly AffordableOpportunityItem[],
   here: MapPoint | null,
-): readonly PlacedOpportunity[] {
+): readonly OpportunityWithDistance[] {
   const placed = opportunities.map((opportunity) => {
     const { latitude, longitude } = opportunity;
     const hasPoint = here !== null && latitude !== null && longitude !== null;
@@ -215,7 +214,7 @@ function sortByDistance(
   return here ? placed.sort((one, other) => (one.miles ?? Infinity) - (other.miles ?? Infinity)) : placed;
 }
 
-/** The points of the buildings in the answer. They stay the same until the next answer, so only that moves the map. */
+/** The points of the buildings that have one. */
 const pointsOf = (opportunities: readonly AffordableOpportunityItem[]): readonly MapPoint[] =>
   opportunities.flatMap(({ latitude, longitude }) =>
     latitude === null || longitude === null ? [] : { latitude, longitude },
@@ -231,15 +230,21 @@ export function AffordablePage({ search, onChange, onClear }: AffordablePageProp
   const { here } = hereState;
   const [isMapLarge, setIsMapLarge] = useState(false);
   const rows = useMemo(() => sortByDistance(data?.opportunities ?? [], here), [data, here]);
+  const listRef = useRef<HTMLDivElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new place puts other buildings first.
+  useEffect(() => {
+    listRef.current?.scrollTo({ top: 0 });
+  }, [here]);
   const [chosenId, setChosenId] = useState<string>();
   const pins = useMemo(
     () =>
       placePins(data?.opportunities ?? [], hasRoomForRents, (id) => {
         setChosenId(id);
-        document.getElementById(id)?.scrollIntoView({ block: "center" });
+        document.getElementById(id)?.scrollIntoView({ block: "start" });
       }),
     [data, hasRoomForRents],
   );
+  // What the map holds in view. A new value moves the map, so only a new answer or a new place may make one.
   const points = useMemo(() => {
     const shown = here ? rows.slice(0, NEAREST_SHOWN) : rows;
     return [...(here ? [here] : []), ...pointsOf(shown.map(({ opportunity }) => opportunity))];
@@ -259,7 +264,7 @@ export function AffordablePage({ search, onChange, onClear }: AffordablePageProp
       </p>
       <AffordableFilters key={clearCount} search={search} onChange={change} hereState={hereState} />
       <div className="page-split" data-map={isMapLarge ? "large" : undefined}>
-        <div className="affordable-list">
+        <div className="affordable-list" ref={listRef}>
           <ResultState
             isLoading={isLoading}
             hasFailed={hasFailed}
@@ -301,6 +306,9 @@ export function AffordablePage({ search, onChange, onClear }: AffordablePageProp
           <div className="map-foot">
             <Button icon={isMapLarge ? "shrink" : "expand"} onClick={() => setIsMapLarge(!isMapLarge)}>
               {isMapLarge ? "Smaller map" : "Larger map"}
+            </Button>
+            <Button className="to-filters" icon="filter" onClick={() => window.scrollTo({ top: 0 })}>
+              Filters
             </Button>
             <PinKey entries={hasRoomForRents ? RENT_PINS : DOT_PINS} />
             {unplaced > 0 && (

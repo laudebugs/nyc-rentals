@@ -21,16 +21,15 @@ import {
 } from "../explorer/search";
 import { FEWEST_LETTERS, useSuggestions } from "../lib/useSuggestions";
 import { TermNote } from "../terms/TermNote";
-import { INCOME_TERMS, PROGRAM_TERMS, RENTING_TERMS, SIZE_TERMS, type Term } from "../terms/terms";
+import { INCOME_BAND_TERMS, INCOME_TERMS, PROGRAM_TERMS, RENTING_TERMS, SIZE_TERMS, type Term } from "../terms/terms";
 import { AmountFilter, BedsFilter, BoroughFilter, CountFilter, OptionalSelect } from "./filter-fields";
 
 const WALK_CHOICES = [3, 5, 10, 15].map((minutes) => ({ value: String(minutes), label: `${minutes} minutes` }));
 const choicesOf = (labels: Readonly<Record<string, string>>) =>
   Object.entries(labels).map(([value, label]) => ({ value, label }));
-/** The same, with the sign of each term and a few words on what it means. */
+/** Choices with the sign of each term and a few words on what it means. */
 const explainedChoices = (terms: Readonly<Record<string, Term>>) =>
   Object.entries(terms).map(([value, { label, icon, brief }]) => ({ value, label, icon, detail: brief }));
-const { ami: _middle, ...BAND_TERMS } = INCOME_TERMS;
 /** Wide enough for the longest explanation on one line. */
 const EXPLAINED_WIDTH = 340;
 const TRAIN_CHOICES = SUBWAY_LINES.map((line) => ({
@@ -53,11 +52,11 @@ const lookOfToken = (id: string, line: string | undefined) =>
 
 const YES_NO = [
   { value: "toRent", label: "Has homes to rent", icon: "key" },
-  { value: "direct", label: "Rents direct, no broker", icon: "direct" },
-  { value: "voucher", label: "Under voucher limit", icon: "voucher" },
+  { value: "direct", label: RENTING_TERMS.direct.label, icon: RENTING_TERMS.direct.icon },
+  { value: "voucher", label: RENTING_TERMS.voucher.label, icon: RENTING_TERMS.voucher.icon },
   { value: "contact", label: "Phone or email found", icon: "phone" },
   { value: "elevator", label: "Elevator", icon: "elevator" },
-  { value: "newDeed", label: "Sold lately", icon: "deed" },
+  { value: "newDeed", label: RENTING_TERMS.newDeed.label, icon: RENTING_TERMS.newDeed.icon },
 ] as const;
 /** The choices above whose words may be new to somebody. */
 const YES_NO_TERMS = [RENTING_TERMS.direct, RENTING_TERMS.voucher, RENTING_TERMS.newDeed];
@@ -87,12 +86,15 @@ function MainFields({ search, onChange }: FieldsProps) {
     <>
       <BoroughFilter value={search.borough} onChange={(borough) => onChange({ borough })} />
       <BedsFilter value={search.beds} onChange={(beds) => onChange({ beds })} />
-      <Chips
-        label="Who owns it"
-        choices={OWNER_CHOICES}
-        values={readList(search.owners)}
-        onChange={(owners) => onChange({ owners: writeList(owners) })}
-      />
+      <div className="explained-chips">
+        <Chips
+          label="Who owns it"
+          choices={OWNER_CHOICES}
+          values={readList(search.owners)}
+          onChange={(owners) => onChange({ owners: writeList(owners) })}
+        />
+        <TermNote about="Who owns it" terms={Object.values(SIZE_TERMS)} />
+      </div>
     </>
   );
 }
@@ -149,7 +151,7 @@ function MoreFields({ search, onChange }: FieldsProps) {
           hasVisibleLabel
           anyText="Any income"
           value={search.band}
-          choices={explainedChoices(BAND_TERMS)}
+          choices={explainedChoices(INCOME_BAND_TERMS)}
           listMinWidth={EXPLAINED_WIDTH}
           labelNote={<TermNote about="Homes set aside for" terms={Object.values(INCOME_TERMS)} />}
           onChange={(band) => onChange({ band })}
@@ -206,7 +208,7 @@ function AddressSearch({ search, onChange, onPickSuggestion }: FieldsProps & Pic
     <SearchField
       label="Address, ZIP code or manager"
       isLabelHidden
-      placeholder="Address, ZIP code or manager"
+      placeholder="Address, ZIP or manager"
       frameClass="address-search"
       words={draft}
       onWordsChange={(words) => {

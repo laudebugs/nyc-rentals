@@ -113,15 +113,8 @@ export const OWNERSHIP_TERMS = define({
   },
 });
 
-export const INCOME_TERMS = define({
-  ami: {
-    label: "Area median income (AMI)",
-    icon: "bars",
-    brief: "The middle income that limits are measured by",
-    definition:
-      "A yearly figure from the federal government for the city and its surroundings, by the size of a household. Affordable homes are set aside for people who earn a certain share of it.",
-    source: INCOME_SOURCE,
-  },
+/** The keys are the ones that the search filter writes. */
+export const INCOME_BAND_TERMS = define({
   eli: {
     label: "Extremely low income",
     icon: "band-1",
@@ -158,6 +151,21 @@ export const INCOME_TERMS = define({
     source: INCOME_SOURCE,
   },
 });
+
+/** The bands, after the figure that they are measured by. That figure is no choice in the filter. */
+export const INCOME_TERMS = {
+  ...define({
+    ami: {
+      label: "Area median income (AMI)",
+      icon: "bars",
+      brief: "The middle income that limits are measured by",
+      definition:
+        "A yearly figure from the federal government for the city and its surroundings, by the size of a household. Affordable homes are set aside for people who earn a certain share of it.",
+      source: INCOME_SOURCE,
+    },
+  }),
+  ...INCOME_BAND_TERMS,
+};
 
 export const OPENING_TERMS = define({
   openNow: {
@@ -218,7 +226,7 @@ export const RENTING_TERMS = define({
   },
   owner: {
     label: "Listed by the owner",
-    icon: "key",
+    icon: "home-owner",
     brief: "From the owner of the home",
     definition: "The owner of the home or of the building listed it.",
   },
@@ -254,7 +262,7 @@ export const SIZE_TERMS = define({
   },
   mid: {
     label: "Mid-size owners",
-    icon: "building",
+    icon: "row-homes",
     brief: "6 to 20 buildings",
     definition: "The owner’s name is on 6 to 20 buildings in the city’s records.",
   },

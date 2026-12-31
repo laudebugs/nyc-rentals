@@ -1,4 +1,5 @@
 import type { Fact } from "../../components/FactList";
+import type { Day } from "../../lib/days";
 import type { AffordableOpportunityItem, BuildingDetailResponse } from "../../shared/types";
 import { type OWNERSHIP_TERMS, PROGRAM_TERMS, type Term } from "../terms/terms";
 
@@ -35,12 +36,15 @@ export const isPublicHousing = ({ affordablePathways }: BuildingDetailResponse):
   affordablePathways.some(({ isNycha, nychaPrivatelyManaged }) => isNycha && !nychaPrivatelyManaged);
 
 /** The programs that hold rents down here. */
-export function programsOf({ building, affordablePathways }: BuildingDetailResponse): Term[] {
+export function programsOf({ building, affordablePathways }: BuildingDetailResponse, today: Day): Term[] {
   const has = (test: (pathway: AffordableOpportunityItem) => boolean) => affordablePathways.some(test);
   const isHere: Record<keyof typeof PROGRAM_TERMS, boolean> = {
     stabilized: building.rgbStabilized,
     "mitchell-lama": has((pathway) => pathway.isMitchellLama),
-    "housing-connect": has((pathway) => pathway.isHousingConnectPql),
+    "housing-connect": has(
+      ({ pathwayKind, openNow, lotteryEndDate }) =>
+        pathwayKind === "open-lottery" && openNow && (lotteryEndDate === null || lotteryEndDate >= today),
+    ),
     nychdc: has((pathway) => pathway.nychdcRerental),
     nycha: has((pathway) => pathway.isNycha && !pathway.nychaPrivatelyManaged),
     "nycha-private": has((pathway) => pathway.nychaPrivatelyManaged),

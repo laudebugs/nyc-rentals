@@ -18,6 +18,9 @@ const PINS: readonly PinMeaning[] = [
   { pin: { kind: "stop", mode: "ferry" }, meaning: "Ferry landing" },
 ];
 
+const MAP_TITLE = "On the map";
+const sectionAnchor = (title: string) => title.toLowerCase().replaceAll(" ", "-");
+
 function TermRow({ term }: { term: Term }) {
   const { label, tagLabel, icon, definition, source } = term;
   return (
@@ -48,15 +51,15 @@ export function TermsPage() {
     <AppPage currentHref="/terms" className="terms">
       <PageHead title="Terms and signs" summary="What the words, tags and map signs in this app mean." />
       <nav aria-label="On this page" className="term-links">
-        {[...TERM_GROUPS.map(({ title }) => title), "On the map"].map((title) => (
-          <a key={title} href={`#${title.toLowerCase().replaceAll(" ", "-")}`}>
+        {[...TERM_GROUPS.map(({ title }) => title), MAP_TITLE].map((title) => (
+          <a key={title} href={`#${sectionAnchor(title)}`}>
             {title}
           </a>
         ))}
       </nav>
       {TERM_GROUPS.map(({ title, terms }) => (
-        <section key={title} aria-labelledby={title.toLowerCase().replaceAll(" ", "-")}>
-          <h2 id={title.toLowerCase().replaceAll(" ", "-")}>{title}</h2>
+        <section key={title} aria-labelledby={sectionAnchor(title)}>
+          <h2 id={sectionAnchor(title)}>{title}</h2>
           <dl>
             {Object.values(terms).map((term) => (
               <TermRow key={term.label} term={term} />
@@ -64,8 +67,8 @@ export function TermsPage() {
           </dl>
         </section>
       ))}
-      <section aria-labelledby="on-the-map">
-        <h2 id="on-the-map">On the map</h2>
+      <section aria-labelledby={sectionAnchor(MAP_TITLE)}>
+        <h2 id={sectionAnchor(MAP_TITLE)}>{MAP_TITLE}</h2>
         <PinKey entries={PINS} />
         <p className="term-lines">
           <SubwayLines lines={SUBWAY_LINES} /> Each train line keeps the color and shape the MTA gives it.

@@ -32,7 +32,7 @@
   align-items: center;
 }
 .filter-row .address-search {
-  flex: 1 1 220px;
+  flex: 1 1 200px;
   max-width: 280px;
 }
 /* Room for a name, its details and its tag, wider than the box itself. */
@@ -610,7 +610,7 @@
   align-items: end;
   gap: 6px 8px;
 }
-.place-field > [role="alert"] {
+.place-field > :nth-child(3) {
   grid-column: 1 / -1;
   max-width: 270px;
 }
@@ -664,8 +664,14 @@
     grid-column: 1 / -1;
   }
 }
-/* On a phone the map stays at the top while the list goes by. */
-@media (max-width: 900px) {
+.to-filters {
+  display: none;
+}
+/* On a phone the map stays at the top while the list goes by, with a way back to the filters. A low window has no room. */
+@media (max-width: 900px) and (min-height: 620px) {
+  .ui .to-filters {
+    display: inline-flex;
+  }
   .affordable > .page-split > aside {
     position: sticky;
     top: 0;
@@ -682,8 +688,13 @@
     height: 64dvh;
   }
   .affordable .opportunity {
-    scroll-margin-top: 60dvh;
+    scroll-margin-top: calc(max(34dvh, 200px) + 130px);
   }
+  .affordable > [data-map="large"] .opportunity {
+    scroll-margin-top: calc(64dvh + 130px);
+  }
+}
+@media (max-width: 900px) {
   .place-field {
     grid-template-columns: minmax(0, 1fr) auto;
     width: 100%;

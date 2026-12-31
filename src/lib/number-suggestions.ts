@@ -4,7 +4,7 @@ export interface NumberChoices {
   others: readonly number[];
 }
 
-const MOST = 8;
+const MOST_SUGGESTIONS = 8;
 
 const steps = (from: number, to: number, step: number) =>
   Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, index) => from + index * step);
@@ -23,12 +23,14 @@ export const HOMES: NumberChoices = {
   others: [...steps(5, 95, 5), ...steps(100, 950, 50), ...steps(1000, 5000, 500)],
 };
 
-/** Numbers that begin with the typed digits, lowest first: "35" gives 3,500. Text such as "3.5k" says enough alone. */
+/** Up to eight numbers that begin with the typed digits, shown lowest first: "35" gives 3,500. Text such as "3.5k" says enough alone. */
 export function suggestNumbers(text: string, { usual, others }: NumberChoices): number[] {
   const digits = text.replace(/[$,\s]/g, "");
   if (digits === "") return [...usual];
   if (!/^\d+$/.test(digits)) return [];
   const fitting = [...new Set([...usual, ...others])].filter((number) => String(number).startsWith(digits));
   const isAlreadyTyped = fitting.length === 1 && String(fitting[0]) === digits;
-  return isAlreadyTyped ? [] : fitting.slice(0, MOST).sort((one, other) => one - other);
+  // The usual numbers stand in front, so they are the ones kept when too many fit.
+  const kept = fitting.slice(0, MOST_SUGGESTIONS);
+  return isAlreadyTyped ? [] : kept.sort((one, other) => one - other);
 }

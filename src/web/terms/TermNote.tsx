@@ -6,7 +6,7 @@ import { usePopup } from "../../components/usePopup";
 import { type Term, termAnchor } from "./terms";
 
 interface TermNoteProps {
-  /** What the button explains, as in "What do these mean: Affordable homes?" */
+  /** Names the panel, and ends the label of the button, as in "What does this mean? Affordable homes". */
   about: string;
   terms: readonly Term[];
 }
@@ -35,7 +35,8 @@ function TermPanel({ about, terms }: TermNoteProps) {
   useKeepOnScreen(ref);
   const [first, ...others] = terms;
   return (
-    <div ref={ref} className="float term-panel" role="dialog" aria-label={about}>
+    // A press on the words must keep the focus in here, where Escape closes the note.
+    <div ref={ref} className="float term-panel" role="dialog" aria-label={about} tabIndex={-1}>
       <dl>
         {terms.map((term) => (
           <div key={term.label}>

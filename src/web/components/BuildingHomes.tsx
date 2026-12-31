@@ -9,6 +9,7 @@ import { compareWithLimit, describeOpening } from "../building/rents";
 import { formatBeds } from "../explorer/search";
 import { countOf } from "../lib/count";
 import { todayInNewYork } from "../lib/today";
+import { TermNote } from "../terms/TermNote";
 import { TermTag } from "../terms/TermTag";
 import { RENTING_TERMS, type Term } from "../terms/terms";
 
@@ -84,7 +85,12 @@ export function BuildingHomes({
   return (
     <section>
       <SectionHead title={listings.length === 0 ? "No home listed now" : "Homes to rent"}>
-        {listings.length > 0 && <span className="num strong">{listings.length}</span>}
+        {listings.length > 0 && (
+          <span className="label-row">
+            <span className="num strong">{listings.length}</span>
+            <TermNote about="Who listed a home" terms={Object.values(LISTERS)} />
+          </span>
+        )}
       </SectionHead>
       <ul className="building-rows">
         {listings.map((home) => (
