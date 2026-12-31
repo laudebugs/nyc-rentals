@@ -2,6 +2,7 @@ import type { AffordableResponse } from "../../shared/types";
 import {
   badRequest,
   jsonResponse,
+  parseOffsetParam,
   parseOptionalBoolParam,
   parseOptionalEnumParam,
   parseOptionalIntParam,
@@ -39,7 +40,7 @@ export async function handleAffordable(request: Request, db: D1Database, omitBod
   if (!anyAge.ok) return badRequest(anyAge.error, omitBody);
   const limit = parseOptionalIntParam(params, "limit", { min: 1, max: MAX_LIMIT });
   if (!limit.ok) return badRequest(limit.error, omitBody);
-  const offset = parseOptionalIntParam(params, "offset", { min: 0 });
+  const offset = parseOffsetParam(params);
   if (!offset.ok) return badRequest(offset.error, omitBody);
   const amiTier = parseOptionalEnumParam(params, "amiTier", AMI_TIER_KEYS);
   if (!amiTier.ok) return badRequest(amiTier.error, omitBody);

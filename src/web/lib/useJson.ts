@@ -10,6 +10,8 @@ interface JsonState<Data> {
   isMissing: boolean;
 }
 
+import { fetchWhenAllowed } from "./fetch-when-allowed";
+
 /** An answer that came with the page, so the browser does not ask for it again. */
 export interface FirstAnswer<Data> {
   /** The same text as the address given to `useJson`. With any other, the browser asks again. */
@@ -43,7 +45,7 @@ export function useJson<Data>(address: string | null, firstAnswer: FirstAnswer<D
     if (address === null || address === firstAddressRef.current) return undefined;
     firstAddressRef.current = null;
     const request = new AbortController();
-    fetch(address, { signal: request.signal })
+    fetchWhenAllowed(address, request.signal)
       .then(async (response) => {
         if (response.status === 404) {
           setState((last) => ({ ...last, settledAddress: address, hasFailed: true, isMissing: true }));

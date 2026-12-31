@@ -10,6 +10,9 @@ export const SUBWAY_LINES = signsOf([..."1234567ACEBDFMGJZLNQRWS", "SIR"]);
 export const BUS_CLASSES = ["local", "sbs", "express"] as const;
 export type BusClass = (typeof BUS_CLASSES)[number];
 
+/** The API goes no deeper into a list. */
+export const MOST_PAGES = 100;
+
 /** A value of the address bar and the words for it on the page. */
 type Labels = Readonly<Record<string, string>>;
 
@@ -140,7 +143,7 @@ export function readExplorerSearch(raw: Record<string, unknown>): ExplorerSearch
     layers: raw.layers === NO_OVERLAYS ? NO_OVERLAYS : knownList(raw.layers, OVERLAYS),
     buses: knownList(raw.buses, BUS_CLASSES),
     at: readMapView(text(raw.at)) ? text(raw.at) : undefined,
-    page: wholeNumber(raw.page, 100_000) || undefined,
+    page: wholeNumber(raw.page, MOST_PAGES) || undefined,
     view: raw.view === "list" ? ("list" as const) : undefined,
     building: /^\d{10}$/.test(text(raw.building) ?? "") ? text(raw.building) : undefined,
   });

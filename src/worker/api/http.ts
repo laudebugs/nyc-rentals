@@ -78,6 +78,12 @@ export function parseOptionalIntParam(
   return parseOptionalNumberParam(params, name, { integer: true, ...bounds });
 }
 
+/** A list goes no deeper, so that nobody can page through the whole database. */
+const DEEPEST_ROW = 5_000;
+
+export const parseOffsetParam = (params: URLSearchParams) =>
+  parseOptionalIntParam(params, "offset", { min: 0, max: DEEPEST_ROW });
+
 export function parseOptionalFloatParam(
   params: URLSearchParams,
   name: string,

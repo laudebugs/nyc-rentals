@@ -1,0 +1,66 @@
+import { jsonResponse } from "./api/http";
+
+/** The counters in `wrangler.jsonc`. Each counts one visitor at one Cloudflare location, and roughly. */
+export interface LimitEnv {
+  PAGE_LIMIT?: RateLimit;
+  LIST_LIMIT?: RateLimit;
+  DETAIL_LIMIT?: RateLimit;
+  MAP_LIMIT?: RateLimit;
+  OUTSIDER_LIMIT?: RateLimit;
+}
+
+/** One page of a list. A request for more rows counts as that many pages. */
+const ROWS_IN_ONE_COUNT = 50;
+/** The time each counter covers in `wrangler.jsonc`. */
+const WAIT_SECONDS = 60;
+const DETAIL_PATH = /^\/(api\/)?(buildings|managers)\/./;
+
+/** The app's own pages send this header with every request for data. Most scripts do not. */
+const comesFromOurPages = (request: Request) => request.headers.get("sec-fetch-site") === "same-origin";
+
+/** One home holds a whole block of IPv6 addresses, so the first half of the address stands for the visitor. */
+export function visitorOf(address: string): string {
+  if (!address.includes(":")) return address;
+  const [head = "", tail] = address.split("::");
+  const groups = head.split(":").filter(Boolean);
+  // "::" stands for as many zeros as the address needs.
+  if (tail !== undefined) groups.push(...Array<string>(4).fill("0"));
+  return groups.slice(0, 4).join(":");
+}
+
+const isThisComputer = (address: string) => address === "127.0.0.1" || address === "::1";
+
+function counterFor(request: Request, url: URL): { counter: keyof LimitEnv; amount: number } {
+  const { pathname, searchParams } = url;
+  if (pathname.startsWith("/map/")) return { counter: "MAP_LIMIT", amount: 1 };
+  const isData = pathname.startsWith("/api/");
+  const rows = Number(searchParams.get("limit"));
+  const amount = isData && rows > ROWS_IN_ONE_COUNT ? Math.ceil(rows / ROWS_IN_ONE_COUNT) : 1;
+  if (isData && !comesFromOurPages(request)) return { counter: "OUTSIDER_LIMIT", amount };
+  if (DETAIL_PATH.test(pathname)) return { counter: "DETAIL_LIMIT", amount: 1 };
+  return { counter: isData ? "LIST_LIMIT" : "PAGE_LIMIT", amount };
+}
+
+function tooManyRequests(isData: boolean): Response {
+  const headers = { "retry-after": String(WAIT_SECONDS) };
+  const error = "Too many requests. Wait a minute, then try again.";
+  if (isData) return jsonResponse({ error }, { status: 429, headers });
+  return new Response(error, { status: 429, headers: { ...headers, "cache-control": "no-store" } });
+}
+
+/** Answers 429 to a visitor who asks for more than a person can read. `null` lets the request through. */
+export async function refuseTooMany(request: Request, env: LimitEnv): Promise<Response | null> {
+  const address = request.headers.get("cf-connecting-ip");
+  // Cloudflare sets the header on every request that comes over the internet.
+  if (!address || isThisComputer(address)) return null;
+  const url = new URL(request.url);
+  const { counter, amount } = counterFor(request, url);
+  try {
+    const outcome = await env[counter]?.limit({ key: visitorOf(address), delta: amount });
+    if (outcome?.success === false) return tooManyRequests(url.pathname.startsWith("/api/"));
+  } catch (error) {
+    // The site matters more than the count.
+    console.error(`Could not count a request with ${counter}`, error);
+  }
+  return null;
+}
