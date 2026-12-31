@@ -3,7 +3,7 @@ import { Icon } from "./Icon";
 
 export type Pin =
   | { kind: "home" }
-  | { kind: "rent"; rent: number; isChosen?: boolean; opensLater?: boolean }
+  | { kind: "rent"; rent: number; isChosen?: boolean; notOpenYet?: boolean }
   | { kind: "many"; count: number; isQuiet?: boolean }
   | { kind: "building"; isChosen?: boolean }
   | { kind: "saved" };
@@ -16,7 +16,7 @@ export function MapPin({ pin }: { pin: Pin }) {
   switch (pin.kind) {
     case "rent":
       return (
-        <span className={`map-pin ${pin.isChosen ? "chosen" : ""} ${pin.opensLater ? "later" : ""}`}>
+        <span className={`map-pin ${pin.isChosen ? "chosen" : ""} ${pin.notOpenYet ? "later" : ""}`}>
           {formatUsd(pin.rent)}
         </span>
       );

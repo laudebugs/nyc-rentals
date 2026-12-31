@@ -385,11 +385,17 @@ describe("D1 REST API endpoints (/api/*)", () => {
       latitude: 40.7185,
     });
     expect((await fetchJson<AffordableResponse>("/api/affordable?beds=3&borough=Brooklyn")).data.total).toBe(0);
-    sqlite.exec("UPDATE affordable_pathways SET income_min = 40000, income_max = 90000 WHERE pathway_id = 'hdc_facts'");
+    sqlite.exec("DELETE FROM affordable_pathways WHERE pathway_id = 'hdc_facts'");
+  });
+
+  it("keeps a building whose income limits hold the household's income, edges included", async () => {
+    sqlite.exec(`INSERT INTO affordable_pathways (pathway_id, pathway_kind, project_name, borough, open_now,
+        income_min, income_max, retrieved_on)
+      VALUES ('hdc_limits', 'nychdc-rerental', 'Limits House', 'Brooklyn', 1, 40000, 90000, '2026-12-31')`);
     const totalFor = async (income: number) =>
       (await fetchJson<AffordableResponse>(`/api/affordable?borough=Brooklyn&income=${income}`)).data.total;
     expect([await totalFor(39_999), await totalFor(40_000), await totalFor(90_001)]).toEqual([0, 1, 0]);
-    sqlite.exec("DELETE FROM affordable_pathways WHERE pathway_id = 'hdc_facts'");
+    sqlite.exec("DELETE FROM affordable_pathways WHERE pathway_id = 'hdc_limits'");
   });
 
   it("returns unmatched area listings filtered by neighborhood and moveInMonth on /api/listings/area", async () => {

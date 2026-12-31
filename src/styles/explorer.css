@@ -162,6 +162,11 @@
 .map-zoom .group > .btn + .btn {
   margin: -1px 0 0;
 }
+.map-hint,
+.map-failed,
+.map-zoom {
+  z-index: 1;
+}
 .map-failed,
 .map-hint {
   position: absolute;
@@ -183,6 +188,23 @@
   border: 1px solid var(--ink);
   font-size: var(--t-note);
   white-space: nowrap;
+}
+/* The credit line that the map data's licence asks for. */
+.ui .maplibregl-ctrl-attrib {
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 var(--t-small) / 1.4 var(--sans);
+  padding: 2px 8px;
+}
+.ui .maplibregl-ctrl-attrib a {
+  color: inherit;
+  text-decoration: underline;
+}
+.ui .maplibregl-ctrl-attrib-inner {
+  padding: 0;
+}
+.ui .maplibregl-ctrl-attrib-button {
+  display: none;
 }
 .ui .maplibregl-popup-content {
   background: var(--ink);
@@ -411,27 +433,4 @@
   .manager-head {
     display: none;
   }
-}
-
-/* The credit line that the map data's licence asks for. */
-.ui .maplibregl-ctrl-attrib {
-  background: var(--paper);
-  color: var(--ink);
-  font: 400 var(--t-small) / 1.4 var(--sans);
-  padding: 2px 8px;
-}
-.ui .maplibregl-ctrl-attrib a {
-  color: inherit;
-  text-decoration: underline;
-}
-.map-hint,
-.map-failed,
-.map-zoom {
-  z-index: 1;
-}
-.ui .maplibregl-ctrl-attrib-inner {
-  padding: 0;
-}
-.ui .maplibregl-ctrl-attrib-button {
-  display: none;
 }

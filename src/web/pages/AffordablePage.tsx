@@ -5,13 +5,14 @@ import { PageHead } from "../../components/PageHead";
 import { Tag } from "../../components/Tag";
 import { formatDay } from "../../lib/days";
 import { formatUsd } from "../../lib/money";
+import { formatSpan } from "../../lib/span";
 import type { AffordableOpportunityItem, AffordableResponse } from "../../shared/types";
 import { type AffordableSearch, affordableQuery } from "../affordable/search";
 import { AppPage } from "../components/AppPage";
-import { ResultState } from "../components/BuildingList";
 import { AmountFilter, BedsFilter, BoroughFilter, OptionalSelect } from "../components/filter-fields";
 import { PinKey, type PinMeaning } from "../components/PinKey";
 import { PinMap, type PlacedPin } from "../components/PinMap";
+import { ResultState } from "../components/ResultState";
 import { formatBeds, INCOME_BANDS, type MapView } from "../explorer/search";
 import { formatAddress } from "../lib/address";
 import { phoneHref } from "../lib/phone";
@@ -22,7 +23,7 @@ const WHOLE_CITY: MapView = { latitude: 40.73, longitude: -73.93, zoom: 9.6 };
 const MOST_BUILDINGS = 200;
 const PIN_MEANINGS: readonly PinMeaning[] = [
   { pin: { kind: "rent", rent: 1300 }, meaning: "Open now, with its lowest rent" },
-  { pin: { kind: "rent", rent: 1300, opensLater: true }, meaning: "Waiting list only" },
+  { pin: { kind: "rent", rent: 1300, notOpenYet: true }, meaning: "Waiting list only" },
 ];
 const YES_NO = [
   { value: "open", label: "Open now" },
@@ -31,16 +32,13 @@ const YES_NO = [
 
 const nameOf = ({ projectName, addressRaw }: AffordableOpportunityItem) => projectName ?? formatAddress(addressRaw);
 
-const rangeWords = (from: number, to: number | null, format: (value: number) => string) =>
-  to === null || to === from ? format(from) : `${format(from)} to ${format(to)}`;
-
 function sizeWords(sizes: readonly number[]): string {
   const [smallest] = sizes;
-  return smallest === undefined ? "Sizes not stated" : rangeWords(smallest, sizes.at(-1) ?? null, formatBeds);
+  return smallest === undefined ? "Sizes not stated" : formatSpan(smallest, sizes.at(-1) ?? null, formatBeds);
 }
 
 function incomeWords({ incomeMin, incomeMax }: AffordableOpportunityItem): string | null {
-  if (incomeMin !== null) return `Income ${rangeWords(incomeMin, incomeMax, formatUsd)}`;
+  if (incomeMin !== null) return `Income ${formatSpan(incomeMin, incomeMax, formatUsd)}`;
   return incomeMax === null ? null : `Income up to ${formatUsd(incomeMax)}`;
 }
 
@@ -85,7 +83,7 @@ function OpportunityRow({ opportunity, isChosen }: { opportunity: AffordableOppo
       <span>{sizeWords(bedSizes)}</span>
       <span>
         <span className="strong num">
-          {rentMin === null ? "Rent depends on income" : rangeWords(rentMin, rentMax, formatUsd)}
+          {rentMin === null ? "Rent depends on income" : formatSpan(rentMin, rentMax, formatUsd)}
         </span>
         <span className="note num">{incomeWords(opportunity) ?? "Income limits are on the lottery's page"}</span>
       </span>
@@ -102,7 +100,7 @@ function placePins(opportunities: readonly AffordableOpportunityItem[], onChoose
       id: pathwayId,
       latitude,
       longitude,
-      pin: rentMin === null ? { kind: "home" } : { kind: "rent", rent: rentMin, opensLater: !openNow },
+      pin: rentMin === null ? { kind: "home" } : { kind: "rent", rent: rentMin, notOpenYet: !openNow },
       label: nameOf(opportunity),
       onPress: () => onChoose(pathwayId),
     };

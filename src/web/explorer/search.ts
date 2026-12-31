@@ -54,7 +54,8 @@ export interface ExplorerSearch {
   direct?: true;
   voucher?: true;
   affordable?: string;
-  income?: string;
+  /** An income band such as "eli", not an amount. */
+  band?: string;
   elevator?: true;
   newDeed?: true;
   contact?: true;
@@ -72,7 +73,7 @@ export interface ExplorerSearch {
   /** Where the map looks, as `latitude,longitude,zoom`. */
   at?: string;
   page?: number;
-  /** On a phone only one of the two fits. Without it the map shows. */
+  /** On a phone the map and the list do not fit together. Without it the map shows. */
   view?: "list";
   building?: string;
 }
@@ -89,7 +90,7 @@ const FILTER_KEYS = [
   "direct",
   "voucher",
   "affordable",
-  "income",
+  "band",
   "elevator",
   "newDeed",
   "contact",
@@ -128,7 +129,7 @@ export function readExplorerSearch(raw: Record<string, unknown>): ExplorerSearch
     direct: flag(raw.direct),
     voucher: flag(raw.voucher),
     affordable: knownValue(raw.affordable, Object.keys(AFFORDABLE_KINDS)),
-    income: knownValue(raw.income, Object.keys(INCOME_BANDS)),
+    band: knownValue(raw.band, Object.keys(INCOME_BANDS)),
     elevator: flag(raw.elevator),
     newDeed: flag(raw.newDeed),
     contact: flag(raw.contact),
@@ -149,13 +150,13 @@ export function readExplorerSearch(raw: Record<string, unknown>): ExplorerSearch
   });
 }
 
-/** The search without any filter. The map stays where it is. */
+/** The search without any filter, at the first page and with no building chosen. The map stays where it is. */
 export function clearFilters(search: ExplorerSearch): ExplorerSearch {
   const { layers, buses, at, view } = search;
   return withoutBlanks({ layers, buses, at, view });
 }
 
-/** The search after a change. A new filter starts again at the first page. */
+/** The search after a change. A new filter goes back to the first page and closes the chosen building. */
 export function changeSearch(search: ExplorerSearch, change: ExplorerSearch): ExplorerSearch {
   const isNewResult = FILTER_KEYS.some((key) => key in change && change[key] !== search[key]);
   return withoutBlanks({ ...search, ...(isNewResult ? { page: undefined, building: undefined } : {}), ...change });
@@ -208,7 +209,7 @@ export function buildingsQuery(search: ExplorerSearch, bounds: Bbox | null): URL
     directLeasing: search.direct,
     underVoucherLimit: search.voucher,
     affordableType: search.affordable,
-    amiTier: search.income,
+    amiTier: search.band,
     elevator: search.elevator,
     newDeed: search.newDeed,
     hasContact: search.contact,
@@ -263,7 +264,7 @@ export function chosenFilters(search: ExplorerSearch): ChosenFilter[] {
   add(search.direct && "Rents direct", "direct");
   add(search.voucher && "Under voucher limit", "voucher");
   add(AFFORDABLE_KINDS[search.affordable ?? ""], "affordable");
-  add(INCOME_BANDS[search.income ?? ""], "income");
+  add(INCOME_BANDS[search.band ?? ""], "band");
   add(search.toRent && "Has homes to rent", "toRent");
   add(search.contact && "Phone or email found", "contact");
   add(search.elevator && "Elevator", "elevator");

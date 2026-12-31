@@ -28,6 +28,11 @@ import {
 const NEW_DEED_WINDOW_MONTHS = 18;
 const DEFAULT_REFERENCE_DATE = "2026-12-31";
 
+/** 62 for "62 or older". */
+function readLeadingNumber(text) {
+  return Number.parseInt(text, 10) || null;
+}
+
 function toOptionalSqlBool(value) {
   if (typeof value !== "boolean") return null;
   return value ? 1 : 0;
@@ -336,7 +341,7 @@ export function transformNychdcRerental(item, options = {}) {
     rent_min: parseOptionalInt(item.rentMin),
     rent_max: parseOptionalInt(item.rentMax),
     bed_sizes: encodeBedSizes(item.bedOptions),
-    min_age: item.minAge ?? parseOptionalInt(Number.parseInt(item.ageRestriction, 10) || null),
+    min_age: item.minAge ?? readLeadingNumber(item.ageRestriction),
     adapted_for: item.adaptedFor ?? item.accessibility ?? null,
     reserved_for: notice.reserved_for,
     apply_email: notice.apply_email,

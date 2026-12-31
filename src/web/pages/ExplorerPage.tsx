@@ -6,10 +6,11 @@ import { Tabs } from "../../components/Tabs";
 import type { BuildingClusterItem, BuildingSearchResponse } from "../../shared/types";
 import { AppPage } from "../components/AppPage";
 import { AreaListings } from "../components/AreaListings";
-import { BuildingList, PAGE_SIZE } from "../components/BuildingList";
+import { BuildingList } from "../components/BuildingList";
 import { BuildingMap } from "../components/BuildingMap";
 import { FilterBar } from "../components/FilterBar";
 import type { MapFrame } from "../components/PinMap";
+import { PAGE_SIZE } from "../components/ResultState";
 import {
   buildingsQuery,
   type ExplorerSearch,
@@ -50,8 +51,8 @@ function useBuildings(search: ExplorerSearch, frame: MapFrame | null) {
   const offset = ((search.page ?? 1) - 1) * PAGE_SIZE;
   const list = useJson<BuildingSearchResponse>(`/api/buildings?${query}&limit=${PAGE_SIZE}&offset=${offset}`);
   // A typed address finds few buildings, so each one gets its own pin at any distance.
-  const zoom = search.q ? "" : `&zoom=${frame?.view.zoom.toFixed(1)}`;
-  const pins = useJson<BuildingSearchResponse>(frame && `/api/buildings?${query}&limit=${MOST_PINS}${zoom}`);
+  const zoomParam = search.q ? "" : `&zoom=${frame?.view.zoom.toFixed(1)}`;
+  const pins = useJson<BuildingSearchResponse>(frame && `/api/buildings?${query}&limit=${MOST_PINS}${zoomParam}`);
   return { list, pins };
 }
 

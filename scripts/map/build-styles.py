@@ -11,9 +11,9 @@ import argparse
 import json
 from pathlib import Path
 
-# Without a `glyphs` address, MapLibre draws the labels with the page's own web font. It reads the weight from the first
-# name, and that name is no real font, so the letters come from the second.
+# Without a `glyphs` address, MapLibre draws the labels with the page's own web font.
 LABEL_FONT = ["Inter Tight Variable"]
+# MapLibre reads the weight from the first name. That name is no real font, so the letters come from the second.
 LABEL_FONT_BOLD = ["Inter Tight Variable Bold", "Inter Tight Variable"]
 
 ATTRIBUTION = (

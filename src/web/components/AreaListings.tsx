@@ -6,7 +6,7 @@ import type { AreaListingItem, AreaListingsResponse } from "../../shared/types";
 import { areaListingsQuery, type ExplorerSearch, formatBeds } from "../explorer/search";
 import { formatAddress } from "../lib/address";
 import { useJson } from "../lib/useJson";
-import { ListPager, PAGE_SIZE, ResultState } from "./BuildingList";
+import { ListPager, PAGE_SIZE, ResultState } from "./ResultState";
 
 function openingWords(listing: AreaListingItem, today: string): string {
   if (listing.moveOutDate && listing.moveOutDate > today) return `Tenant leaves ${formatShortDay(listing.moveOutDate)}`;

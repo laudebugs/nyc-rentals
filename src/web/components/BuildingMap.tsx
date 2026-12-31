@@ -17,7 +17,7 @@ const OVERLAY_CHOICES: readonly { value: TransitOverlayMode; label: string }[] =
 ];
 const PIN_MEANINGS: readonly PinMeaning[] = [
   { pin: { kind: "rent", rent: 3500 }, meaning: "Open now" },
-  { pin: { kind: "rent", rent: 3500, opensLater: true }, meaning: "Opens later" },
+  { pin: { kind: "rent", rent: 3500, notOpenYet: true }, meaning: "Opens later" },
   { pin: { kind: "building" }, meaning: "Nothing listed" },
 ];
 const BUS_LABELS: Record<BusClass, string> = { local: "Local", sbs: "Select Bus", express: "Express" };
@@ -45,17 +45,22 @@ interface BuildingMapProps {
 }
 
 /** Every home listed in the building opens after today. */
-const opensLater = (building: BuildingSearchItem) =>
+const notOpenYet = (building: BuildingSearchItem) =>
   building.activeListingCount > 0 && building.forwardDatedCount >= building.activeListingCount;
 
 function buildingPin(building: BuildingSearchItem, isChosen: boolean): PlacedPin["pin"] {
   if (building.activeListingCount > 0 && building.observedRentMin !== null) {
-    return { kind: "rent", rent: building.observedRentMin, isChosen, opensLater: opensLater(building) };
+    return { kind: "rent", rent: building.observedRentMin, isChosen, notOpenYet: notOpenYet(building) };
   }
   return building.activeListingCount > 0 ? { kind: "home" } : { kind: "building", isChosen };
 }
 
-function placePins({ found, chosenBbl, onChoose, onOpenCluster }: BuildingMapProps): PlacedPin[] {
+function placePins(
+  found: BuildingSearchResponse | null,
+  chosenBbl: string | undefined,
+  onChoose: BuildingMapProps["onChoose"],
+  onOpenCluster: BuildingMapProps["onOpenCluster"],
+): PlacedPin[] {
   if (found?.mode === "clusters") {
     return found.clusters.map((cluster) => ({
       id: cluster.clusterId,
@@ -94,8 +99,10 @@ function hintFor({ found, zoom, overlays }: BuildingMapProps): string | null {
 export function BuildingMap(props: BuildingMapProps) {
   const { startView, fitTo, onRest, overlays, onOverlaysChange, busClasses, onBusClassesChange } = props;
   const { found, chosenBbl, onChoose, onOpenCluster } = props;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the pins depend on these four and on no other prop.
-  const pins = useMemo(() => placePins(props), [found, chosenBbl, onChoose, onOpenCluster]);
+  const pins = useMemo(
+    () => placePins(found, chosenBbl, onChoose, onOpenCluster),
+    [found, chosenBbl, onChoose, onOpenCluster],
+  );
   const hint = hintFor(props);
   return (
     <div className="building-map">

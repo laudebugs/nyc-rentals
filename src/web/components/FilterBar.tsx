@@ -110,9 +110,9 @@ function MoreFields({ search, onChange }: FieldsProps) {
           label="Homes set aside for"
           hasVisibleLabel
           anyText="Any income"
-          value={search.income}
+          value={search.band}
           choices={choicesOf(INCOME_BANDS)}
-          onChange={(income) => onChange({ income })}
+          onChange={(band) => onChange({ band })}
         />
         <OptionalSelect
           label="Who manages it"
@@ -131,14 +131,14 @@ function MoreFields({ search, onChange }: FieldsProps) {
   );
 }
 
-/** The words typed so far, which reach the address bar once typing pauses. */
+/** The address box. It keeps its own draft, because the address bar changes only once typing pauses. */
 function AddressSearch({ search, onChange }: FieldsProps) {
   const [draft, setDraft] = useState(search.q ?? "");
-  const [lastWords, setLastWords] = useState(search.q);
+  const [lastAppliedQ, setLastAppliedQ] = useState(search.q);
   const { applyLater } = useApplyAfterPause((q: string) => onChange({ q: q.trim() || undefined }));
-  if (search.q !== lastWords) {
-    setLastWords(search.q);
-    // Another control changed the words, such as "Clear all".
+  // Another control may change the words, such as "Clear all".
+  if (search.q !== lastAppliedQ) {
+    setLastAppliedQ(search.q);
     if ((search.q ?? "") !== draft.trim()) setDraft(search.q ?? "");
   }
   return (
