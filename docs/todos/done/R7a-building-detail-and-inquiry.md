@@ -3,14 +3,14 @@
 | Field | Value |
 |---|---|
 | ID | `R7a` |
-| Status | `ready` |
+| Status | `done` |
 | Plan | [nyc-rentals-app](../../plans/nyc-rentals-app.md), D6, D7, D8, D11 |
 | Depends on | R5, R6 |
 | ADRs | None |
 | Branch | `feat/r7a-building-detail-and-inquiry` |
-| PR title | `feat(web): add building detail drawer and user-initiated agent inquiry helper` |
+| PR title | `feat(web): add the building detail drawer and agent inquiry` |
 | Size | M |
-| PR | — |
+| PR | #19 |
 
 ## Goal
 
@@ -44,9 +44,9 @@ Build the Building Detail Drawer and Agent Inquiry Composer so renters can inspe
 
 ## Steps
 
-- [ ] Build `BuildingDrawer` consuming `/api/buildings/:bbl` with Application Readiness, Verify Before You Apply (HPD/ACRIS/DOB links, stale deed warning, DPS notice, lister cross-check), and off-market sections.
-- [ ] Build `InquiryComposer` generating clean `mailto:`, `tel:`, and clipboard text with a visible fallback textarea if clipboard access is denied.
-- [ ] Run `make-design-review`, unit tests, and Playwright E2E + a11y checks.
+- [x] Build `BuildingDrawer` consuming `/api/buildings/:bbl` with Application Readiness, Verify Before You Apply (HPD/ACRIS/DOB links, stale deed warning, DPS notice, lister cross-check), and off-market sections.
+- [x] Build `InquiryComposer` generating clean `mailto:`, `tel:`, and clipboard text with a visible fallback textarea if clipboard access is denied.
+- [x] Run `make-design-review`, unit tests, and Playwright E2E + a11y checks.
 
 ## Edge cases (must be covered)
 
@@ -86,10 +86,38 @@ make test
 
 ## Definition of done
 
-- [ ] Claimed: first commit moved this file `ready/` -> `ongoing/`
-- [ ] Follows the applicable guidelines
-- [ ] `/code-review` run per `AGENTS.md`; findings and fixes in commit messages
-- [ ] If code changed: `write-readable-code` readability review run; findings fixed or explained
-- [ ] `/writing-review` run on any prose
-- [ ] `make check` and `make test` green
-- [ ] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+- [x] Claimed: first commit moved this file `ready/` -> `ongoing/`
+- [x] Follows the applicable guidelines
+- [x] `/code-review` run per `AGENTS.md`; findings and fixes in commit messages
+- [x] If code changed: `write-readable-code` readability review run; findings fixed or explained
+- [x] `/writing-review` run on any prose
+- [x] `make check` and `make test` green
+- [x] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+
+## Implementation Record
+
+Dated 2026-12-31. Renters can open any building, see what is on file, and write to whoever rents out its homes.
+
+- **PR:** #19 (`feat/r7a-building-detail-and-inquiry`)
+- **Options compared:**
+  - A page of its own, as on the design canvas, loses the person's place on the map.
+  - An overlay hides the pins that the person compares.
+  - **Built:** a panel in the place of the list. The map stays in use beside it. On a phone it fills the page, in the order of the canvas's phone board.
+- **Delivered:**
+  - **Panel:** opens from a pin, a row or a link (`/?building=<BBL>`). Escape and the Back button close it.
+  - **Inquiry:** writes an email, a text message or a message to copy. The person sends it. A question about another company's listing goes to that company, never to the manager.
+  - **Checks:** city record links, a new deed, an old registration, and names that differ. Each one is a question.
+  - **Rents:** asking rents by size, voucher limits, yearly history and the cheaper season, each with its source.
+- **API faults fixed on the way, each with a test:**
+  - Contacts of property managers were hidden, because the API knew only class names that the data never uses.
+  - "Rent paid" came from the first census tract of the borough. It now shows only for a whole borough, and the data has no such figure yet.
+  - "UNAVAILABLE OWNER" counted as a landlord with 5,259 buildings.
+- **Reviews:** Four fresh reviewers looked at standards, the spec, readability and design. The worst fault: an edited message about one home stayed in the form when the person chose another broker's home. That and the other serious findings are fixed.
+- **Verification:** `make check`, 223 unit tests and 43 browser tests pass. Seven real buildings were viewed in Chrome at widths from 320 to 1440 px, some of them in dark mode.
+- **Not covered:**
+  - No building shows violations, complaints or bedbugs, because the `building_record` table is empty.
+  - The data holds no neighborhood for a building, so the rent history is for the borough.
+  - Mailing addresses stay hidden for about 20,000 firms that nobody researched. Some look like home addresses.
+  - The search filter "Large portfolios" still counts buildings without an owner's name as large. The data needs a new import.
+  - The Department of Buildings site blocks automated visits, so its link was not opened.
+  - Nobody has tried a real phone, mobile Safari or a screen reader.

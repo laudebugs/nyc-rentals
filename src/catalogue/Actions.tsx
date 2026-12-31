@@ -138,6 +138,9 @@ export function Actions() {
           </Sample>
           <Sample name="Leaves the app">
             <Link href="https://www.nyc.gov">nyc.gov</Link>
+            <Link href="tel:+13124741300" className="btn main">
+              Call
+            </Link>
           </Sample>
           <Sample name="Phone">
             <Link href="tel:+13124741300">312-474-1300</Link>

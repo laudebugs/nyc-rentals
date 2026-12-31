@@ -283,9 +283,6 @@
 .building-row.chosen {
   border-bottom-color: var(--ink);
 }
-.building-facts {
-  padding: 0 0 14px;
-}
 .is-stale {
   opacity: 0.55;
 }
@@ -334,7 +331,8 @@
     height: auto;
   }
   .split[data-view="list"] > .building-map,
-  .split[data-view="map"] > .results {
+  .split[data-view="map"] > .results,
+  .split[data-view="map"] > .building-drawer {
     display: none;
   }
   /* The map comes first. The numbers follow it. */
@@ -432,16 +430,13 @@
 .manager-matches {
   margin-top: 10px;
 }
-.building-contact {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 16px;
-  align-items: baseline;
-  padding-bottom: 8px;
-}
 @media (pointer: coarse) {
   .ui .contact-links a,
-  .ui .building-contact a,
+  .ui .building-drawer .area-row a.name,
+  .ui .building-drawer .city-pages a,
+  .ui .building-drawer .contact > :is(a, p) > a,
+  .ui .building-drawer .contact > a,
+  .ui .building-drawer .inquiry .actions a:not(.btn),
   .ui .manager-matches a,
   .ui .manager-row a.name {
     display: inline-flex;
@@ -519,4 +514,76 @@
   .manager-head {
     display: none;
   }
+}
+
+/* One building, in the place of the list. */
+.building-drawer {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 14px;
+  min-width: 0;
+  overflow-y: auto;
+  margin-inline: -8px;
+  padding: 0 8px 24px;
+}
+.building-drawer > * {
+  max-width: 100%;
+}
+.building-drawer > :is(section, .strip, .loading, .notice) {
+  width: 100%;
+}
+.building-drawer > section {
+  margin-top: 14px;
+}
+.building-drawer h2 {
+  font-size: var(--t-title);
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+/* Listings and policies hold long words and addresses. */
+.building-drawer :is(dd, li) .note {
+  overflow-wrap: anywhere;
+}
+.building-drawer .strip > div {
+  flex-basis: 70px;
+}
+.ui .building-drawer > .btn {
+  margin-left: -8px;
+}
+.building-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.building-drawer .contact {
+  display: grid;
+  gap: 8px;
+}
+.building-drawer .manager-name {
+  font-size: var(--t-row);
+  font-weight: 600;
+}
+.inquiry {
+  display: grid;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.inquiry-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+}
+.inquiry-home {
+  grid-column: 1 / -1;
+}
+.ui .inquiry textarea {
+  min-height: 210px;
+}
+.building-drawer section > p {
+  margin-top: 8px;
+}
+.city-pages li {
+  padding: 6px 0;
 }

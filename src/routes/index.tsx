@@ -1,6 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useMemo } from "react";
-import { changeSearch, clearFilters, type ExplorerSearch, readExplorerSearch } from "../web/explorer/search";
+import {
+  changeSearch,
+  clearFilters,
+  type ExplorerSearch,
+  opensBuilding,
+  readExplorerSearch,
+} from "../web/explorer/search";
 import { useWriteSearch } from "../web/lib/useWriteSearch";
 import { ExplorerPage } from "../web/pages/ExplorerPage";
 
@@ -15,7 +21,7 @@ function SearchRoute() {
   const raw = Route.useSearch();
   // The router keeps the values that `validateSearch` leaves out, so they are read once more here.
   const search = useMemo(() => readExplorerSearch({ ...raw }), [raw]);
-  const writeSearch = useWriteSearch("/", readExplorerSearch);
+  const writeSearch = useWriteSearch("/", readExplorerSearch, opensBuilding);
   const change = useCallback(
     (changes: ExplorerSearch) => writeSearch((last) => changeSearch(last, changes)),
     [writeSearch],

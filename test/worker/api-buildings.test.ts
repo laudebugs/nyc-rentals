@@ -70,12 +70,18 @@ const SEED_SQL = `
      NULL, 'none', '2026-12-31'),
     ('ent_nullclass', 'agent', 'ALEX EXAMPLE', NULL, 0, 1, 12, 'small',
      '(917) 555-0001', 'alex@private.test', NULL, '100 Private Ave', '11249',
-     NULL, 'none', '2026-12-31');
+     NULL, 'none', '2026-12-31'),
+    ('ent_manager', 'agent', 'Rose Associates', 'property-manager', 0, 187, 9000, 'institutional',
+     '(212) 210-6666', NULL, NULL, '777 Third Ave', '10017', 'https://rose.test', 'own-website', '2026-12-31'),
+    ('ent_sourced', 'agent', 'Akam Associates Inc', NULL, 0, 90, 7000, 'large',
+     '(212) 986-0001', NULL, NULL, '99 Park Ave', '10016', 'https://akam.test', 'own-website', '2026-12-31');
 
   INSERT INTO building_entities (bbl, entity_id, role) VALUES
     ('1010007501', 'ent_tfc', 'Agent'),
     ('3020000010', 'ent_person', 'Owner'),
-    ('3020000010', 'ent_nullclass', 'Agent');
+    ('3020000010', 'ent_nullclass', 'Agent'),
+    ('4030000020', 'ent_manager', 'Agent'),
+    ('4030000020', 'ent_sourced', 'Agent');
 
   INSERT INTO entity_violation_rates (
     entity_id, registered_buildings_count, registered_units_count,
@@ -284,7 +290,6 @@ describe("D1 REST API endpoints (/api/*)", () => {
     expect(status).toBe(200);
     expect(data.listings).toEqual([]);
     expect(data.observedRent).toBeNull();
-    expect(data.benchmarks.acsRentPaid?.metricLabel).toContain("Rent Paid");
     expect(data.benchmarks.streetEasyAsking?.metricLabel).toContain("Asking Rent");
     expect(data.benchmarks.hudZipSafmr?.geoKey).toBe("11249");
     expect(data.entities).toHaveLength(2);
@@ -294,6 +299,31 @@ describe("D1 REST API endpoints (/api/*)", () => {
       expect(entity.businessEmail).toBeNull();
       expect(entity.contactSourceType).toBe("none");
     }
+  });
+
+  it("shows the contacts of a property manager, and of a firm whose contact has a source", async () => {
+    const { data } = await fetchJson<BuildingDetailResponse>("/api/buildings/4030000020");
+    const phones = data.entities.map(({ displayName, businessPhone }) => [displayName, businessPhone]);
+    expect(phones).toEqual([
+      ["Rose Associates", "(212) 210-6666"],
+      ["Akam Associates Inc", "(212) 986-0001"],
+    ]);
+  });
+
+  it("gives no rent paid when only the figure of some other census tract is known", async () => {
+    const { data } = await fetchJson<BuildingDetailResponse>("/api/buildings/3020000010");
+    expect(data.benchmarks.acsRentPaid).toBeNull();
+  });
+
+  it("does not take the city's words for a missing owner as a large landlord", async () => {
+    sqlite.exec(`
+      INSERT INTO entities (entity_id, entity_kind, display_name, entity_class, buildings_count, portfolio_tier, retrieved_on)
+        VALUES ('ent_missing', 'owner', 'UNAVAILABLE OWNER', 'person', 5259, 'large', '2026-12-31');
+      INSERT INTO building_entities (bbl, entity_id, role) VALUES ('4030000020', 'ent_missing', 'owner');`);
+    const { data } = await fetchJson<BuildingDetailResponse>("/api/buildings/4030000020");
+    sqlite.exec("DELETE FROM building_entities WHERE entity_id = 'ent_missing'");
+    expect(data.entities.map(({ displayName }) => displayName)).not.toContain("UNAVAILABLE OWNER");
+    expect(data.building.ownerTier).toBe("unknown");
   });
 
   it("returns 404 for unknown BBL and unknown manager slug", async () => {

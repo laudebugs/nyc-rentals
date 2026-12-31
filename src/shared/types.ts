@@ -127,6 +127,8 @@ export interface BuildingListingItem {
   listerName: string | null;
   listerContact: string | null;
   listerRole: string;
+  /** As the lister writes it. The city may know the building by another street. */
+  addressRaw: string | null;
   listerMatchesAgent: boolean;
   applyUrl: string | null;
   availableDate: string | null;
@@ -155,7 +157,7 @@ export interface RentBenchmarkItem {
   retrievedOn: string;
 }
 
-interface RentTrendPoint {
+export interface RentTrendPoint {
   month: string;
   medianAskingRent: number | null;
   yoyChangePct: number | null;

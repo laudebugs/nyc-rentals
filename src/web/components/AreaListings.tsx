@@ -5,6 +5,7 @@ import { formatUsd } from "../../lib/money";
 import type { AreaListingItem, AreaListingsResponse } from "../../shared/types";
 import { areaListingsQuery, type ExplorerSearch, formatBeds } from "../explorer/search";
 import { formatAddress } from "../lib/address";
+import { todayInNewYork } from "../lib/today";
 import { useJson } from "../lib/useJson";
 import { ListPager, PAGE_SIZE, ResultState } from "./ResultState";
 
@@ -79,7 +80,7 @@ export function AreaListings({ search, onClear }: { search: ExplorerSearch; onCl
   const { data, isLoading, hasFailed, retry } = useJson<AreaListingsResponse>(
     `/api/listings/area?${query}&limit=${PAGE_SIZE}&offset=${(page - 1) * PAGE_SIZE}`,
   );
-  const [today] = useState(() => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }));
+  const [today] = useState(() => todayInNewYork());
   return (
     <>
       <p className="note">

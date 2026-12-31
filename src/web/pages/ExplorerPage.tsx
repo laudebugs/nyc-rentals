@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "../../components/Button";
 import { ButtonGroup } from "../../components/ButtonGroup";
 import { FactStrip } from "../../components/FactStrip";
@@ -6,7 +6,8 @@ import { Tabs } from "../../components/Tabs";
 import type { BuildingClusterItem, BuildingSearchResponse } from "../../shared/types";
 import { AppPage } from "../components/AppPage";
 import { AreaListings } from "../components/AreaListings";
-import { BuildingList } from "../components/BuildingList";
+import { BuildingDrawer } from "../components/BuildingDrawer";
+import { BuildingList, rowIdOf } from "../components/BuildingList";
 import { BuildingMap } from "../components/BuildingMap";
 import { ChosenBuilding } from "../components/ChosenBuilding";
 import { FilterBar } from "../components/FilterBar";
@@ -55,6 +56,22 @@ function useChosenBuilding(bbl: string | undefined, { list, pins }: ReturnType<t
   return held ?? buildingsIn(lookup.data).find((building) => building.bbl === bbl);
 }
 
+/** Gives the keyboard back to the building's row, or to the results when no row shows it. */
+function useFocusAfterClose(building: string | undefined) {
+  const resultsRef = useRef<HTMLDivElement>(null);
+  const lastBuilding = useRef(building);
+  useEffect(() => {
+    // The page holds the focus only when it was inside the details. Someone typing in a filter keeps it.
+    const hasLostFocus = document.activeElement === document.body;
+    if (!building && lastBuilding.current && hasLostFocus) {
+      const row = document.getElementById(rowIdOf(lastBuilding.current));
+      (row ?? resultsRef.current)?.focus();
+    }
+    lastBuilding.current = building;
+  }, [building]);
+  return resultsRef;
+}
+
 const emptyTextFor = (search: ExplorerSearch) =>
   search.q
     ? `We found no building for “${search.q}”. Try the street number and name, such as 343 Gold Street, or a ZIP code.`
@@ -79,6 +96,10 @@ export function ExplorerPage({ search, onChange, onClear }: ExplorerPageProps) {
   const target = useLatest(searchArea, openedCluster);
   const overlays = useMemo(() => readOverlays({ layers: search.layers }), [search.layers]);
   const busClasses = useMemo(() => readBusClasses({ buses: search.buses }), [search.buses]);
+  const resultsRef = useFocusAfterClose(search.building);
+  const [linkedBuilding] = useState(search.building);
+  /** On a phone, whether the details were opened from the map, which is then where to go back to. */
+  const [cameFromMap, setCameFromMap] = useState(false);
   const summary = list.data?.summary;
   const count = (value: number | undefined) => value?.toLocaleString("en-US") ?? "…";
 
@@ -119,7 +140,14 @@ export function ExplorerPage({ search, onChange, onClear }: ExplorerPageProps) {
       </p>
       <div className="view-switch">
         <ButtonGroup label="Show">
-          <Button icon="pin" aria-pressed={search.view !== "list"} onClick={() => onChange({ view: undefined })}>
+          <Button
+            icon="pin"
+            aria-pressed={search.view !== "list"}
+            onClick={() => {
+              setCameFromMap(false);
+              onChange({ view: undefined });
+            }}
+          >
             Map
           </Button>
           <Button icon="bullets" aria-pressed={search.view === "list"} onClick={() => onChange({ view: "list" })}>
@@ -145,12 +173,28 @@ export function ExplorerPage({ search, onChange, onClear }: ExplorerPageProps) {
           {chosen && (
             <ChosenBuilding
               building={chosen}
-              onShowDetails={() => onChange({ view: "list" })}
+              onShowDetails={() => {
+                setCameFromMap(true);
+                onChange({ view: "list" });
+              }}
               onClose={() => choose(undefined)}
             />
           )}
         </BuildingMap>
-        <div className="results">
+        {search.building && (
+          <BuildingDrawer
+            key={search.building}
+            bbl={search.building}
+            isListView={search.view === "list"}
+            takesFocus={search.building !== linkedBuilding}
+            backWords={cameFromMap ? "Back to the map" : "Back to the list"}
+            onClose={() => {
+              setCameFromMap(false);
+              onChange(cameFromMap ? { view: undefined } : { building: undefined });
+            }}
+          />
+        )}
+        <div ref={resultsRef} tabIndex={-1} className="results" hidden={search.building !== undefined}>
           <Tabs
             label="Results"
             tabs={[
@@ -163,8 +207,6 @@ export function ExplorerPage({ search, onChange, onClear }: ExplorerPageProps) {
                     total={list.data?.total ?? 0}
                     page={search.page ?? 1}
                     onPageChange={(page) => onChange({ page: page === 1 ? undefined : page })}
-                    chosen={chosen}
-                    isListShown={search.view === "list"}
                     onChoose={choose}
                     isLoading={list.isLoading}
                     hasFailed={list.hasFailed}

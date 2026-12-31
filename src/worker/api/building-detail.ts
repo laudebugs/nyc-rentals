@@ -18,7 +18,15 @@ import {
 } from "./query-helpers";
 
 const BBL_RE = /^\d{10}$/;
-const NON_PERSON_ENTITY_CLASSES = new Set(["organization", "company", "government"]);
+/** The classes that the agent research gives to firms. `person` is the only other one, and most firms have none (null). */
+const FIRM_ENTITY_CLASSES = new Set([
+  "organization",
+  "company",
+  "government",
+  "property-manager",
+  "mortgage-default-servicing",
+  "other",
+]);
 
 function mapBenchmark(row: Record<string, unknown> | null): RentBenchmarkItem | null {
   if (!row) return null;
@@ -41,16 +49,25 @@ function mapBenchmark(row: Record<string, unknown> | null): RentBenchmarkItem | 
   };
 }
 
+/** What city records write when they hold no owner. Counted as one name, it looks like the largest landlord of all. */
+const MISSING_OWNER_NAMES = new Set(["UNAVAILABLE OWNER", "NAME NOT ON FILE"]);
+
+/**
+ * Only a firm's contacts leave the API. The ingest gives no class to most firms, and it keeps a published contact
+ * only for a name that is not a person's. Without either, the address on file may be someone's home.
+ */
+function isKnownFirm({ entity_class: entityClass, contact_source_type: contactSource }: Record<string, unknown>) {
+  const hasPublishedContact = contactSource !== "none";
+  if (entityClass === null) return hasPublishedContact;
+  return FIRM_ENTITY_CLASSES.has(String(entityClass).trim().toLowerCase());
+}
+
 function mapEntities(rows: Record<string, unknown>[]): BuildingEntityItem[] {
   return rows.map((row) => {
-    // Defense-in-depth: redact all contact details unless entity_class is explicitly non-person.
-    const cls = String(row.entity_class ?? "")
-      .trim()
-      .toLowerCase();
-    const redactContacts = !NON_PERSON_ENTITY_CLASSES.has(cls);
+    const redactContacts = !isKnownFirm(row);
     return {
       entityId: String(row.entity_id),
-      role: String(row.role),
+      role: String(row.role).toLowerCase(),
       entityKind: String(row.entity_kind),
       displayName: String(row.display_name),
       entityClass: nullableString(row.entity_class),
@@ -111,7 +128,7 @@ function mapBuildingRecord(row: Record<string, unknown> | null): BuildingRecordS
 function mapBuildingListings(rows: Record<string, unknown>[], entities: BuildingEntityItem[]): BuildingListingItem[] {
   const agentNames = new Set(
     entities
-      .filter((e) => e.role.toLowerCase() === "agent" || e.entityKind === "agent")
+      .filter((e) => e.role === "agent" || e.entityKind === "agent")
       .map((e) => normalizeCompareName(e.displayName))
       .filter(Boolean),
   );
@@ -129,6 +146,7 @@ function mapBuildingListings(rows: Record<string, unknown>[], entities: Building
       sqft: nullableNumber(row.sqft),
       listerName,
       listerContact: nullableString(row.lister_contact),
+      addressRaw: nullableString(row.address_raw),
       listerRole: String(row.lister_role ?? "unknown"),
       listerMatchesAgent: Boolean(normalizedLister && agentNames.has(normalizedLister)),
       applyUrl: nullableString(row.apply_url),
@@ -180,9 +198,10 @@ async function fetchBuildingDetailRows(db: D1Database, bbl: string, borough: str
     .prepare("SELECT * FROM building_nearest_transit WHERE bbl = ? ORDER BY walk_minutes ASC")
     .bind(bbl)
     .all<Record<string, unknown>>();
+  // Most rows are for one census tract. No building knows its tract yet, so only a figure for the borough may show.
   const acsQuery = db
     .prepare(
-      "SELECT * FROM rent_benchmarks WHERE source_kind = 'acs_rent_paid' AND LOWER(borough) = LOWER(?) AND rent_all IS NOT NULL ORDER BY fiscal_year DESC LIMIT 1",
+      "SELECT * FROM rent_benchmarks WHERE source_kind = 'acs_rent_paid' AND geo_level = 'borough' AND LOWER(borough) = LOWER(?) AND rent_all IS NOT NULL ORDER BY fiscal_year DESC LIMIT 1",
     )
     .bind(borough)
     .first<Record<string, unknown>>();
@@ -241,7 +260,11 @@ export async function handleBuildingDetail(bbl: string, db: D1Database, omitBody
   const zipcode = nullableString(building.zipcode);
   const rows = await fetchBuildingDetailRows(db, bbl, borough, zipcode);
 
-  const entities = mapEntities(rows.entityRows.results ?? []);
+  const entityRows = rows.entityRows.results ?? [];
+  const isNamed = (row: Record<string, unknown>) => !MISSING_OWNER_NAMES.has(String(row.display_name));
+  const namedEntityRows = entityRows.filter(isNamed);
+  const isOwnerMissing = entityRows.some((row) => row.entity_kind === "owner" && !isNamed(row));
+  const entities = mapEntities(namedEntityRows);
   const leasingPortals = (rows.portalRows.results ?? []).map((row) => ({
     portalUrl: String(row.portal_url),
     portalType: nullableString(row.portal_type),
@@ -276,7 +299,7 @@ export async function handleBuildingDetail(bbl: string, db: D1Database, omitBody
       condoNo: nullableString(building.condo_no),
       rgbStabilized: Number(building.rgb_stabilized) === 1,
       ownerNameRaw: nullableString(building.owner_name_raw),
-      ownerTier: String(building.owner_tier ?? "unknown"),
+      ownerTier: isOwnerMissing ? "unknown" : String(building.owner_tier ?? "unknown"),
       agentTier: String(building.agent_tier ?? "self-managed"),
       observedRentMin: nullableNumber(building.observed_rent_min),
       observedRentMedian: nullableNumber(building.observed_rent_median),
