@@ -304,6 +304,14 @@ export interface ManagerSummary extends ApplicationPolicyItem {
   portalCount: number;
   /** Buildings that city records name the firm for, or that have a leasing page of its own. */
   buildingsCount: number;
+  /** The same buildings by borough, without the boroughs that have none. */
+  boroughs: BoroughHoldings[];
+}
+
+export interface BoroughHoldings {
+  borough: string;
+  buildings: number;
+  homes: number;
 }
 
 export interface ManagerDetailResponse {

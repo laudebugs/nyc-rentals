@@ -690,6 +690,144 @@
   }
 }
 
+/* The managers as a table with a preview. */
+.managers-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  align-items: center;
+}
+.manager-split .grid {
+  width: 100%;
+}
+.manager-split .grid thead th {
+  background: var(--paper);
+}
+.manager-split .grid td {
+  position: relative;
+}
+/* The whole row can be pressed, and the button in it takes the keyboard. */
+.manager-split .grid tbody tr {
+  position: relative;
+}
+.manager-split .grid td:first-child {
+  position: static;
+  white-space: normal;
+}
+.ui .manager-split td button {
+  text-align: left;
+}
+.ui .manager-split td button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.ui .manager-split td button:focus-visible {
+  outline: none;
+}
+.ui .manager-split td button:focus-visible::after {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+.manager-split tr[data-chosen="true"] {
+  background: var(--hover);
+}
+@media (hover: hover) {
+  .manager-split tbody tr:hover {
+    background: var(--hover);
+  }
+}
+.preview-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.manager-preview h3 {
+  font-size: var(--t-row);
+  margin: 20px 0 6px;
+}
+@media (min-width: 901px) {
+  .manager-split {
+    display: grid;
+    grid-template-columns: minmax(330px, 420px) minmax(0, 1fr);
+    gap: 32px;
+  }
+  .preview-back {
+    display: none;
+  }
+  .manager-preview .page-split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 24px;
+  }
+}
+@media (min-width: 901px) and (max-width: 1240px) {
+  .manager-preview .page-split {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .manager-preview .page-split > aside {
+    order: -1;
+  }
+  .manager-preview .map-frame {
+    height: 260px;
+  }
+}
+/* The table and the preview scroll by themselves. A low window scrolls as a whole instead. */
+@media (min-width: 901px) and (min-height: 620px) {
+  .app-page:has(> .is-split) {
+    height: 100dvh;
+  }
+  .app-page > .is-split {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding-bottom: 12px;
+  }
+  .manager-split {
+    flex: 1;
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .manager-table {
+    overflow-y: auto;
+  }
+  .manager-preview {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .manager-preview .page-split {
+    flex: 1;
+    min-height: 0;
+    margin-top: 10px;
+  }
+  .manager-facts {
+    overflow-y: auto;
+    min-height: 0;
+  }
+}
+@media (min-width: 1241px) and (min-height: 620px) {
+  .manager-preview .page-split {
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+  }
+  .manager-preview .map-frame {
+    height: 100%;
+  }
+}
+@media (max-width: 900px) {
+  .manager-split[data-chosen="false"] > .manager-preview,
+  .manager-split[data-chosen="true"] > .manager-table {
+    display: none;
+  }
+  .preview-back {
+    margin-bottom: 14px;
+  }
+}
+
 /* The meaning of a term: the "i" beside a label, and the page of all terms. */
 .label-row {
   display: flex;

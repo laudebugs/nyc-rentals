@@ -42,15 +42,30 @@ interface BoroughFilterProps {
   value: string | undefined;
   onChange: (borough: string | undefined) => void;
   hasVisibleLabel?: boolean;
+  /** Writes the county below each borough. */
+  hasCounties?: boolean;
 }
 
-export function BoroughFilter(props: BoroughFilterProps) {
+/** Each borough is a county too, and some of the names differ. */
+const COUNTY_BY_BOROUGH: Record<(typeof BOROUGHS)[number], string> = {
+  Manhattan: "New York County",
+  Bronx: "Bronx County",
+  Brooklyn: "Kings County",
+  Queens: "Queens County",
+  "Staten Island": "Richmond County",
+};
+
+export function BoroughFilter({ hasCounties = false, ...props }: BoroughFilterProps) {
   return (
     <OptionalSelect
       {...props}
       label="Borough"
       anyText="Whole city"
-      choices={BOROUGHS.map((borough) => ({ value: borough, label: borough }))}
+      choices={BOROUGHS.map((borough) => ({
+        value: borough,
+        label: borough,
+        detail: hasCounties ? COUNTY_BY_BOROUGH[borough] : undefined,
+      }))}
     />
   );
 }

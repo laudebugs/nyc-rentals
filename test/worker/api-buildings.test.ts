@@ -8,6 +8,7 @@ import type {
   BuildingDetailResponse,
   BuildingSearchResponse,
   ManagerDetailResponse,
+  ManagerSummary,
   MetaResponse,
   TransitResponse,
 } from "../../src/shared/types";
@@ -160,10 +161,11 @@ describe("D1 REST API endpoints (/api/*)", () => {
   });
 
   it("returns only direct-leasing managers on /api/managers and portfolio buildings on /api/managers/:slug", async () => {
-    type ManagerList = { total: number; managers: Array<{ slug: string; buildingsCount: number }> };
+    type ManagerList = { total: number; managers: ManagerSummary[] };
     const list = await fetchJson<ManagerList>("/api/managers");
     // Its leasing page and "TF Cornerstone Inc." in city records name the same building.
     expect(list.data.managers[0]?.buildingsCount).toBe(1);
+    expect(list.data.managers[0]?.boroughs).toEqual([{ borough: "Manhattan", buildings: 1, homes: 240 }]);
     expect(list.status).toBe(200);
     expect(list.data.managers.map((m) => m.slug)).toEqual(["tf-cornerstone"]);
 
