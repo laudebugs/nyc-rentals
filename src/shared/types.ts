@@ -1,0 +1,344 @@
+export interface Bbox {
+  west: number;
+  south: number;
+  east: number;
+  north: number;
+}
+
+export interface BuildingSearchItem {
+  bbl: string;
+  bin: string | null;
+  borough: string;
+  address: string | null;
+  zipcode: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  bldgClass: string | null;
+  buildingCategory: string;
+  unitsRes: number;
+  numFloors: number | null;
+  yearBuilt: number | null;
+  isCondo: boolean;
+  rgbStabilized: boolean;
+  ownerTier: string;
+  agentTier: string;
+  observedRentMin: number | null;
+  observedRentMedian: number | null;
+  observedRentMax: number | null;
+  activeListingCount: number;
+  forwardDatedCount: number;
+  hasDirectContact: boolean;
+}
+
+export interface BuildingClusterItem {
+  clusterId: string;
+  latitude: number;
+  longitude: number;
+  count: number;
+  withListingsCount: number;
+  withContactCount: number;
+  minRent: number | null;
+  maxRent: number | null;
+}
+
+export interface BuildingSearchResponse {
+  mode: "clusters" | "buildings";
+  total: number;
+  limit: number;
+  offset: number;
+  clusters?: BuildingClusterItem[];
+  buildings?: BuildingSearchItem[];
+}
+
+export interface BuildingEntityItem {
+  entityId: string;
+  role: string;
+  entityKind: string;
+  displayName: string;
+  entityClass: string | null;
+  isMortgageServicer: boolean;
+  buildingsCount: number;
+  unitsCount: number;
+  portfolioTier: string;
+  businessPhone: string | null;
+  businessEmail: string | null;
+  website: string | null;
+  contactPageUrl: string | null;
+  applyUrl: string | null;
+  businessAddress: string | null;
+  businessZip: string | null;
+  contactSourceUrl: string | null;
+  contactSourceType: string;
+  openViolationsPer100Units: number | null;
+}
+
+export interface BuildingRecordSummary {
+  hpdRegistered: boolean;
+  openViolationsTotal: number | null;
+  openViolationsA: number | null;
+  openViolationsB: number | null;
+  openViolationsC: number | null;
+  heatComplaints12m: number | null;
+  bedbugInfestedUnits: number | null;
+  bedbugFilingYear: number | null;
+  violationsCheckedAt: string | null;
+  complaintsCheckedAt: string | null;
+  bedbugCheckedAt: string | null;
+}
+
+export interface BuildingListingItem {
+  listingKey: string;
+  platformId: string;
+  listingUrl: string;
+  unit: string | null;
+  rent: number | null;
+  beds: number | null;
+  baths: number | null;
+  sqft: number | null;
+  listerName: string | null;
+  listerContact: string | null;
+  listerRole: string;
+  listerMatchesAgent: boolean;
+  applyUrl: string | null;
+  availableDate: string | null;
+  availableImmediate: boolean;
+  moveOutDate: string | null;
+  feesAsStated: string | null;
+  availabilityTier: string;
+  status: string;
+}
+
+export interface RentBenchmarkItem {
+  sourceKind: string;
+  metricLabel: string;
+  geoLevel: string;
+  geoKey: string;
+  fiscalYear: number | null;
+  asOfPeriod: string | null;
+  rentAll: number | null;
+  rentStudio: number | null;
+  rent1br: number | null;
+  rent2br: number | null;
+  rent3br: number | null;
+  rent4br: number | null;
+  yoyChangePct: number | null;
+  sourceUrl: string | null;
+  retrievedOn: string;
+}
+
+interface RentTrendPoint {
+  month: string;
+  medianAskingRent: number | null;
+  yoyChangePct: number | null;
+}
+
+export interface LowSeasonWindow {
+  borough: string;
+  startMonth: number;
+  endMonth: number;
+  months: number[];
+  sampleYears: number;
+}
+
+interface LeasingPortalItem {
+  portalUrl: string;
+  portalType: string | null;
+  firmName: string | null;
+  matchConfidence: string | null;
+}
+
+export interface ApplicationPolicyItem {
+  slug: string;
+  entityName: string;
+  directLeasing: boolean;
+  leasingPhone: string | null;
+  leasingEmail: string | null;
+  leasingUrl: string | null;
+  accessibilityUrl: string | null;
+  incomeMultiple: string | null;
+  guarantorPolicy: string | null;
+  applicationFee: string | null;
+  petPolicy: string | null;
+  requiredDocs: string[];
+  sourceUrl: string;
+  policySourceUrl: string | null;
+}
+
+interface BuildingFreshnessItem {
+  amenities: string[];
+  lastDeedDate: string | null;
+  hpdStaleFlag: boolean;
+  newDeedFlag: boolean;
+  dpsSubmetered: boolean | null;
+  dpsDocUrl: string | null;
+}
+
+export interface NearestTransitItem {
+  mode: string;
+  stopId: string;
+  stopName: string;
+  lines: string[];
+  distanceM: number;
+  walkMinutes: number;
+}
+
+export interface AffordableOpportunityItem {
+  pathwayId: string;
+  bbl: string | null;
+  pathwayKind: string;
+  projectName: string | null;
+  addressRaw: string | null;
+  borough: string | null;
+  zip: string | null;
+  isMitchellLama: boolean;
+  isHousingConnectPql: boolean;
+  nychdcRerental: boolean;
+  isNycha: boolean;
+  nychaPrivatelyManaged: boolean;
+  extendedAffordability: boolean;
+  amiUnits: {
+    eli: number | null;
+    vli: number | null;
+    li: number | null;
+    mi: number | null;
+    mid: number | null;
+  };
+  bedroomUnits: {
+    studio: number | null;
+    br1: number | null;
+    br2: number | null;
+    br3: number | null;
+    br4plus: number | null;
+  };
+  totalAffordableUnits: number | null;
+  lotteryUrl: string | null;
+  lotteryEndDate: string | null;
+  openNow: boolean;
+  waitingList: boolean;
+  incomeMin: number | null;
+  incomeMax: number | null;
+  reservedFor: string | null;
+  applyEmail: string | null;
+  applyPhone: string | null;
+  noticeMonth: string | null;
+  noticePdfUrl: string | null;
+  sourceUrl: string | null;
+}
+
+export interface BuildingDetailResponse {
+  building: BuildingSearchItem & {
+    condoNo: string | null;
+    ownerNameRaw: string | null;
+    hpdLastRegistrationDate: string | null;
+    hpdRegistrationEndDate: string | null;
+    isMortgageServicer: boolean;
+  };
+  observedRent: {
+    min: number | null;
+    median: number | null;
+    max: number | null;
+    listingCount: number;
+  } | null;
+  record: BuildingRecordSummary | null;
+  entities: BuildingEntityItem[];
+  leasingPortals: LeasingPortalItem[];
+  applicationPolicy: ApplicationPolicyItem | null;
+  affordablePathways: AffordableOpportunityItem[];
+  freshness: BuildingFreshnessItem | null;
+  listings: BuildingListingItem[];
+  nearestTransit: NearestTransitItem[];
+  benchmarks: {
+    acsRentPaid: RentBenchmarkItem | null;
+    streetEasyAsking: RentBenchmarkItem | null;
+    hudZipSafmr: RentBenchmarkItem | null;
+  };
+  rentHistory: RentTrendPoint[];
+  lowSeason: LowSeasonWindow | null;
+}
+
+export interface ManagerSummary extends ApplicationPolicyItem {
+  portalCount: number;
+}
+
+export interface ManagerDetailResponse {
+  manager: ApplicationPolicyItem;
+  buildings: Array<{
+    bbl: string;
+    borough: string;
+    address: string | null;
+    latitude: number | null;
+    longitude: number | null;
+    unitsRes: number;
+    portalUrl: string | null;
+  }>;
+}
+
+export interface AreaListingItem {
+  listingKey: string;
+  platformId: string;
+  listingUrl: string;
+  addressRaw: string | null;
+  borough: string | null;
+  zip: string | null;
+  rent: number | null;
+  beds: number | null;
+  baths: number | null;
+  sqft: number | null;
+  listerName: string | null;
+  listerRole: string;
+  applyUrl: string | null;
+  availableDate: string | null;
+  availableImmediate: boolean;
+  moveOutDate: string | null;
+  feesAsStated: string | null;
+  status: string;
+}
+
+export interface AreaListingsResponse {
+  total: number;
+  limit: number;
+  offset: number;
+  listings: AreaListingItem[];
+}
+
+export interface AffordableResponse {
+  total: number;
+  limit: number;
+  offset: number;
+  opportunities: AffordableOpportunityItem[];
+}
+
+export interface TransitStopItem {
+  stopId: string;
+  mode: string;
+  name: string;
+  agency: string | null;
+  serviceClass: string | null;
+  capacity: number | null;
+  lines: string[];
+  color: string | null;
+  latitude: number;
+  longitude: number;
+}
+
+export interface TransitResponse {
+  total: number;
+  stops: TransitStopItem[];
+}
+
+export interface MetaResponse {
+  sources: Array<{
+    sourceId: string;
+    name: string;
+    sourceUrl: string | null;
+    recordCount: number;
+    retrievedOn: string;
+  }>;
+  boroughRentTrends: Array<{
+    borough: string;
+    month: string;
+    medianAskingRent: number | null;
+    yoyChangePct: number | null;
+  }>;
+  lowSeasons: LowSeasonWindow[];
+}
