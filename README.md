@@ -6,7 +6,7 @@ Find a New York apartment building, see who runs it, and contact them without a 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/search-dark.webp">
-  <img src="docs/images/search-light.webp" alt="A map of Manhattan with rents on the buildings that have homes to rent, subway lines in their own colors, and a list of the same buildings beside it">
+  <img src="docs/images/search-light.webp" alt="A map of Manhattan with rents and subway lines, beside a list of buildings">
 </picture>
 
 Listing sites show homes that are free today. This app starts from the building instead. It covers all 172,630 buildings in the city with three or more homes, whether or not one is listed, so you can plan a move months ahead.
