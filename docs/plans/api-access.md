@@ -2,7 +2,7 @@
 
 - **Status:** Draft
 - **Date:** 2026-12-31
-- **Baseline:** `main` at `812a4af`, inspected 2026-12-31
+- **Baseline:** `main` at `d9a3188`, inspected 2026-12-31
 - **Asked for by:** owner
 - **Builds on:** [nyc-rentals-app.md](nyc-rentals-app.md), [0003](../decisions/0003-data-scope-and-privacy.md), [0004](../decisions/0004-cloudflare-cron-and-access-admin.md)
 - **Todos:** proposed as `A1` to `A8` in section 5, not yet written
@@ -17,7 +17,8 @@ We will know it works when a new user can sign up, make a call, pay through Stri
 
 ## 2. The API is open to everyone today
 
-- `src/worker/api-router.ts` serves nine public data routes under `/api/`. None needs a key, and none has a request limit. Anyone can already copy what a paid API would sell.
+- `src/worker/api-router.ts` serves nine public data routes under `/api/`. None needs a key.
+- `src/worker/visitor-limits.ts` limits each visitor address by the minute. Callers from outside our own pages get 20 requests a minute at each Cloudflare location. At that rate, one address can still make 28,800 requests a day, far more than the Free plan below would allow in a month. A script can also claim to be one of our pages, as that file says.
 - The response shapes follow the website's screens, so they change whenever a screen changes. Paying customers need a separate, versioned address.
 - The app has no user accounts. Cloudflare Access protects `/admin` for the owner only. Saved buildings live in the visitor's browser (`src/web/state/useShortlist.ts`).
 - `nyc-rentals` in D1, Cloudflare's database, holds public data only. The project omits personal data from it on purpose (decision `0003`).
@@ -92,12 +93,12 @@ This is our reading, not legal advice.
 - **D2. Sell fixed monthly plans first.** A fixed plan needs no usage reports to Stripe, and customers know their bill. Usage pricing can follow once real demand shows its shape.
 - **D3. Use Better Auth with its `api-key` and `stripe` plugins.** Users sign in with Google or a code sent by email. Without passwords, we have none to leak. Cloudflare Email Service [includes 3,000 emails a month](https://developers.cloudflare.com/email-service/platform/pricing/) on the paid Workers plan.
 - **D4. Put accounts in a second D1 database.** Restoring the data database to an earlier point would otherwise also undo sign-ups, revoked keys and payments. The split also keeps personal data out of the public dataset. This choice is hard to reverse, so `A2` records it as an ADR (architecture decision record).
-- **D5. Sell a new `/api/v1/`, and limit the website's own `/api/`.** `v1` always needs a key and only gains fields. The website's routes get a limit per visitor address, set well above normal browsing; otherwise nobody needs a paid plan.
+- **D5. Sell a new `/api/v1/`, and tighten the website's own `/api/` for outside callers.** `v1` always needs a key and only gains fields. When `v1` opens, outside callers to the website's routes get a far lower limit and a pointer to `v1`; otherwise nobody needs a paid plan. A determined scraper can still pretend to be a browser, so paid plans must sell what scraping lacks: stable fields, documentation and support.
 - **D6. Include listings, with a switch for each site (owner, 2026-12-31).** `v1` holds buildings, owners' portfolio sizes, managers and their violation rates, city records, census rents and listings.
   - **Each listing site has its own switch and a recorded reason:** permission given, terms allow it, or the owner accepts the risk. A site without a recorded reason stays off, so one complaint never takes down the rest.
   - **A listing carries facts and a link to the original page:** address, rent, size, dates and source. It leaves out descriptions, photos, and the name and contact of the person who listed it. Some sites carry posts by private people, and decision `0003` keeps such details out.
   - **StreetEasy medians and managers' phone numbers and emails stay out.** Bulk contacts invite spam.
-- **D7. Use two limits.** Cloudflare's [rate limit binding](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) stops bursts per key. It is approximate and counts per location, so it cannot enforce a paid allowance. One counter per account and month in the accounts database does that. All of an account's keys share the counter, so extra keys give no extra calls.
+- **D7. Use two limits for each key.** The Worker already uses Cloudflare's [rate limit binding](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) for visitors, and one more counter stops bursts per key. That binding is approximate and counts per location, so it cannot enforce a paid allowance. One counter per account and month in the accounts database does that. All of an account's keys share the counter, so extra keys give no extra calls.
 - **D8. Treat Stripe as the truth about who has paid.** Stripe may send an event [twice or out of order](https://docs.stripe.com/webhooks). The plugin's update handler applies the copy inside the event, so an old event could restore an old plan. After each event we fetch the current subscription from Stripe, and a daily job corrects any difference.
 - **D9. Describe `v1` in OpenAPI and generate the rest from it.** The reference page and the TypeScript client come from one file, and a test compares real responses with it.
 - **D10. The owner keeps using Cloudflare Access for `/admin`.** A fault in customer accounts then cannot open the admin page.
@@ -120,7 +121,7 @@ Over the limit, the API answers `429` with the reset date. It never charges extr
 |---|---|---|---|
 | `A1` | Read the remaining data terms and those of all 22 listing sites, draft permission requests, and write the terms of service and privacy policy | None | M |
 | `A2` | Accounts database, Better Auth, sign-in by Google and email code, account page, delete account | `A1` | M |
-| `A3` | `/api/v1/` with OpenAPI and a switch for each listing site, plus limits on the website's `/api/` | `A1` | M |
+| `A3` | `/api/v1/` with OpenAPI and a switch for each listing site, plus a lower limit for outside callers of the website's `/api/` | `A1` | M |
 | `A4` | API keys: create, name, revoke, see last use | `A2` | S |
 | `A5` | Monthly counter, burst limit, usage shown on the account page | `A3`, `A4` | M |
 | `A6` | Stripe in test mode: Checkout, Customer Portal, webhook, daily correction | `A5` | M |
