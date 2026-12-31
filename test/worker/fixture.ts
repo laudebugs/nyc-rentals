@@ -157,6 +157,8 @@ const SEED_SQL = `
     ('pluto-geo', 'NYC PLUTO', 'https://data.cityofnewyork.us/resource/64uk-42ks', 4, '2026-12-31');
 `;
 
+export const PLACEHOLDER_OWNERS_MIGRATION = "migrations/0007_placeholder_owners.sql";
+
 export function seedFixtureDatabase(): DatabaseSync {
   const db = new DatabaseSync(":memory:");
   for (const migration of [
@@ -165,6 +167,8 @@ export function seedFixtureDatabase(): DatabaseSync {
     "migrations/0003_transit_and_benchmarks.sql",
     "migrations/0004_building_record.sql",
     "migrations/0005_affordable_facts.sql",
+    "migrations/0006_building_census_tract.sql",
+    PLACEHOLDER_OWNERS_MIGRATION,
   ]) {
     db.exec(readFileSync(resolve(process.cwd(), migration), "utf8"));
   }

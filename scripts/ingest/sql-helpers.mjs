@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { createReadStream, existsSync, writeFileSync } from "node:fs";
+import { createReadStream, existsSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -44,7 +44,17 @@ export function getDefaultResearchDir() {
   return process.env.NYC_RENTALS_RESEARCH_DIR ?? join(homedir(), "git/research/nyc-rentals");
 }
 
+/** The loader runs every file in the folder, so a chunk that a longer, earlier run left behind would load old rows. */
+function removeOldChunks(outDir, prefix) {
+  for (const name of readdirSync(outDir)) {
+    const isChunkOfPrefix = name.startsWith(`${prefix}-`) && /^\d{4}\.sql$/.test(name.slice(prefix.length + 1));
+    if (isChunkOfPrefix) rmSync(join(outDir, name));
+  }
+}
+
+/** Replaces the chunk files of `prefix` in `outDir` with these rows. Returns the number of files written. */
 export function writeSqlChunks(outDir, prefix, table, rows, columns = null, chunkSize = DEFAULT_CHUNK_SIZE) {
+  removeOldChunks(outDir, prefix);
   if (!rows.length) return 0;
   const cols = columns ?? Object.keys(rows[0]);
   let fileIndex = 0;

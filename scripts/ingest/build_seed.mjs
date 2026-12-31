@@ -99,10 +99,10 @@ async function main() {
   const listCols = Object.keys(cleanedListings[0] ?? {});
   const srcCols = ["source_id", "name", "source_url", "record_count", "retrieved_on"];
 
-  if (buildingRows.length) writeSqlChunks(opts.outDir, "01-buildings", "buildings", buildingRows, bldgCols);
-  if (entities.length) writeSqlChunks(opts.outDir, "02-entities", "entities", entities, entCols);
-  if (links.length) writeSqlChunks(opts.outDir, "03-links", "building_entities", links, linkCols);
-  if (cleanedListings.length) writeSqlChunks(opts.outDir, "04-listings", "listings", cleanedListings, listCols);
+  writeSqlChunks(opts.outDir, "01-buildings", "buildings", buildingRows, bldgCols);
+  writeSqlChunks(opts.outDir, "02-entities", "entities", entities, entCols);
+  writeSqlChunks(opts.outDir, "03-links", "building_entities", links, linkCols);
+  writeSqlChunks(opts.outDir, "04-listings", "listings", cleanedListings, listCols);
   writeSqlChunks(opts.outDir, "05-sources", "data_sources", sources, srcCols);
 
   console.log(

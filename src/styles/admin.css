@@ -1,0 +1,134 @@
+.admin-page {
+  max-width: 74rem;
+  margin-inline: auto;
+  padding-inline: 1.25rem;
+  padding-bottom: 3rem;
+  display: grid;
+  gap: 1.5rem;
+}
+
+.admin-operator-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+
+.admin-operator-identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.admin-operator-label {
+  color: var(--soft);
+  font-size: var(--t-note, 0.875rem);
+}
+
+.admin-operator-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.admin-section {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.admin-table-wrap {
+  overflow-x: auto;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--t-body, 0.9375rem);
+}
+
+.admin-table th,
+.admin-table td {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.75rem 0.875rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.admin-table tr:last-child td {
+  border-bottom: none;
+}
+
+.admin-table th {
+  font-size: var(--t-small, 0.75rem);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--soft);
+  white-space: nowrap;
+}
+
+.admin-cell-title {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.admin-cell-sub {
+  font-size: var(--t-note, 0.8125rem);
+  color: var(--soft);
+  margin-top: 0.15rem;
+}
+
+.admin-source-link {
+  display: inline-block;
+  margin-top: 0.25rem;
+  font-size: var(--t-note, 0.8125rem);
+}
+
+.admin-mono {
+  font-family: var(--mono);
+  font-size: var(--t-note, 0.8125rem);
+}
+
+.admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.admin-error-details summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: auto;
+  padding: 0;
+  border-bottom: none;
+  cursor: pointer;
+  color: var(--error);
+  font-size: var(--t-note, 0.8125rem);
+  font-weight: 500;
+}
+
+.admin-error-details[open] summary svg {
+  transform: rotate(180deg);
+}
+
+.admin-error-details pre {
+  margin-top: 0.4rem;
+  padding: 0.5rem;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 0.35rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-width: 24rem;
+  font-family: var(--mono);
+  font-size: var(--t-small, 0.75rem);
+}
