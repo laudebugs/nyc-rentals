@@ -9,7 +9,7 @@
 
 ## 1. Goal
 
-Renters see violations, heat complaints and bedbug reports that are at most a day or two old, for all 172,630 buildings. We know it works when every row of `building_record` carries the date of the last cron run, and equals what `scripts/ingest/ingest_building_record.mjs` gives for the same city data.
+Renters see the violations, heat complaints and bedbug reports that the city published a day or two ago at most, for all 172,630 buildings. We know it works when every row of `building_record` carries the date of the last cron run, and equals what `scripts/ingest/ingest_building_record.mjs` gives for the same city data.
 
 ## 2. What the system does today
 
@@ -51,20 +51,21 @@ Measured on 2026-12-31:
 
 | Option | Time for a full pass | City requests per pass | D1 use per pass | Problem |
 |---|---|---|---|---|
-| A. Many batches of 40 per run | 1.2 to 6 hours of batches, so 5 to 24 full runs | 12,948 | 745 million rows read | Passes the 15-minute limit. A daily pass would read 22 billion rows a month, close to the included amount |
+| A. Many batches of 40 per run | 1.2 to 6 hours of batches, so 5 to 24 full runs | 12,948 | 745 million rows read | Exceeds the 15-minute limit. A daily pass would read 22 billion rows a month, close to the included amount |
 | B. A more frequent cron, one batch each | 3 days at one run a minute | 12,948 | 745 million rows read | Same load as A, a log row every minute, and still days behind |
 | C. Only rows that changed since the last run | Minutes | Tens | Small | A changed row does not show which building it left, heat complaints leave the 12-month window without a change, and a missed run leaves a gap |
 | **D. The whole city in one run** | **One run, about a minute** | **3** | **About 1.4 million rows read, 173,000 written and 4 more for each changed building** | A failed request costs that day's refresh |
 
 - Choice: D. It is the only one that is complete every day. The other options save work that the city already does cheaply: it groups 2.9 million violations into 371,000 rows by itself. It also matches rows as the importer does, because it holds every building at once.
 - The cron stays daily, because the city updates these datasets daily (bedbugs monthly). No limit or price changes.
+- A daily pipeline is now due 23 hours after its run started. It was due 24 hours after its run ended, so the next day's cron came just too early, and the pipeline ran every other day.
 - An index on `hpd_building_id` is not needed, because a run reads `buildings` once.
 
 ### D2: How does it read the city's answers?
 
 - Decided: 2026-12-31. Affects: `R9f`.
 - Options: A. JSON pages of 50,000 rows; B. one CSV file per dataset, handled while it arrives.
-- Choice: B. A was built first and gave the right values, but it took five minutes and used 111 MB of heap, too close to the limit of 128 MB. B needs one request per dataset, so its rows also come from one moment.
+- Choice: B. A was built first and gave the right values, but it took five minutes and used 111 MB of heap, too close to the limit of 128 MB. B fits in 72 MB, and all rows of a dataset come from one moment.
 
 ### D3: What does a run write?
 
@@ -80,6 +81,6 @@ Measured on 2026-12-31:
 
 ## 6. Risks and open questions
 
-- **A slow day at the city.** Each request may take three minutes. A run that fails is not marked as done, so the next day's cron starts it again. All city rows arrive before the first write, so a failed download changes nothing.
+- **A slow day at the city.** Each request may take three minutes. A run that fails is not marked as done, so the next day's cron starts it again. All city rows arrive before the first write, so a failed download changes nothing. An empty dataset counts as a failure, because it would set every building to 0.
 - **Growth.** The heap grows with the number of buildings, not with the number of city rows.
 - **Not proved on Cloudflare.** The measurements come from a laptop. The first cron run after the merge shows the real duration on `/admin`.

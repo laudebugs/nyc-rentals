@@ -71,9 +71,21 @@ function addBuildings(buildings: Building[]) {
   }
 }
 
+const ROWS_OF_OTHERS = 3;
+/** The pipeline refuses an empty dataset, so each one always holds a row of a building that is not in the table. */
+function createCityFetch(cityRows: Partial<Record<CityDatasetId, CityRow[]>>): typeof fetch {
+  const elsewhere = { bbl: "5999999999", block: "99999", lot: "9999" };
+  return createFakeCityFetch({
+    "wvxf-dwi5": [violation({ ...elsewhere, buildingid: "0" }), ...(cityRows["wvxf-dwi5"] ?? [])],
+    "ygpa-z7cr": [heatProblem({ ...elsewhere, building_id: "0" }), ...(cityRows["ygpa-z7cr"] ?? [])],
+    "wz6d-d3jb": [bedbugReport({ bbl: elsewhere.bbl, building_id: "0" }), ...(cityRows["wz6d-d3jb"] ?? [])],
+  });
+}
+
+/** `fetchImpl` replaces the city, and then `cityRows` has no effect. */
 function runPipeline(
   cityRows: Partial<Record<CityDatasetId, CityRow[]>>,
-  { now = `${TODAY}T07:00:00Z`, dryRun = false, fetchImpl = createFakeCityFetch(cityRows) } = {},
+  { now = `${TODAY}T07:00:00Z`, dryRun = false, fetchImpl = createCityFetch(cityRows) } = {},
 ) {
   return runPipelineById(createSqliteD1Adapter(db), "hpd-building-record", {
     trigger: "cron",
@@ -207,20 +219,21 @@ describe("daily HPD building record", () => {
 
   it("reads an answer that arrives in pieces, cut in the middle of a line", async () => {
     addBuildings([registered(BBL, HPD_ID)]);
-    const cityFetch = createFakeCityFetch({ "wvxf-dwi5": [violation({ class: "A" }), violation({ class: "C" })] });
+    const cityFetch = createCityFetch({ "wvxf-dwi5": [violation({ class: "A" }), violation({ class: "C" })] });
     const run = await runPipeline({}, { fetchImpl: async (input, init) => inPieces(await cityFetch(input, init)) });
-    expect(run).toMatchObject({ status: "succeeded", recordsFetched: 2 });
+    expect(run).toMatchObject({ status: "succeeded", recordsFetched: 2 + ROWS_OF_OTHERS });
     expect(readRecord(BBL)).toMatchObject({ open_violations_a: 1, open_violations_c: 1 });
   });
 
   it.each([
     ["the answer stops in the middle of a line", '"building_id","bbl"\n"972807","10203', "Incomplete CSV"],
     ["the answer is empty", "", "Incomplete CSV"],
+    ["the answer has no rows", '"building_id","bbl"\n', "returned no rows"],
     ["a value holds a comma", '"building_id","bbl"\n"972807","1020387501, rear"\n', "Unsupported CSV line"],
-    ["a line has too few columns", '"building_id","bbl"\n"972807"\n', "Unsupported CSV line"],
+    ["a line has too few columns", '"building_id","bbl"\n"972807"\n', "CSV line has 1 columns, not 2"],
   ])("fails without writing when %s", async (_case, bedbugCsv, errorMessage) => {
     addBuildings([registered(BBL, HPD_ID)]);
-    const cityFetch = createFakeCityFetch({});
+    const cityFetch = createCityFetch({});
     const run = await runPipeline(
       {},
       {
@@ -243,7 +256,7 @@ describe("daily HPD building record", () => {
 
   it("fails without writing when the city refuses one dataset", async () => {
     addBuildings([registered(BBL, HPD_ID)]);
-    const cityFetch = createFakeCityFetch({ "wvxf-dwi5": [violation({})] });
+    const cityFetch = createCityFetch({ "wvxf-dwi5": [violation({})] });
     const run = await runPipeline(
       {},
       {
@@ -306,11 +319,12 @@ describe("daily HPD building record", () => {
   it("writes nothing in a dry run", async () => {
     addBuildings([registered(BBL, HPD_ID), unregistered("5000010001")]);
     const run = await runPipeline({ "wvxf-dwi5": [violation({})] }, { dryRun: true });
-    expect(run).toMatchObject({ status: "dry_run", recordsFetched: 1, recordsUpserted: 2 });
+    expect(run).toMatchObject({ status: "dry_run", recordsFetched: 1 + ROWS_OF_OTHERS, recordsUpserted: 2 });
     expect(readRecords()).toEqual([]);
   });
 
   it("covers every building in one run, across several writes", async () => {
+    // One more than one write holds.
     const bbls = Array.from({ length: 4001 }, (_, i) => String(1000010001 + i));
     addBuildings(bbls.map(unregistered));
     const run = await runPipeline({});

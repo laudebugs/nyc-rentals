@@ -26,6 +26,7 @@ One daily run of `hpd-building-record` refreshes all 172,630 buildings, with the
 **In scope:**
 - Read the three city datasets whole, as CSV files, and match their rows to all buildings in memory.
 - Write the counts only where they changed, and the dates for every building.
+- Make a daily pipeline due in time for the next day's cron.
 
 **Out of scope:**
 - Any change to the live database, the cron or the Cloudflare plan.
@@ -36,6 +37,7 @@ One daily run of `hpd-building-record` refreshes all 172,630 buildings, with the
 | File | Change |
 |---|---|
 | `src/worker/ingest/hpd-building-record.ts` | (edit) read and write the whole city |
+| `src/worker/ingest/runner.ts` | (edit) when a pipeline is due again |
 | `src/worker/ingest/pipeline-helpers.ts` | (edit) read a CSV answer while it arrives |
 | `test/worker/hpd-building-record.test.ts` | (edit) cut-off answers, a failed dataset, unchanged rows |
 | `test/worker/fake-city-data.ts` | (edit) CSV answers |
@@ -51,7 +53,7 @@ One daily run of `hpd-building-record` refreshes all 172,630 buildings, with the
 | Input | Expected |
 |---|---|
 | An answer that arrives in pieces | Lines cut between two pieces are read whole |
-| An answer that is cut off, or a line that the parser does not support | The run fails and writes nothing |
+| An answer that is cut off in a line, an empty dataset, or a line that the parser does not support | The run fails and writes nothing |
 | One dataset fails | The run fails and writes nothing |
 | A building whose counts did not change | New dates, and the counts are not rewritten |
 | More buildings than one write holds | All are written |

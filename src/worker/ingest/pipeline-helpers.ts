@@ -206,7 +206,9 @@ function splitCsvLine(line: string): string[] {
 function parseCsvRow(line: string, columns: string[]): Record<string, string> {
   const fields = splitCsvLine(line);
   if (fields.length !== columns.length) {
-    throw new Error(`Unsupported CSV line: ${line.slice(0, ERROR_SNIPPET_MAX_CHARS)}`);
+    throw new Error(
+      `CSV line has ${fields.length} columns, not ${columns.length}: ${line.slice(0, ERROR_SNIPPET_MAX_CHARS)}`,
+    );
   }
   const row: Record<string, string> = {};
   for (const [i, column] of columns.entries()) {
@@ -243,6 +245,6 @@ export async function* fetchCsvRows<Row>(
     }
     yield rows;
   }
-  // Every line ends with a line break, so a rest means that the answer was cut off.
+  // Every line ends with a line break, so leftover text means that the answer was cut off.
   if (!columns || unfinishedLine !== "") throw new Error(`Incomplete CSV from ${url}`);
 }

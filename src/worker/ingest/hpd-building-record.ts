@@ -15,7 +15,7 @@ import {
   toFiniteNumber,
 } from "./pipeline-helpers";
 
-/** Shown to people as the source, so it is the address that a browser opens in place of downloading. */
+/** Shown to people as the source, so it is the address that a browser opens instead of downloading. */
 const SOURCE_URL = "https://data.cityofnewyork.us/resource/wvxf-dwi5.json";
 const VIOLATIONS_URL = "https://data.cityofnewyork.us/resource/wvxf-dwi5.csv";
 const COMPLAINTS_URL = "https://data.cityofnewyork.us/resource/ygpa-z7cr.csv";
@@ -25,6 +25,7 @@ const BEDBUGS_URL = "https://data.cityofnewyork.us/resource/wz6d-d3jb.csv";
 const CITY_ROW_LIMIT = 5_000_000;
 /** The largest answer took 16 seconds on 2026-12-31, and a slow day at the city can take several times that. */
 const CITY_TIMEOUT_MS = 180_000;
+/** Keeps each D1 answer far below its limit of 50 MB. */
 const BUILDINGS_PER_READ = 50_000;
 /** Travels as one JSON parameter of about 1 MB. D1 allows 2 MB. */
 const RECORDS_PER_WRITE = 4_000;
@@ -87,14 +88,16 @@ interface BedbugReport {
   filingDate: string;
 }
 
-/** What the city's three datasets say, by BBL. A building without rows is missing. */
+/** What the city's three datasets say, by BBL. A building has no entry when no row names it. */
 interface CityFindings {
   violations: Map<string, ViolationCounts>;
   heatComplaints: Map<string, number>;
   bedbugReports: Map<string, BedbugReport>;
+  /** Rows of all three datasets, for the run report. */
   rowsFetched: number;
 }
 
+/** Written as JSON: `UPSERT_CHANGED_VALUES_SQL` reads these field names, and SQLite turns `true` into 1. */
 interface BuildingRecord {
   bbl: string;
   isRegistered: boolean;
@@ -132,7 +135,10 @@ function oneYearBefore(isoDate: string): string {
   return `${year}-${monthAndDay === "02-29" ? "02-28" : monthAndDay}`;
 }
 
-/** Fails when the answer fills the limit, because rows may be missing and the counts would be too low. */
+/**
+ * Fails when the answer fills the limit, because rows may be missing and the counts would be too low. It also fails
+ * when there are no rows. No dataset is ever empty citywide, and the run would set every building's counts to 0.
+ */
 async function* fetchCityRows<Row>(
   fetchImpl: StandaloneFetch,
   datasetUrl: string,
@@ -144,6 +150,7 @@ async function* fetchCityRows<Row>(
     rowCount += rows.length;
     yield rows;
   }
+  if (rowCount === 0) throw new Error(`${datasetUrl} returned no rows`);
   if (rowCount >= CITY_ROW_LIMIT) {
     throw new Error(`${datasetUrl} returned ${rowCount} rows, the most one request may return`);
   }
@@ -209,7 +216,8 @@ function parseBedbugReport(row: BedbugRow): BedbugReport {
   return {
     infestedUnits: toFiniteNumber(row.infested_dwelling_unit_count),
     filingYear: yearSource ? Number(yearSource.slice(0, 4)) : null,
-    // The day is enough to compare. The full text would keep the piece of the answer it was cut from in memory.
+    // Ten characters are enough to compare, and short enough for V8 to copy. A longer part of the CSV text would keep
+    // the whole piece that it was cut from in memory.
     filingDate: (row.filing_date ?? row.filling_period_end_date ?? "").slice(0, 10),
   };
 }
@@ -253,11 +261,12 @@ async function fetchCityFindings(
     findings.rowsFetched += rows.length;
   }
 
+  const oneYearOfComplaints = `received_date >= '${oneYearBefore(checkedOn)}' AND received_date <= '${checkedOn}T23:59:59'`;
   const complaintGroup = "building_id,borough,block,lot";
   const complaintRows = fetchCityRows<ComplaintRow>(fetchImpl, COMPLAINTS_URL, {
     // The dataset has one row per problem, so a complaint about three rooms takes three rows.
     $select: `${complaintGroup},count(distinct complaint_id) as complaint_count`,
-    $where: `major_category='HEAT/HOT WATER' AND received_date >= '${oneYearBefore(checkedOn)}' AND received_date <= '${checkedOn}T23:59:59'`,
+    $where: `major_category='HEAT/HOT WATER' AND ${oneYearOfComplaints}`,
     $group: complaintGroup,
   });
   for await (const rows of complaintRows) {
@@ -359,7 +368,7 @@ export const runHpdBuildingRecord: PipelineHandler = async (ctx) => {
     recordsFetched: findings.rowsFetched,
     recordsUpserted: buildings.length,
     recordsSkipped: 0,
-    // Every run covers all buildings, so there is no place to go on from.
+    // Every run covers all buildings, so there is no cursor. The runner keeps an old one, which nothing reads.
     nextCursor: null,
     summary: `Synced HPD violations, heat, and bedbugs for ${buildings.length} buildings, ${registeredCount} of them on the HPD register.`,
     sourceTable: "building_record",
