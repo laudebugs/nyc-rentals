@@ -83,6 +83,19 @@ function runPipeline(
   });
 }
 
+/** The same answer, seven bytes at a time. */
+async function inPieces(response: Response): Promise<Response> {
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  return new Response(
+    new ReadableStream({
+      start(controller) {
+        for (let i = 0; i < bytes.length; i += 7) controller.enqueue(bytes.slice(i, i + 7));
+        controller.close();
+      },
+    }),
+  );
+}
+
 const readRecords = () =>
   db
     .prepare("SELECT * FROM building_record ORDER BY bbl")
@@ -192,16 +205,31 @@ describe("daily HPD building record", () => {
     expect(readRecord(BBL)?.bedbug_filing_year).toBe(2025);
   });
 
-  it("reads on after a full page of city rows", async () => {
+  it("reads an answer that arrives in pieces, cut in the middle of a line", async () => {
     addBuildings([registered(BBL, HPD_ID)]);
-    const oldReport = bedbugReport({ filling_period_end_date: "2020-10-31" });
-    await runPipeline({
-      "wz6d-d3jb": [
-        ...Array.from({ length: 50_000 }, () => oldReport),
-        bedbugReport({ filling_period_end_date: "2026-10-31" }),
-      ],
-    });
-    expect(readRecord(BBL)?.bedbug_filing_year).toBe(2026);
+    const cityFetch = createFakeCityFetch({ "wvxf-dwi5": [violation({ class: "A" }), violation({ class: "C" })] });
+    const run = await runPipeline({}, { fetchImpl: async (input, init) => inPieces(await cityFetch(input, init)) });
+    expect(run).toMatchObject({ status: "succeeded", recordsFetched: 2 });
+    expect(readRecord(BBL)).toMatchObject({ open_violations_a: 1, open_violations_c: 1 });
+  });
+
+  it.each([
+    ["the answer stops in the middle of a line", '"building_id","bbl"\n"972807","10203', "Incomplete CSV"],
+    ["the answer is empty", "", "Incomplete CSV"],
+    ["a value holds a comma", '"building_id","bbl"\n"972807","1020387501, rear"\n', "Unsupported CSV line"],
+    ["a line has too few columns", '"building_id","bbl"\n"972807"\n', "Unsupported CSV line"],
+  ])("fails without writing when %s", async (_case, bedbugCsv, errorMessage) => {
+    addBuildings([registered(BBL, HPD_ID)]);
+    const cityFetch = createFakeCityFetch({});
+    const run = await runPipeline(
+      {},
+      {
+        fetchImpl: async (input, init) =>
+          String(input).includes("wz6d-d3jb") ? new Response(bedbugCsv) : cityFetch(input, init),
+      },
+    );
+    expect(run).toMatchObject({ status: "failed", errorMessage: expect.stringContaining(errorMessage) });
+    expect(readRecords()).toEqual([]);
   });
 
   it("counts a row for the building of its HPD ID, even when its BBL names another", async () => {

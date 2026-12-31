@@ -2,30 +2,27 @@
  * Refreshes `building_record` for every building: open HPD violations, heat complaints and bedbug reports.
  * It must write the same values as `scripts/ingest/ingest_building_record.mjs`, which filled the table.
  *
- * A run reads the whole city. The city groups its rows itself, so that takes about 25 requests, where asking
- * building by building takes thousands.
+ * A run reads the whole city with one request per dataset, and handles the rows while they arrive.
  */
 import {
   BOROUGH_BY_CODE,
   buildSocrataUrl,
   dateInNewYork,
-  fetchJson,
+  fetchCsvRows,
   makeBbl,
   type PipelineHandler,
   type StandaloneFetch,
   toFiniteNumber,
 } from "./pipeline-helpers";
 
-const VIOLATIONS_URL = "https://data.cityofnewyork.us/resource/wvxf-dwi5.json";
-const COMPLAINTS_URL = "https://data.cityofnewyork.us/resource/ygpa-z7cr.json";
-const BEDBUGS_URL = "https://data.cityofnewyork.us/resource/wz6d-d3jb.json";
+const VIOLATIONS_URL = "https://data.cityofnewyork.us/resource/wvxf-dwi5.csv";
+const COMPLAINTS_URL = "https://data.cityofnewyork.us/resource/ygpa-z7cr.csv";
+const BEDBUGS_URL = "https://data.cityofnewyork.us/resource/wz6d-d3jb.csv";
 
-/** 50,000 rows are up to 9 MB. A Worker has 128 MB of memory, so larger pages are a risk. */
-const CITY_PAGE_SIZE = 50_000;
-/** Far above the 16 pages of the largest dataset, so reaching it means that the pages never end. */
-const MAX_CITY_PAGES = 100;
-/** The city groups all open violations again for every page, which took up to 70 seconds. */
-const CITY_PAGE_TIMEOUT_MS = 90_000;
+/** Far above the largest answer, 760,815 bedbug reports on 2026-12-31. Without a limit the city sends 1,000 rows. */
+const CITY_ROW_LIMIT = 5_000_000;
+/** The largest answer took 16 seconds on 2026-12-31, and a slow day at the city can take several times that. */
+const CITY_TIMEOUT_MS = 180_000;
 const BUILDINGS_PER_READ = 50_000;
 /** Travels as one JSON parameter of about 1 MB. D1 allows 2 MB. */
 const RECORDS_PER_WRITE = 4_000;
@@ -133,26 +130,21 @@ function oneYearBefore(isoDate: string): string {
   return `${year}-${monthAndDay === "02-29" ? "02-28" : monthAndDay}`;
 }
 
-/**
- * Yields every row that a query matches, one page at a time, so that only one page is in memory.
- * The query needs an `$order` that puts each row in a fixed place, or pages can repeat rows and leave others out.
- */
-async function* fetchCityPages<Row>(
+/** Fails when the answer fills the limit, because rows may be missing and the counts would be too low. */
+async function* fetchCityRows<Row>(
   fetchImpl: StandaloneFetch,
   datasetUrl: string,
-  query: { $select: string; $order: string; $where?: string; $group?: string },
+  query: Record<string, string>,
 ): AsyncGenerator<Row[]> {
-  for (let page = 0; page < MAX_CITY_PAGES; page += 1) {
-    const url = buildSocrataUrl(datasetUrl, {
-      ...query,
-      $limit: String(CITY_PAGE_SIZE),
-      $offset: String(page * CITY_PAGE_SIZE),
-    });
-    const rows = await fetchJson<Row[]>(fetchImpl, url, CITY_PAGE_TIMEOUT_MS);
+  const url = buildSocrataUrl(datasetUrl, { ...query, $limit: String(CITY_ROW_LIMIT) });
+  let rowCount = 0;
+  for await (const rows of fetchCsvRows<Row>(fetchImpl, url, CITY_TIMEOUT_MS)) {
+    rowCount += rows.length;
     yield rows;
-    if (rows.length < CITY_PAGE_SIZE) return;
   }
-  throw new Error(`${datasetUrl} still had rows after ${MAX_CITY_PAGES} pages`);
+  if (rowCount >= CITY_ROW_LIMIT) {
+    throw new Error(`${datasetUrl} returned ${rowCount} rows, the most one request may return`);
+  }
 }
 
 /** Returns the function that finds a row's building: by HPD building ID first, then BBL, then lot. */
@@ -215,7 +207,8 @@ function parseBedbugReport(row: BedbugRow): BedbugReport {
   return {
     infestedUnits: toFiniteNumber(row.infested_dwelling_unit_count),
     filingYear: yearSource ? Number(yearSource.slice(0, 4)) : null,
-    filingDate: row.filing_date ?? row.filling_period_end_date ?? "",
+    // The day is enough to compare. The full text would keep the piece of the answer it was cut from in memory.
+    filingDate: (row.filing_date ?? row.filling_period_end_date ?? "").slice(0, 10),
   };
 }
 
@@ -235,7 +228,6 @@ function keepLatestBedbugReports(latestByBbl: Map<string, BedbugReport>, rows: B
   }
 }
 
-/** Reads the datasets one after the other, because pages of all three at once could fill the memory. */
 async function fetchCityFindings(
   fetchImpl: StandaloneFetch,
   findBbl: FindBbl,
@@ -249,37 +241,35 @@ async function fetchCityFindings(
   };
 
   const violationGroup = "buildingid,bbl,boroid,block,lot,class";
-  const violationPages = fetchCityPages<ViolationRow>(fetchImpl, VIOLATIONS_URL, {
+  const violationRows = fetchCityRows<ViolationRow>(fetchImpl, VIOLATIONS_URL, {
     $select: `${violationGroup},count(*) as violation_count`,
     $where: "violationstatus='Open'",
     $group: violationGroup,
-    $order: violationGroup,
   });
-  for await (const rows of violationPages) {
+  for await (const rows of violationRows) {
     addViolations(findings.violations, rows, findBbl);
     findings.rowsFetched += rows.length;
   }
 
   const complaintGroup = "building_id,borough,block,lot";
-  const complaintPages = fetchCityPages<ComplaintRow>(fetchImpl, COMPLAINTS_URL, {
+  const complaintRows = fetchCityRows<ComplaintRow>(fetchImpl, COMPLAINTS_URL, {
     // The dataset has one row per problem, so a complaint about three rooms takes three rows.
     $select: `${complaintGroup},count(distinct complaint_id) as complaint_count`,
     $where: `major_category='HEAT/HOT WATER' AND received_date >= '${oneYearBefore(checkedOn)}' AND received_date <= '${checkedOn}T23:59:59'`,
     $group: complaintGroup,
-    $order: complaintGroup,
   });
-  for await (const rows of complaintPages) {
+  for await (const rows of complaintRows) {
     addHeatComplaints(findings.heatComplaints, rows, findBbl);
     findings.rowsFetched += rows.length;
   }
 
-  const bedbugPages = fetchCityPages<BedbugRow>(fetchImpl, BEDBUGS_URL, {
+  const bedbugRows = fetchCityRows<BedbugRow>(fetchImpl, BEDBUGS_URL, {
     // "filling_period_end_date" is the city's own spelling. "filing_..." fails with HTTP 400.
     $select: "building_id,bbl,infested_dwelling_unit_count,filing_date,filling_period_end_date",
     // The first of two equally recent reports wins, as in the importer, which reads them in this order too.
     $order: ":id",
   });
-  for await (const rows of bedbugPages) {
+  for await (const rows of bedbugRows) {
     keepLatestBedbugReports(findings.bedbugReports, rows, findBbl);
     findings.rowsFetched += rows.length;
   }

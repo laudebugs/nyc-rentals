@@ -7,7 +7,7 @@
 | Plan | [hpd-full-refresh](../../plans/hpd-full-refresh.md), D1 and D2 |
 | Depends on | R9c |
 | ADRs | [0004](../../decisions/0004-cloudflare-cron-and-access-admin.md) |
-| Branch | `feat/r9d-hpd-full-refresh` |
+| Branch | `feat/r9e-hpd-full-refresh` |
 | PR title | `feat(ingest): refresh every building's hpd record each day` |
 | Size | M |
 | PR | — |
