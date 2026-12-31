@@ -104,6 +104,7 @@ export function buildingDetail(details: Partial<BuildingDetailResponse> = {}): B
     },
     observedRent: null,
     record: null,
+    signals: null,
     entities: [],
     leasingPortals: [],
     applicationPolicy: null,

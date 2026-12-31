@@ -1,6 +1,6 @@
 # NYC Rentals — Interactive Building & Transit Explorer
 
-- **Status:** In progress. The first version (`R1`–`R7b`) is built; `R8` is next
+- **Status:** In progress. The first version (`R1`–`R7b`) and the phase 2 signals (`R8`) are built
 - **Date:** 2026-12-31
 - **Baseline:** `main` at `8ed963a`, inspected 2026-12-31
 - **Asked for by:** Laurence
@@ -79,7 +79,7 @@ Hard-to-reverse decisions receive an ADR (architecture decision record) in `docs
 | `R6` | Build interactive Map + Building Explorer UI (split map/list, transit mode toggles, Rent Direct / Affordable / owner-scale filters, Management Company map view, list fallback) | `R4`, `R5` | M |
 | `R7a` | Build Building Detail Drawer & Agent Inquiry Composer (application readiness, leasing portals, Verify Before You Apply panel, amenities/accessibility, `mailto:`/`tel:`/copy) | `R5`, `R6` | M |
 | `R7b` | Build Move-In Shortlist & Advance Planner (`localStorage` target move-in months, borough seasonality & neighborhood YoY trends, forward-dated `availableDate`/`moveOutDate` view) and four-home Compare | `R7a` | M |
-| `R8` | Phase 2: Ingest NYC Open Data building signals (HPD litigations, DOB permits, evictions) and GitHub Actions scheduled listing refresh | `R2`, `R7b` | M |
+| `R8` | Phase 2: Ingest NYC Open Data building signals (HPD litigations, DOB permits, evictions) and a daily listing refresh in Cloudflare's cron | `R2`, `R7b` | M |
 | `R9` | Redraw the map so water, parks, roads, buildings, homes and stops differ at a glance, fix its freeze, and find a person by location or address | `R6`, `R7a` | M |
 | `R9a` | Build Cloudflare Cron ingestion pipelines, D1 run-log schema, and Cloudflare Access-protected `/api/admin/*` endpoints | `R5` | M |
 | `R9b` | Build `/admin` ingestion monitoring dashboard UI behind Cloudflare Access | `R9a` | M |

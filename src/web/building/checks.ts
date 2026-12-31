@@ -1,7 +1,12 @@
 import type { Check } from "../../components/CheckList";
 import type { Fact } from "../../components/FactList";
 import { formatDay } from "../../lib/days";
-import type { BuildingDetailResponse, BuildingListingItem, BuildingRecordSummary } from "../../shared/types";
+import type {
+  BuildingDetailResponse,
+  BuildingListingItem,
+  BuildingRecordSummary,
+  BuildingSignals,
+} from "../../shared/types";
 import { formatCapitals } from "../lib/address";
 import { findAgent, isListedByManager } from "./contact";
 
@@ -88,6 +93,30 @@ export function recordFacts(record: BuildingRecordSummary): Fact[] {
       label: "Homes with bedbugs",
       value: count(bedbugInfestedUnits),
       note: `${year}${checkedOn(record.bedbugCheckedAt)}`,
+    },
+  ];
+}
+
+/** Court cases, permits and evictions in words. The city counts them for the whole building, not for one home. */
+export function signalFacts(signals: BuildingSignals): Fact[] {
+  const { courtCases24m, courtCasesOpen, renovationJobs12m, evictions24m, checkedAt } = signals;
+  const stillOpen = courtCasesOpen > 0 ? `${courtCasesOpen.toLocaleString("en-US")} still open. ` : "";
+  return [
+    {
+      label: "Housing court cases, last 2 years",
+      value: courtCases24m.toLocaleString("en-US"),
+      note: `${stillOpen}${checkedOn(checkedAt)}`,
+    },
+    {
+      label: "Evictions by a city marshal, last 2 years",
+      value: evictions24m.toLocaleString("en-US"),
+      // 3,408 of 34,501 on 2026-12-31.
+      note: `The city’s list names no building for 1 in 10, so there may be more. ${checkedOn(checkedAt)}`,
+    },
+    {
+      label: "Renovation jobs with a permit, last 12 months",
+      value: renovationJobs12m.toLocaleString("en-US"),
+      note: checkedOn(checkedAt),
     },
   ];
 }

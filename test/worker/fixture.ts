@@ -1,6 +1,5 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import type { DatabaseSync } from "node:sqlite";
+import { createMigratedDb } from "./sqlite-d1";
 
 const SEED_SQL = `
   INSERT INTO buildings (
@@ -160,18 +159,7 @@ const SEED_SQL = `
 export const PLACEHOLDER_OWNERS_MIGRATION = "migrations/0007_placeholder_owners.sql";
 
 export function seedFixtureDatabase(): DatabaseSync {
-  const db = new DatabaseSync(":memory:");
-  for (const migration of [
-    "migrations/0001_initial.sql",
-    "migrations/0002_enrichment_tables.sql",
-    "migrations/0003_transit_and_benchmarks.sql",
-    "migrations/0004_building_record.sql",
-    "migrations/0005_affordable_facts.sql",
-    "migrations/0006_building_census_tract.sql",
-    PLACEHOLDER_OWNERS_MIGRATION,
-  ]) {
-    db.exec(readFileSync(resolve(process.cwd(), migration), "utf8"));
-  }
+  const db = createMigratedDb();
   db.exec(SEED_SQL);
   return db;
 }

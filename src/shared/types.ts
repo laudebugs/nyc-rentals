@@ -115,6 +115,15 @@ export interface BuildingRecordSummary {
   bedbugCheckedAt: string | null;
 }
 
+/** Housing court cases, renovation permits and evictions. */
+export interface BuildingSignals {
+  courtCases24m: number;
+  courtCasesOpen: number;
+  renovationJobs12m: number;
+  evictions24m: number;
+  checkedAt: string;
+}
+
 export interface BuildingListingItem {
   listingKey: string;
   platformId: string;
@@ -283,6 +292,8 @@ export interface BuildingDetailResponse {
     listingCount: number;
   } | null;
   record: BuildingRecordSummary | null;
+  /** Null until the city's lists were read for the first time. */
+  signals: BuildingSignals | null;
   entities: BuildingEntityItem[];
   leasingPortals: LeasingPortalItem[];
   applicationPolicy: ApplicationPolicyItem | null;

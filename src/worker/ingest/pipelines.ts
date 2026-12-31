@@ -1,4 +1,5 @@
 import { SPATIAL_BUCKET_SCALE } from "../api/query-helpers";
+import { runBuildingSignals } from "./building-signals";
 import { runHousingAnywhereNyc } from "./housinganywhere";
 import { runHpdBuildingRecord } from "./hpd-building-record";
 import { type NoticeOpening, readNoticeOpening } from "./nychdc-notice";
@@ -602,4 +603,5 @@ export const PIPELINE_HANDLERS: Record<string, PipelineHandler> = {
   "hpd-building-record": runHpdBuildingRecord,
   "acris-recent-deeds": runAcrisRecentDeeds,
   "housinganywhere-nyc": runHousingAnywhereNyc,
+  "building-signals": runBuildingSignals,
 };
