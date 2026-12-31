@@ -23,9 +23,9 @@ Ingest NYC transit geometry (Subway, Bus, commuter rail, Ferry, Citi Bike) for m
 ## Scope
 
 **In scope:**
-- D1 migration `migrations/0003_transit_and_benchmarks.sql`: adds `transit_stops` (modes `subway`/`bus`/`rail`/`ferry`/`citibike`, bus `service_class`, Citi Bike `capacity`) and `building_nearest_transit`. Also adds `rent_benchmarks` (2024 ACS tract rent paid, latest StreetEasy neighborhood rent, 410 FY2026 ZIP SAFMRs) and `neighborhood_rent_trends` (2010–2026 monthly series, `yoyChangePct`, `best_move_month`).
+- D1 migration `migrations/0003_transit_and_benchmarks.sql`: adds `transit_stops` (modes `subway`/`bus`/`rail`/`ferry`/`citibike`, bus `service_class`, Citi Bike `capacity`) and `building_nearest_transit`. Also adds `rent_benchmarks` (2024 ACS tract rent paid, latest StreetEasy neighborhood rent, 410 ZIP SAFMRs with their fiscal year) and `neighborhood_rent_trends` (2010–2026 monthly series, `yoyChangePct`) and a borough-level `low_season` (first and last month usually under the yearly average).
 - Script `scripts/ingest/ingest_transit.mjs` packages the six verified `data/enrichment/transit/*.geojson` layers for R2 (preserving bus `service_class` and Citi Bike `capacity`) and computes nearest-stop D1 rows.
-- Script `scripts/ingest/ingest_rent_benchmarks.mjs` loads `data/enrichment/rent-acs-paid.jsonl`, `data/enrichment/rent-streeteasy.jsonl` (142,968 monthly rows across 176 neighborhoods + boroughs), and `data/enrichment/rent-hud-fmr.jsonl` (410 ZIP SAFMRs) with provenance in `data_sources`.
+- Script `scripts/ingest/ingest_rent_benchmarks.mjs` loads `data/enrichment/rent-acs-paid.jsonl`, `data/enrichment/rent-streeteasy.jsonl` (142,968 monthly rows across 176 neighborhoods + boroughs), and `data/enrichment/rent-hud-fmr.jsonl` (410 ZIP SAFMRs; HUD's FY2026 ended 2026-09-30, so use the FY2027 file if it is out) with provenance in `data_sources`.
 - Unit tests for nearest-stop computation and benchmark parsers.
 
 **Out of scope:**
@@ -62,7 +62,7 @@ Ingest NYC transit geometry (Subway, Bus, commuter rail, Ferry, Citi Bike) for m
 
 ## Tests
 
-- Unit tests for Haversine/walking-time matching, multi-line normalization, bus `service_class` and Citi Bike `capacity`, `best_move_month` seasonality, and ACS/StreetEasy/SAFMR loading.
+- Unit tests for Haversine/walking-time matching, multi-line normalization, bus `service_class` and Citi Bike `capacity`, borough `low_season`, and ACS/StreetEasy/SAFMR loading.
 
 ## Verification
 
@@ -77,7 +77,7 @@ make test
 
 ## Risks and open questions
 
-- Confirming neighborhood name mapping between `rent-streeteasy.jsonl` (176 neighborhoods) and PLUTO `nta`/ZIP geographies so every building resolves a benchmark.
+- Confirming neighborhood name mapping between `rent-streeteasy.jsonl` (176 neighborhoods) and building ZIP codes, since PLUTO `nta` is empty. Where a ZIP spans several neighborhoods, use the borough and say so on screen.
 
 ## Definition of done
 

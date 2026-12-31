@@ -25,8 +25,8 @@ Add a local-first Move-In Shortlist so renters planning a move months ahead can 
 **In scope:**
 - Typed `localStorage` store (`src/web/state/shortlist.ts`) with schema validation and corrupt-payload recovery.
 - Save/unsave button in `BuildingDrawer` and `BuildingList`.
-- `ShortlistPanel.tsx`: groups saved buildings by target move-in month and shows upcoming `availableDate`/`moveOutDate` counts alongside neighborhood "Best Month to Move" seasonality and YoY rent-trend hints. Tracks managing-agent outreach (`Interested`, `Contacted`, `Replied`, `Toured`), personal notes, and CSV export.
-- `ComparePanel.tsx`: compares up to four saved homes side by side on rent, fees, qualification policy (income multiple, guarantor rules, pet policy), size, floor count, walk to transit, elevator, building record, and contact. Missing values read "Not stated".
+- `ShortlistPanel.tsx`: groups saved buildings by target move-in month and shows upcoming `availableDate`/`moveOutDate` counts alongside the borough's "usually lower" season and neighborhood YoY rent-trend hints. Tracks managing-agent outreach (`Interested`, `Contacted`, `Replied`, `Toured`), personal notes, and CSV export.
+- `ComparePanel.tsx`: compares up to four saved homes side by side on rent, fees, qualification policy (income multiple, guarantor rules, application fee, pet policy), distance from the voucher limit, size, floor count, walk to transit, elevator, building record, and contact. Missing values read "Not stated".
 
 **Out of scope:**
 - Cloud sync or user accounts, automated reminders.

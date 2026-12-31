@@ -24,12 +24,12 @@ Build the Building Detail Drawer and Agent Inquiry Composer so renters can inspe
 
 **In scope:**
 - Building Detail Drawer (triggered from map pin or list card, deep-linkable via `/b/:bbl` or query param):
-  - Header: address, borough/neighborhood, unit count, floor count (`numFloors`), year built, and building type (`Rental`, `Condo`, `Co-op`, `Elevator`, `Walk-up`, or not on file; unknown with 7+ floors reads "Likely"). Also shows affordable/NYCHA badges (`Rent-Stabilized`, `Mitchell-Lama`, `Housing Connect`, `NYCHDC Re-Rental`, `NYCHA`, `PACT/RAD`), accessibility link, amenity tags, and nearest transit walk times.
-  - **Owner & Managing Agent Card:** portfolio size and tier badge (small landlord vs. large portfolio, building/unit counts, link to `/managers/:slug`), agent name, business mailing address, resolved phone/email/website, and building-specific leasing portals. Shows a **"Mortgage/REO Servicer — Not a Leasing Office"** badge when `isMortgageServicer` is true.
+  - Header: address, borough/neighborhood, unit count, floor count (`numFloors`), year built, and building type (`Rental`, `Condo`, `Co-op`, `Elevator`, `Walk-up`, or not on file; unknown with 7+ floors reads "Likely"). Also shows affordable/NYCHA badges (`Rent-Stabilized`, `Mitchell-Lama`, `Housing Connect`, `NYCHDC Re-Rental`, `NYCHA`, `NYCHA, private manager`), accessibility link, amenity tags, and nearest transit walk times.
+  - **Owner & Managing Agent Card:** portfolio size and tier badge (small landlord vs. large portfolio, building/unit counts, link to `/managers/:slug`), agent name, business mailing address, resolved phone/email/website, and building-specific leasing portals. Shows a **"Mortgage/REO Servicer — Not a Leasing Office"** badge when `isMortgageServicer` is true, without a person's name.
   - **Application Readiness & Contact Agent:** landlord application checklist (income multiple, guarantor rules, fees, pet policy where sourced; anything unsourced reads "Not stated" beside a labelled city norm) plus customizable inquiry composer (`mailto:`, `tel:`, Copy Message, official leasing portal). Never sends automated emails.
-  - **Verify Before You Apply Panel:** one-click deep links to HPD Online (HPD building ID), ACRIS, and DOB BIS (borough, block, and lot). Shows stale HPD registration and **"Recently Sold"** badges, optional NY DPS submetering notice, and a lister-vs-HPD-agent cross-check badge.
+  - **Verify Before You Apply Panel:** one-click deep links to HPD Online (HPD building ID), ACRIS, and DOB BIS (borough, block, and lot). Shows stale HPD registration and a **"New deed filed"** note, optional NY DPS submetering notice, and a lister-vs-HPD-agent cross-check badge.
   - **Building Record Panel:** open violations, heat and hot water complaints, and bedbug reports from `R2c`, each with its date checked.
-  - **Rent, Fees & Listings Panel:** active and forward-dated listings (`availableDate`, `moveOutDate`, `feesAsStated`, `applyUrl`, `listerRole`), AMI/bedroom counts, and observed rent summary. Adds a **16-year neighborhood rent sparkline** (`2010–2026`), **"Best Month to Move"** hint, **Rent Paid vs. Asking Gap** (2024 ACS vs. StreetEasy), and FY2026 ZIP SAFMR badge.
+  - **Rent, Fees & Listings Panel:** active and forward-dated listings (`availableDate`, `moveOutDate`, `feesAsStated`, `applyUrl`, `listerRole`), AMI/bedroom counts, and observed rent summary. Adds a **16-year neighborhood rent sparkline** (`2010–2026`), borough "usually lower" season hint, 2024 ACS rent paid labelled as all sizes and long-term tenants, and how far the rent is over or under the ZIP SAFMR.
 
 **Out of scope:**
 - Move-In Shortlist (`R7b`), Phase 2 HPD/DOB building signals (`R8`), user accounts, server-side email sending.
@@ -55,7 +55,7 @@ Build the Building Detail Drawer and Agent Inquiry Composer so renters can inspe
 | Off-market building with HPD business mailing address only | Shows mailing address, explains no public phone/email is on file, and links to web search for the management firm |
 | Listing posted by a third-party broker | Clearly badged `Broker listing`, separate from the building's HPD managing agent |
 | Condo or co-op building | Clearly badged `Condo` or `Co-op` so renters know units lease via individual owners/boards |
-| `isMortgageServicer = true` or `recently_sold_flag = 1` | Displays Mortgage/REO Servicer warning (suppressing leasing CTA wording) or Recently Sold badge |
+| `isMortgageServicer = true` or `new_deed_flag = 1` | Displays Mortgage/REO Servicer warning (suppressing leasing CTA wording) or the New deed filed note |
 | Sparse or missing neighborhood `rentHistory` | Renders available points or omits sparkline cleanly with "Not enough history" note |
 | `hpd_stale_flag = 1` or `listerMatchesAgent = false` | The first says the owner may have changed; the second says the names differ and to ask who signs the lease. Neither accuses anyone |
 
