@@ -49,9 +49,6 @@ function mapBenchmark(row: Record<string, unknown> | null): RentBenchmarkItem | 
   };
 }
 
-/** What city records write when they hold no owner. Counted as one name, it looks like the largest landlord of all. */
-const MISSING_OWNER_NAMES = new Set(["UNAVAILABLE OWNER", "NAME NOT ON FILE"]);
-
 /**
  * Only a firm's contacts leave the API. The ingest gives no class to most firms, and it keeps a published contact
  * only for a name that is not a person's. Without either, the address on file may be someone's home.
@@ -160,7 +157,13 @@ function mapBuildingListings(rows: Record<string, unknown>[], entities: Building
   });
 }
 
-async function fetchBuildingDetailRows(db: D1Database, bbl: string, borough: string, zipcode: string | null) {
+interface BuildingPlace {
+  borough: string;
+  zipcode: string | null;
+  censusTract: string | null;
+}
+
+async function fetchBuildingDetailRows(db: D1Database, bbl: string, { borough, zipcode, censusTract }: BuildingPlace) {
   const entitiesQuery = db
     .prepare(
       `SELECT be.role, e.*, evr.open_violations_per_100_units
@@ -198,13 +201,15 @@ async function fetchBuildingDetailRows(db: D1Database, bbl: string, borough: str
     .prepare("SELECT * FROM building_nearest_transit WHERE bbl = ? ORDER BY walk_minutes ASC")
     .bind(bbl)
     .all<Record<string, unknown>>();
-  // Most rows are for one census tract. No building knows its tract yet, so only a figure for the borough may show.
-  const acsQuery = db
-    .prepare(
-      "SELECT * FROM rent_benchmarks WHERE source_kind = 'acs_rent_paid' AND geo_level = 'borough' AND LOWER(borough) = LOWER(?) AND rent_all IS NOT NULL ORDER BY fiscal_year DESC LIMIT 1",
-    )
-    .bind(borough)
-    .first<Record<string, unknown>>();
+  // The survey withholds the figure of some tracts. Those get none, because another tract's rent would mislead.
+  const acsQuery = censusTract
+    ? db
+        .prepare(
+          "SELECT * FROM rent_benchmarks WHERE source_kind = 'acs_rent_paid' AND geo_level = 'tract' AND geo_key = ? AND rent_all IS NOT NULL ORDER BY fiscal_year DESC LIMIT 1",
+        )
+        .bind(censusTract)
+        .first<Record<string, unknown>>()
+    : Promise.resolve(null);
   const seQuery = db
     .prepare(
       "SELECT * FROM rent_benchmarks WHERE source_kind = 'streeteasy_asking' AND geo_level = 'borough' AND LOWER(geo_key) = LOWER(?) ORDER BY as_of_period DESC LIMIT 1",
@@ -258,13 +263,10 @@ export async function handleBuildingDetail(bbl: string, db: D1Database, omitBody
 
   const borough = String(building.borough);
   const zipcode = nullableString(building.zipcode);
-  const rows = await fetchBuildingDetailRows(db, bbl, borough, zipcode);
+  const censusTract = nullableString(building.census_tract);
+  const rows = await fetchBuildingDetailRows(db, bbl, { borough, zipcode, censusTract });
 
-  const entityRows = rows.entityRows.results ?? [];
-  const isNamed = (row: Record<string, unknown>) => !MISSING_OWNER_NAMES.has(String(row.display_name));
-  const namedEntityRows = entityRows.filter(isNamed);
-  const isOwnerMissing = entityRows.some((row) => row.entity_kind === "owner" && !isNamed(row));
-  const entities = mapEntities(namedEntityRows);
+  const entities = mapEntities(rows.entityRows.results ?? []);
   const leasingPortals = (rows.portalRows.results ?? []).map((row) => ({
     portalUrl: String(row.portal_url),
     portalType: nullableString(row.portal_type),
@@ -299,7 +301,7 @@ export async function handleBuildingDetail(bbl: string, db: D1Database, omitBody
       condoNo: nullableString(building.condo_no),
       rgbStabilized: Number(building.rgb_stabilized) === 1,
       ownerNameRaw: nullableString(building.owner_name_raw),
-      ownerTier: isOwnerMissing ? "unknown" : String(building.owner_tier ?? "unknown"),
+      ownerTier: String(building.owner_tier ?? "unknown"),
       agentTier: String(building.agent_tier ?? "self-managed"),
       observedRentMin: nullableNumber(building.observed_rent_min),
       observedRentMedian: nullableNumber(building.observed_rent_median),

@@ -189,6 +189,8 @@ const SEED_SQL = `
     ('pluto-geo', 'NYC PLUTO', 'https://data.cityofnewyork.us/resource/64uk-42ks', 4, '2026-12-31');
 `;
 
+const PLACEHOLDER_OWNERS_MIGRATION = "migrations/0007_placeholder_owners.sql";
+
 function seedFixtureDatabase(): DatabaseSync {
   const db = new DatabaseSync(":memory:");
   for (const migration of [
@@ -197,6 +199,8 @@ function seedFixtureDatabase(): DatabaseSync {
     "migrations/0003_transit_and_benchmarks.sql",
     "migrations/0004_building_record.sql",
     "migrations/0005_affordable_facts.sql",
+    "migrations/0006_building_census_tract.sql",
+    PLACEHOLDER_OWNERS_MIGRATION,
   ]) {
     db.exec(readFileSync(resolve(process.cwd(), migration), "utf8"));
   }
@@ -310,20 +314,37 @@ describe("D1 REST API endpoints (/api/*)", () => {
     ]);
   });
 
-  it("gives no rent paid when only the figure of some other census tract is known", async () => {
+  it("gives the rent paid in the building's own census tract", async () => {
+    sqlite.exec("UPDATE buildings SET census_tract = '36047055500' WHERE bbl = '3020000010'");
+    const { data } = await fetchJson<BuildingDetailResponse>("/api/buildings/3020000010");
+    expect(data.benchmarks.acsRentPaid).toMatchObject({ geoLevel: "tract", geoKey: "36047055500", rentAll: 2350 });
+  });
+
+  it.each([
+    ["the building has no tract", null],
+    ["the survey has no row for its tract", "36047000100"],
+    ["the survey withholds the figure of its tract", "36047000200"],
+  ])("gives no rent paid when %s", async (_reason, tract) => {
+    sqlite.exec(`
+      INSERT OR REPLACE INTO rent_benchmarks (benchmark_id, source_kind, metric_label, geo_level, geo_key, borough, fiscal_year, rent_all, retrieved_on)
+        VALUES ('acs_withheld', 'acs_rent_paid', 'ACS 2024 Median Gross Rent Paid', 'tract', '36047000200', 'Brooklyn', 2024, NULL, '2026-12-31');`);
+    sqlite.prepare("UPDATE buildings SET census_tract = ? WHERE bbl = '3020000010'").run(tract);
     const { data } = await fetchJson<BuildingDetailResponse>("/api/buildings/3020000010");
     expect(data.benchmarks.acsRentPaid).toBeNull();
   });
 
-  it("does not take the city's words for a missing owner as a large landlord", async () => {
+  it("cleans up the placeholder owners that an earlier import loaded as large landlords", async () => {
     sqlite.exec(`
       INSERT INTO entities (entity_id, entity_kind, display_name, entity_class, buildings_count, portfolio_tier, retrieved_on)
-        VALUES ('ent_missing', 'owner', 'UNAVAILABLE OWNER', 'person', 5259, 'large', '2026-12-31');
-      INSERT INTO building_entities (bbl, entity_id, role) VALUES ('4030000020', 'ent_missing', 'owner');`);
+        VALUES ('owner:UNAVAILABLE OWNER', 'owner', 'UNAVAILABLE OWNER', 'person', 5259, 'large', '2026-12-31');
+      INSERT INTO building_entities (bbl, entity_id, role) VALUES ('4030000020', 'owner:UNAVAILABLE OWNER', 'owner');`);
+    sqlite.exec(readFileSync(resolve(process.cwd(), PLACEHOLDER_OWNERS_MIGRATION), "utf8"));
+
     const { data } = await fetchJson<BuildingDetailResponse>("/api/buildings/4030000020");
-    sqlite.exec("DELETE FROM building_entities WHERE entity_id = 'ent_missing'");
-    expect(data.entities.map(({ displayName }) => displayName)).not.toContain("UNAVAILABLE OWNER");
     expect(data.building.ownerTier).toBe("unknown");
+    expect(data.entities.map(({ displayName }) => displayName)).toEqual(["Rose Associates", "Akam Associates Inc"]);
+    const { data: others } = await fetchJson<BuildingDetailResponse>("/api/buildings/1010007501");
+    expect(others.building.ownerTier).toBe("large");
   });
 
   it("returns 404 for unknown BBL and unknown manager slug", async () => {

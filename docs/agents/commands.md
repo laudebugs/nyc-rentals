@@ -30,7 +30,9 @@
 
 A fresh checkout has empty tables and no map. `pnpm dev` still opens the app, with a notice in place of the map. To fill both:
 
-1. **Tables:** run the importers in `scripts/ingest/`, then `scripts/ingest/load_d1_local.sh`.
+1. **Tables:** run the importers in `scripts/ingest/`, then `scripts/ingest/load_d1_local.sh`. Two of them download from NYC Open Data, without a key:
+   - `node scripts/ingest/ingest_census_tracts.mjs` gives each building its census tract. Run it again after every `build_seed.mjs`, which writes whole building rows and so clears the tracts.
+   - `node scripts/ingest/ingest_building_record.mjs --fetch` counts violations, heat complaints and bedbug reports. Without `--fetch` it wants three files that the research folder does not hold, and stops.
 2. **Streets:** run `OUT=.wrangler/r2/nyc.pmtiles scripts/map/extract.sh <YYYYMMDD>`. The file is about 100 MB.
 3. **Styles:** run `python3 scripts/map/build-styles.py`, then the upload command in the table above.
 4. **Local bucket:** store `nyc.pmtiles` and each file of `.wrangler/r2/transit/` with `wrangler r2 object put nyc-rentals-map/<name> --local --file <path>`.

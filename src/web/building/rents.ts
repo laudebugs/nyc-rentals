@@ -73,6 +73,12 @@ export function compareWithLimit(rent: number | null, beds: number | null, limit
   return `${formatUsd(Math.abs(rent - limit))} ${rent < limit ? "under" : "over"} the voucher limit`;
 }
 
+/** The census survey writes 3,501 for every middle rent above $3,500. */
+const ACS_TOP_RENT = 3500;
+
+const describeRentPaid = (rent: number): string =>
+  rent > ACS_TOP_RENT ? `more than ${formatUsd(ACS_TOP_RENT)}` : formatUsd(rent);
+
 /** Where the figures come from, each with its kind, place and date. */
 export function benchmarkSources(
   { acsRentPaid, streetEasyAsking, hudZipSafmr }: BuildingDetailResponse["benchmarks"],
@@ -90,7 +96,7 @@ export function benchmarkSources(
       href: hudZipSafmr.sourceUrl,
     },
     acsRentPaid?.rentAll && {
-      words: `People in ${borough} paid ${formatUsd(acsRentPaid.rentAll)} in the middle, from the ${acsRentPaid.fiscalYear} census survey. That covers homes of all sizes and long-term tenants, so new leases usually cost more.`,
+      words: `People in the few blocks around this building (its census tract) paid ${describeRentPaid(acsRentPaid.rentAll)} in the middle, from the ${acsRentPaid.fiscalYear} census survey. That covers homes of all sizes and long-term tenants, so new leases usually cost more.`,
       href: acsRentPaid.sourceUrl,
     },
   ];
