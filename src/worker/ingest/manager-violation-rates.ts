@@ -3,9 +3,12 @@
  * It must give the same values as `computeManagerViolationRates` in `scripts/ingest/ingest_building_record.mjs`.
  */
 
-/** The agent of each building on the HPD register. Other buildings have no counts, so they are left out. */
-const MANAGED_REGISTERED_BUILDINGS_SQL = `
-  building_entities AS link
+/**
+ * The FROM and WHERE of both queries: one row per managing agent and building, as `link`, `record` and `building`.
+ * Buildings that are not on the HPD register have no counts, so they are left out.
+ */
+const FROM_MANAGED_REGISTERED_BUILDINGS_SQL = `
+  FROM building_entities AS link
   JOIN building_record AS record ON record.bbl = link.bbl
   JOIN buildings AS building ON building.bbl = link.bbl
   WHERE link.role = 'agent' AND record.hpd_registered = 1 AND record.open_violations_total IS NOT NULL`;
@@ -24,7 +27,7 @@ const UPSERT_RATES_SQL = `
     COALESCE(SUM(record.open_violations_c), 0),
     ROUND(CAST(SUM(record.open_violations_total) AS REAL) / SUM(building.units_res) * 100, 2),
     ?
-  FROM ${MANAGED_REGISTERED_BUILDINGS_SQL}
+  ${FROM_MANAGED_REGISTERED_BUILDINGS_SQL}
   GROUP BY link.entity_id
   ON CONFLICT(entity_id) DO UPDATE SET
     registered_buildings_count = excluded.registered_buildings_count,
@@ -37,7 +40,7 @@ const UPSERT_RATES_SQL = `
 /** Drops managers who no longer have a registered building. */
 const DELETE_FORMER_MANAGERS_SQL = `
   DELETE FROM entity_violation_rates
-  WHERE entity_id NOT IN (SELECT link.entity_id FROM ${MANAGED_REGISTERED_BUILDINGS_SQL})`;
+  WHERE entity_id NOT IN (SELECT link.entity_id ${FROM_MANAGED_REGISTERED_BUILDINGS_SQL})`;
 
 /** Reads the counts in `building_record`, so call it after they are written. */
 export async function refreshManagerViolationRates(db: D1Database, computedOn: string): Promise<void> {

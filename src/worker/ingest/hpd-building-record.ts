@@ -1,9 +1,10 @@
 /**
  * Refreshes `building_record` for every building: open HPD violations, heat complaints and bedbug reports.
- * The violation rates of the managing agents follow from these counts, so the run refreshes them too.
  * It must write the same values as `scripts/ingest/ingest_building_record.mjs`, which filled the table.
  *
  * A run reads the whole city with one request per dataset, and handles the rows while they arrive.
+ *
+ * The run then refreshes the managers' violation rates, which follow from these counts.
  */
 import { refreshManagerViolationRates } from "./manager-violation-rates";
 import {

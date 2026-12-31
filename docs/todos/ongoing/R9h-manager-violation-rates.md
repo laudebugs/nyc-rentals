@@ -14,7 +14,7 @@
 
 ## Goal
 
-The violation rate of each managing agent is as fresh as the building records it comes from, and equals what `scripts/ingest/ingest_building_record.mjs` gives.
+The violation rate of each manager (a managing agent, role `agent` in the database) is as fresh as the building records it comes from, and equals what `scripts/ingest/ingest_building_record.mjs` gives.
 
 ## Context
 
@@ -29,7 +29,7 @@ The violation rate of each managing agent is as fresh as the building records it
 
 **Out of scope:**
 - Applying the migration to the live database. That needs the owner's yes.
-- Refreshing the links between agents and buildings.
+- Refreshing the links between managers and buildings.
 
 ## Target files
 
@@ -50,9 +50,9 @@ The violation rate of each managing agent is as fresh as the building records it
 
 | Input | Expected |
 |---|---|
-| An agent whose buildings have no known homes | A row without a rate |
-| An agent with registered and unregistered buildings | Only the registered ones count |
-| An agent who no longer has a registered building | The row is deleted |
+| A manager whose buildings have no known homes | A row without a rate |
+| A manager with registered and unregistered buildings | Only the registered ones count |
+| A manager who no longer has a registered building | The row is deleted |
 | An owner of a building | No row |
 | A dry run | The rates do not change |
 

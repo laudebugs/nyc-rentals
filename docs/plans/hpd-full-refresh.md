@@ -9,7 +9,7 @@
 
 ## 1. Goal
 
-Renters see the violations, heat complaints and bedbug reports that the city published a day or two ago at most, for all 172,630 buildings. We know it works when every row of `building_record` carries the date of the last cron run, and equals what `scripts/ingest/ingest_building_record.mjs` gives for the same city data. The violation rates of the managing agents follow from these counts, so they must be just as fresh.
+Renters see the violations, heat complaints and bedbug reports that the city published a day or two ago at most, for all 172,630 buildings. We know it works when every row of `building_record` carries the date of the last cron run, and equals what `scripts/ingest/ingest_building_record.mjs` gives for the same city data. The violation rates of the managing agents (called managers below) follow from these counts, so they must be just as fresh.
 
 ## 2. What the system does today
 
@@ -77,11 +77,11 @@ Measured on 2026-12-31:
 ### D4: How do the managers' violation rates keep up?
 
 - Decided: 2026-12-31. Affects: `R9h`.
-- Options: A. compute them in the Worker, as the importer does; B. compute them in SQL inside D1, right after the counts are written.
-- Choice: B. A would load 111,495 links between agents and buildings into a Worker that already uses 72 of its 128 MB. B moves no rows out of the database.
+- Options: A. compute them in JavaScript in the Worker, with the importer's method; B. compute them in SQL inside D1, right after the counts are written.
+- Choice: B. A would load 111,495 links between managers and buildings into a Worker that already uses 72 of its 128 MB. B moves no rows out of the database.
 - The run updates each manager's row and deletes managers who no longer have a registered building. Both happen in one transaction, so readers never see a half-filled table.
 - Measured on a copy of the full data, in Cloudflare's local runtime: each of the two queries takes about one second, against D1's limit of 30. Together they read 1.7 million rows and write 123,154 (61,577 managers, in the table and one index). That is 3.7 million written rows a month, or 7% of what the plan includes.
-- Writing only the changed rates, as D3 does for buildings, would save at most half of that. It would need a third query, so we left it out.
+- Writing only the changed rates, as D3 does for buildings, would save at most half of that, because every row still needs its new date. It would need a third query, so we left it out.
 
 ## 5. Order of work
 
@@ -95,5 +95,5 @@ Measured on 2026-12-31:
 - **A slow day at the city.** Each request may take three minutes. A run that fails is not marked as done, so the next day's cron starts it again. All city rows arrive before the first write, so a failed download changes nothing. A dataset that is empty, or holds less than half of what the table holds, counts as a failure too. A smaller gap would go unnoticed until the next run.
 - **Growth.** The heap grows with the number of buildings, not with the number of city rows.
 - **A failure between the two writes.** The rates are written after the buildings. If that last step fails, the run counts as failed and the rates stay a day behind until the next run.
-- **Which buildings an agent manages.** The links in `building_entities` still come from the importer only.
+- **Which buildings a manager has.** The links in `building_entities` still come from the importer only.
 - **Not proved on Cloudflare.** The measurements come from a laptop. The first cron run after the merge shows the real duration on `/admin`.
