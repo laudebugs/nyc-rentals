@@ -2,6 +2,13 @@ import type { IngestionCadence, IngestionPipelineItem, IngestionRunItem, Ingesti
 import { bindSafeFetch } from "./pipeline-helpers";
 import { PIPELINE_HANDLERS } from "./pipelines";
 
+const HOUR_MS = 60 * 60 * 1000;
+/**
+ * The cron starts at about the same time each day. A daily run that is due exactly 24 hours later can miss the next
+ * start by seconds, and then runs every other day.
+ */
+const DUE_EARLY_MS = HOUR_MS;
+
 export function parseJsonObject(raw: string | null): Record<string, unknown> | null {
   if (!raw) return null;
   try {
@@ -107,6 +114,8 @@ async function markRunFinished(
     pipeline: IngestionPipelineItem;
     previousCursor: Record<string, unknown> | null;
     dryRun: boolean;
+    trigger: "cron" | "manual";
+    startedMs: number;
     finishedIso: string;
     durationMs: number;
     result: {
@@ -121,7 +130,7 @@ async function markRunFinished(
     };
   },
 ): Promise<void> {
-  const { runId, pipeline, previousCursor, dryRun, finishedIso, durationMs, result } = args;
+  const { runId, pipeline, previousCursor, dryRun, trigger, startedMs, finishedIso, durationMs, result } = args;
   const finalStatus: IngestionRunStatus = dryRun ? "dry_run" : "succeeded";
   const metaJson = JSON.stringify({ summary: result.summary, nextCursor: result.nextCursor });
 
@@ -147,14 +156,16 @@ async function markRunFinished(
 
   if (dryRun) return;
 
-  const nextDueAt = new Date(Date.parse(finishedIso) + pipeline.cadenceHours * 60 * 60 * 1000).toISOString();
+  // A manual run leaves the schedule alone, or one at noon would make the next morning's cron skip the pipeline.
+  const nextDueAt =
+    trigger === "manual" ? null : new Date(startedMs + pipeline.cadenceHours * HOUR_MS - DUE_EARLY_MS).toISOString();
   const nextCursorJson = resolveNextCursorJson(false, result.nextCursor, previousCursor);
 
   await db
     .prepare(
       `UPDATE ingestion_pipelines
        SET last_run_id = ?, last_status = 'succeeded', last_run_at = ?, last_success_at = ?,
-           next_due_at = ?, cursor_json = ?
+           next_due_at = COALESCE(?, next_due_at), cursor_json = ?
        WHERE pipeline_id = ?`,
     )
     .bind(runId, finishedIso, finishedIso, nextDueAt, nextCursorJson, pipeline.pipelineId)
@@ -258,6 +269,8 @@ export async function runPipelineById(
       pipeline,
       previousCursor,
       dryRun,
+      trigger: options.trigger,
+      startedMs,
       finishedIso: new Date(finishedMs).toISOString(),
       durationMs: Math.max(0, finishedMs - startedMs),
       result,

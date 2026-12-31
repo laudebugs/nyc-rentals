@@ -56,6 +56,9 @@ const bedbugReport = (columns: CityRow): CityRow => ({
   ...columns,
 });
 
+const datedBedbugReport = (columns: CityRow): CityRow =>
+  bedbugReport({ filling_period_end_date: "2026-10-31", ...columns });
+
 let db: DatabaseSync;
 
 beforeEach(() => {
@@ -71,16 +74,41 @@ function addBuildings(buildings: Building[]) {
   }
 }
 
+const ROWS_OF_OTHERS = 3;
+/** The pipeline refuses an empty dataset, so each one always holds a row of a building that is not in the table. */
+function createCityFetch(cityRows: Partial<Record<CityDatasetId, CityRow[]>>): typeof fetch {
+  const elsewhere = { bbl: "5999999999", block: "99999", lot: "9999" };
+  return createFakeCityFetch({
+    "wvxf-dwi5": [violation({ ...elsewhere, buildingid: "0" }), ...(cityRows["wvxf-dwi5"] ?? [])],
+    "ygpa-z7cr": [heatProblem({ ...elsewhere, building_id: "0" }), ...(cityRows["ygpa-z7cr"] ?? [])],
+    "wz6d-d3jb": [bedbugReport({ bbl: elsewhere.bbl, building_id: "0" }), ...(cityRows["wz6d-d3jb"] ?? [])],
+  });
+}
+
+/** `fetchImpl` replaces the city, and then `cityRows` has no effect. */
 function runPipeline(
   cityRows: Partial<Record<CityDatasetId, CityRow[]>>,
-  { now = `${TODAY}T07:00:00Z`, dryRun = false } = {},
+  { now = `${TODAY}T07:00:00Z`, dryRun = false, fetchImpl = createCityFetch(cityRows) } = {},
 ) {
   return runPipelineById(createSqliteD1Adapter(db), "hpd-building-record", {
     trigger: "cron",
     dryRun,
-    fetchImpl: createFakeCityFetch(cityRows),
+    fetchImpl,
     nowMs: Date.parse(now),
   });
+}
+
+/** The same answer, seven bytes at a time. */
+async function inPieces(response: Response): Promise<Response> {
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  return new Response(
+    new ReadableStream({
+      start(controller) {
+        for (let i = 0; i < bytes.length; i += 7) controller.enqueue(bytes.slice(i, i + 7));
+        controller.close();
+      },
+    }),
+  );
 }
 
 const readRecords = () =>
@@ -192,40 +220,107 @@ describe("daily HPD building record", () => {
     expect(readRecord(BBL)?.bedbug_filing_year).toBe(2025);
   });
 
-  it("finds the latest bedbug report of every building when the batch has hundreds of reports", async () => {
-    const buildings = Array.from({ length: 40 }, (_, i) => registered(String(1000010001 + i), String(100 + i)));
-    const years = Array.from({ length: 10 }, (_, i) => String(2017 + i));
-    addBuildings(buildings);
-    await runPipeline({
-      "wz6d-d3jb": buildings.flatMap(({ bbl }, i) =>
-        // Half the buildings stopped reporting in 2021, so a short answer would leave them out.
-        years
-          .slice(0, i % 2 === 0 ? 10 : 5)
-          .map((year) => bedbugReport({ building_id: String(100 + i), bbl, filling_period_end_date: `${year}-10-31` })),
-      ),
-    });
-    expect(readRecords().map((record) => record.bedbug_filing_year)).toEqual(
-      buildings.map((_, i) => (i % 2 === 0 ? 2026 : 2021)),
+  it("reads an answer that arrives in pieces, cut in the middle of a line", async () => {
+    addBuildings([registered(BBL, HPD_ID)]);
+    const cityFetch = createCityFetch({ "wvxf-dwi5": [violation({ class: "A" }), violation({ class: "C" })] });
+    const run = await runPipeline({}, { fetchImpl: async (input, init) => inPieces(await cityFetch(input, init)) });
+    expect(run).toMatchObject({ status: "succeeded", recordsFetched: 2 + ROWS_OF_OTHERS });
+    expect(readRecord(BBL)).toMatchObject({ open_violations_a: 1, open_violations_c: 1 });
+  });
+
+  it.each([
+    ["the answer stops in the middle of a line", '"building_id","bbl"\n"972807","10203', "Incomplete CSV"],
+    ["the answer is empty", "", "Incomplete CSV"],
+    ["the answer has no rows", '"building_id","bbl"\n', "returned no rows"],
+    ["a value holds a comma", '"building_id","bbl"\n"972807","1020387501, rear"\n', "Unsupported CSV line"],
+    ["a line has too few columns", '"building_id","bbl"\n"972807"\n', "CSV line has 1 columns, not 2"],
+  ])("fails without writing when %s", async (_case, bedbugCsv, errorMessage) => {
+    addBuildings([registered(BBL, HPD_ID)]);
+    const cityFetch = createCityFetch({});
+    const run = await runPipeline(
+      {},
+      {
+        fetchImpl: async (input, init) =>
+          String(input).includes("wz6d-d3jb") ? new Response(bedbugCsv) : cityFetch(input, init),
+      },
     );
+    expect(run).toMatchObject({ status: "failed", errorMessage: expect.stringContaining(errorMessage) });
+    expect(readRecords()).toEqual([]);
   });
 
   it("counts a row for the building of its HPD ID, even when its BBL names another", async () => {
-    // 40 buildings fill the batch, so the building that owns the row is outside it.
-    const batch = Array.from({ length: 40 }, (_, i) => registered(String(1000010001 + i), String(100 + i)));
-    addBuildings([...batch, registered("4000010001", "500")]);
+    addBuildings([registered("1000010001", "100"), registered("4000010001", "500")]);
     await runPipeline({
       "wvxf-dwi5": [violation({ buildingid: "500", bbl: "1000010001", block: "1", lot: "1" })],
     });
     expect(readRecord("1000010001")?.open_violations_total).toBe(0);
+    expect(readRecord("4000010001")?.open_violations_total).toBe(1);
   });
 
-  it("fails without writing when the city may have left out rows", async () => {
+  it("fails without writing when the city refuses one dataset", async () => {
     addBuildings([registered(BBL, HPD_ID)]);
-    const run = await runPipeline({
-      "wz6d-d3jb": Array.from({ length: 5000 }, () => bedbugReport({ filing_date: "2025-12-30" })),
-    });
-    expect(run).toMatchObject({ status: "failed", errorMessage: expect.stringContaining("returned 5000 rows") });
+    const cityFetch = createCityFetch({ "wvxf-dwi5": [violation({})] });
+    const run = await runPipeline(
+      {},
+      {
+        fetchImpl: async (input, init) =>
+          String(input).includes("wz6d-d3jb") ? new Response("Busy", { status: 503 }) : cityFetch(input, init),
+      },
+    );
+    expect(run).toMatchObject({ status: "failed", errorMessage: expect.stringContaining("HTTP 503") });
     expect(readRecords()).toEqual([]);
+  });
+
+  it("dates every row, but writes the counts only where they changed", async () => {
+    addBuildings([registered(BBL, HPD_ID), registered("1000010001", "100")]);
+    await runPipeline({ "wvxf-dwi5": [violation({})] });
+    db.exec(`CREATE TABLE rewritten (bbl TEXT);
+             CREATE TRIGGER log_rewritten AFTER UPDATE OF open_violations_total ON building_record
+             BEGIN INSERT INTO rewritten VALUES (new.bbl); END`);
+
+    await runPipeline({ "wvxf-dwi5": [violation({}), violation({})] }, { now: "2027-01-01T07:00:00Z" });
+
+    expect(db.prepare("SELECT bbl FROM rewritten").all()).toEqual([{ bbl: BBL }]);
+    expect(readRecord(BBL)).toMatchObject({ open_violations_total: 2, violations_checked_at: "2027-01-01" });
+    expect(readRecord("1000010001")).toMatchObject({
+      open_violations_total: 0,
+      violations_checked_at: "2027-01-01",
+      complaints_checked_at: "2027-01-01",
+      bedbug_checked_at: "2027-01-01",
+    });
+  });
+
+  it("updates a row when only its bedbug report is new, or only the report's year", async () => {
+    addBuildings([registered(BBL, HPD_ID)]);
+    const report = (year: number) => bedbugReport({ filling_period_end_date: `${year}-10-31` });
+    await runPipeline({});
+    await runPipeline({ "wz6d-d3jb": [report(2025)] });
+    expect(readRecord(BBL)).toMatchObject({ bedbug_infested_units: 0, bedbug_filing_year: 2025 });
+    await runPipeline({ "wz6d-d3jb": [report(2025), report(2026)] });
+    expect(readRecord(BBL)).toMatchObject({ bedbug_infested_units: 0, bedbug_filing_year: 2026 });
+  });
+
+  it.each([
+    ["wvxf-dwi5", violation, "Matched only 1 open violations, but building_record holds 3"],
+    ["ygpa-z7cr", heatProblem, "Matched only 1 heat complaints, but building_record holds 3"],
+    ["wz6d-d3jb", datedBedbugReport, "Matched only 1 buildings with a bedbug report, but building_record holds 3"],
+  ] as const)("keeps the old rows when %s suddenly holds less than half", async (datasetId, cityRow, errorMessage) => {
+    const buildings = ["100", "101", "102"].map((id) => registered(`1000010${id}`, id));
+    addBuildings(buildings);
+    const rows = buildings.map(({ bbl, hpd_building_id: id }) =>
+      cityRow({ bbl, [datasetId === "wvxf-dwi5" ? "buildingid" : "building_id"]: String(id) }),
+    );
+    await runPipeline({ [datasetId]: rows });
+    const before = readRecords();
+
+    const run = await runPipeline({ [datasetId]: rows.slice(0, 1) }, { now: "2027-01-01T07:00:00Z" });
+
+    expect(run).toMatchObject({ status: "failed", errorMessage });
+    expect(readRecords()).toEqual(before);
+  });
+
+  it("fails when there are no buildings", async () => {
+    expect(await runPipeline({})).toMatchObject({ status: "failed", errorMessage: "The buildings table is empty" });
   });
 
   it("dates an evening run with New York's day, and looks back one year from it", async () => {
@@ -251,7 +346,7 @@ describe("daily HPD building record", () => {
     expect(readRecord(BBL)?.heat_complaints_12m).toBe(1);
   });
 
-  it("covers a batch in which no building has an HPD building ID", async () => {
+  it("finds a building that has no HPD building ID by its BBL", async () => {
     addBuildings([{ bbl: BBL, hpd_building_id: null, hpd_registration_id: "R1" }]);
     await runPipeline({ "wvxf-dwi5": [violation({})] });
     expect(readRecord(BBL)?.open_violations_total).toBe(1);
@@ -260,16 +355,16 @@ describe("daily HPD building record", () => {
   it("writes nothing in a dry run", async () => {
     addBuildings([registered(BBL, HPD_ID), unregistered("5000010001")]);
     const run = await runPipeline({ "wvxf-dwi5": [violation({})] }, { dryRun: true });
-    expect(run).toMatchObject({ status: "dry_run", recordsFetched: 1, recordsUpserted: 2 });
+    expect(run).toMatchObject({ status: "dry_run", recordsFetched: 1 + ROWS_OF_OTHERS, recordsUpserted: 2 });
     expect(readRecords()).toEqual([]);
   });
 
-  it("covers the next 40 buildings on each run, then starts again", async () => {
-    const bbls = Array.from({ length: 41 }, (_, i) => String(1000010001 + i));
+  it("covers every building in one run, across several writes", async () => {
+    // One more than one write holds.
+    const bbls = Array.from({ length: 4001 }, (_, i) => String(1000010001 + i));
     addBuildings(bbls.map(unregistered));
-    const upsertedPerRun = [];
-    for (let run = 0; run < 3; run += 1) upsertedPerRun.push((await runPipeline({}))?.recordsUpserted);
-    expect(upsertedPerRun).toEqual([40, 1, 40]);
+    const run = await runPipeline({});
+    expect(run?.recordsUpserted).toBe(4001);
     expect(readRecords().map((record) => record.bbl)).toEqual(bbls);
   });
 });

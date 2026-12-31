@@ -90,10 +90,13 @@ describe("Admin dashboard formatting & health classification", () => {
       tone: "warn",
       label: "Never run",
     });
-    expect(classifyPipelineHealth(makePipeline({ nextDueAt: "2026-12-31T08:00:00Z" }), nowMs)).toEqual({
+    const pastDue = { nextDueAt: "2026-12-31T08:00:00Z" };
+    expect(classifyPipelineHealth(makePipeline({ ...pastDue, lastSuccessAt: "2026-12-20T07:00:00Z" }), nowMs)).toEqual({
       tone: "warn",
       label: "Overdue",
     });
+    // A manual run succeeded after the Cron run failed.
+    expect(classifyPipelineHealth(makePipeline(pastDue), nowMs)).toEqual({ tone: "ok", label: "Healthy" });
   });
 
   it("classifies run statuses and filters runs", () => {
