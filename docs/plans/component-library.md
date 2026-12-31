@@ -31,7 +31,7 @@ On 2026-12-31 `src/routes/` held one page of plain text and no styles. There wer
 - **D6. A phone shows table rows as short entries.** A wide table that scrolls sideways is hard to read at 360 px.
 - **D7. All of it lands on one branch, in one commit for each todo.** The owner asked for one branch. That breaks the rule of 400 lines for each pull request. The commits let a reviewer read it in parts, or split it.
 - **D8. The browser checks are our own code on Playwright.** The usual scanner, axe-core, has the MPL-2.0 licence, which `project-policy.json` does not allow. Our checks cover names, broken references, contrast, target size and sideways scroll. They find less than axe-core would.
-- **D9. The fonts are Inter Tight and Geist Mono, from Fontsource.** Their licence is OFL 1.1. The policy list does not name it, but the [font reference](../reference/font-sources.md) recommends it.
+- **D9. The fonts are Inter Tight and Geist Mono, from Fontsource.** Their licence is OFL 1.1, which the [font reference](../reference/font-sources.md) recommends. On 2026-12-31 the owner approved it for the policy list: "we'll allow it".
 
 ### Parts of the component list that the app does not need yet
 
