@@ -1,10 +1,26 @@
-import { fetchHtml, type PipelineHandler, postJson, runStatementChunks, toFiniteNumber } from "./pipeline-helpers";
+import {
+  assertMostStillListed,
+  closeMissingListings,
+  keepEndedEpisodes,
+  REOPEN_LISTING_SQL,
+} from "./listing-lifecycle";
+import {
+  fetchHtml,
+  type PipelineHandler,
+  postJson,
+  runStatementChunks,
+  type StandaloneFetch,
+  toFiniteNumber,
+} from "./pipeline-helpers";
 
 const BOOTSTRAP_URL = "https://housinganywhere.com/s/New-York--United-States";
 // Mirrors HousingAnywhere's live search filters + NYC 5-borough bounding box.
 const NYC_FILTER_BY =
   "(isSearchable:=true && isSyncedFromStudapart:!=true && exclusivityPartnerIDs:=0) && (_geoloc:(40.9176, -74.2591, 40.9176, -73.7004, 40.4774, -73.7004, 40.4774, -74.2591))";
+const PLATFORM_ID = "housinganywhere";
 const PER_PAGE = 100;
+/** Seven pages held all of New York on 2026-12-31. */
+const MOST_PAGES = 40;
 const MIN_VALID_SQFT = 100;
 const MAX_VALID_SQFT = 5000;
 // HousingAnywhere encodes "available now" using Go's zero-time sentinel.
@@ -144,12 +160,15 @@ function formatFeesNote(doc: HousingAnywhereDocument): string | null {
   return parts.length > 0 ? parts.join(" · ") : null;
 }
 
+const internalIdOf = ({ internalID }: HousingAnywhereDocument) => (internalID != null ? String(internalID).trim() : "");
+const listingKeyOf = (internalId: string) => `${PLATFORM_ID}:${internalId}`;
+
 function buildListingStatement(
   db: D1Database,
   doc: HousingAnywhereDocument,
   retrievedOn: string,
 ): D1PreparedStatement | null {
-  const internalId = doc.internalID != null ? String(doc.internalID).trim() : "";
+  const internalId = internalIdOf(doc);
   const listingUrl = resolveHousingAnywhereUrl(doc.unitTypePath);
   const rent = extractUsdRent(doc.pricingValues);
   if (!internalId || !listingUrl || rent === null) return null;
@@ -188,12 +207,10 @@ function buildListingStatement(
          available_immediate = excluded.available_immediate,
          fees_as_stated = excluded.fees_as_stated,
          availability_tier = excluded.availability_tier,
-         status = 'active',
-         off_market_date = NULL,
-         last_seen = excluded.last_seen`,
+         ${REOPEN_LISTING_SQL}`,
     )
     .bind(
-      `housinganywhere:${internalId}`,
+      listingKeyOf(internalId),
       internalId,
       listingUrl,
       addressRaw,
@@ -214,13 +231,17 @@ function buildListingStatement(
     );
 }
 
-export const runHousingAnywhereNyc: PipelineHandler = async (ctx) => {
-  const html = await fetchHtml(ctx.fetchImpl, BOOTSTRAP_URL);
-  const config = extractTypesenseConfig(html);
-  const rawPage = Number(ctx.cursor?.page);
-  const page = Number.isInteger(rawPage) && rawPage >= 1 ? rawPage : 1;
-  const searchUrl = new URL("/multi_search?use_cache=true", config.origin).toString();
+interface SearchPage {
+  /** One document for each group of like homes. Null when a group came without one. */
+  documents: (HousingAnywhereDocument | null)[];
+  totalFound: number;
+}
 
+async function fetchSearchPage(
+  fetchImpl: StandaloneFetch,
+  config: TypesenseBootstrap,
+  page: number,
+): Promise<SearchPage> {
   // Typesense /multi_search accepts JSON with text/plain (matching the browser client to avoid CORS preflight).
   const payload = await postJson<{
     results?: Array<{
@@ -228,8 +249,8 @@ export const runHousingAnywhereNyc: PipelineHandler = async (ctx) => {
       grouped_hits?: Array<{ hits?: Array<{ document?: HousingAnywhereDocument }> }>;
     }>;
   }>(
-    ctx.fetchImpl,
-    searchUrl,
+    fetchImpl,
+    new URL("/multi_search?use_cache=true", config.origin).toString(),
     {
       searches: [
         {
@@ -246,45 +267,54 @@ export const runHousingAnywhereNyc: PipelineHandler = async (ctx) => {
     },
     { "content-type": "text/plain", "x-typesense-api-key": config.apiKey },
   );
-  const first = payload.results?.[0];
-  const groups = first?.grouped_hits ?? [];
-  const rawFound = toFiniteNumber(first?.found);
-  const totalFound = rawFound !== null && rawFound >= 0 ? rawFound : groups.length;
-  const totalPages = Math.max(1, Math.ceil(totalFound / PER_PAGE));
+  const [result] = payload.results ?? [];
+  const totalFound = toFiniteNumber(result?.found);
+  // Without the total, nobody can tell whether a page is missing.
+  if (!result?.grouped_hits || totalFound === null) throw new Error(`HousingAnywhere page ${page} has no results`);
+  return { documents: result.grouped_hits.map(({ hits }) => hits?.[0]?.document ?? null), totalFound };
+}
+
+async function fetchAllDocuments(fetchImpl: StandaloneFetch, config: TypesenseBootstrap) {
+  const documents: SearchPage["documents"] = [];
+  for (let page = 1; page <= MOST_PAGES; page += 1) {
+    const found = await fetchSearchPage(fetchImpl, config, page);
+    documents.push(...found.documents);
+    if (page * PER_PAGE >= found.totalFound) return documents;
+  }
+  throw new Error(`HousingAnywhere has more than ${MOST_PAGES} pages`);
+}
+
+export const runHousingAnywhereNyc: PipelineHandler = async (ctx) => {
+  const html = await fetchHtml(ctx.fetchImpl, BOOTSTRAP_URL);
+  const documents = await fetchAllDocuments(ctx.fetchImpl, extractTypesenseConfig(html));
   const retrievedOn = ctx.nowIso.slice(0, 10);
 
-  const statements: D1PreparedStatement[] = [];
-  let recordsUpserted = 0;
-  let recordsSkipped = 0;
-
-  for (const group of groups) {
-    const doc = group.hits?.[0]?.document;
-    if (!doc) {
-      recordsSkipped += 1;
-      continue;
-    }
-    const stmt = buildListingStatement(ctx.db, doc, retrievedOn);
-    if (!stmt) {
-      recordsSkipped += 1;
-      continue;
-    }
-    recordsUpserted += 1;
-    if (!ctx.dryRun) statements.push(stmt);
+  const upserts: D1PreparedStatement[] = [];
+  const listingKeys = new Set<string>();
+  for (const doc of documents) {
+    if (!doc) continue;
+    // A home that we cannot store, such as one without a rent, is still on the market.
+    const internalId = internalIdOf(doc);
+    if (internalId) listingKeys.add(listingKeyOf(internalId));
+    const upsert = buildListingStatement(ctx.db, doc, retrievedOn);
+    if (upsert) upserts.push(upsert);
   }
+  await assertMostStillListed(ctx.db, PLATFORM_ID, listingKeys.size);
 
-  if (!ctx.dryRun && statements.length > 0) {
-    await runStatementChunks(ctx.db, statements);
+  if (!ctx.dryRun) {
+    const keysJson = JSON.stringify([...listingKeys]);
+    await keepEndedEpisodes(ctx.db, keysJson).run();
+    await runStatementChunks(ctx.db, upserts);
+    await closeMissingListings(ctx.db, PLATFORM_ID, keysJson, retrievedOn).run();
   }
-
-  // Wrap cursor back to page 1 once the final page of NYC listings is reached.
-  const nextPage = page >= totalPages ? 1 : page + 1;
 
   return {
-    recordsFetched: groups.length,
-    recordsUpserted,
-    recordsSkipped,
-    nextCursor: { page: nextPage, totalFound, totalPages },
-    summary: `Synced ${recordsUpserted} HousingAnywhere NYC listings (page ${page}/${totalPages}, total=${totalFound}).`,
+    recordsFetched: documents.length,
+    recordsUpserted: upserts.length,
+    recordsSkipped: documents.length - upserts.length,
+    // Every run reads all pages, so there is no cursor. The runner keeps an old one, which nothing reads.
+    nextCursor: null,
+    summary: `Synced ${upserts.length} HousingAnywhere NYC listings, all that the site shows.`,
     sourceTable: "listings",
     sourceTitle: "HousingAnywhere NYC Rentals (Typesense)",
     sourceUrl: BOOTSTRAP_URL,
