@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { FactList } from "../../components/FactList";
 import { Link } from "../../components/Link";
 import type { ApplicationPolicyItem, ManagerDetailResponse } from "../../shared/types";
-import { type MapView, writeMapView } from "../explorer/search";
+import type { MapView } from "../explorer/search";
 import { formatAddress } from "../lib/address";
 import { TermNote } from "../terms/TermNote";
 import { RENTING_TERMS } from "../terms/terms";
@@ -10,7 +10,6 @@ import { ContactLinks } from "./ContactLinks";
 import { PinMap, type PlacedPin } from "./PinMap";
 
 const WHOLE_CITY: MapView = { latitude: 40.73, longitude: -73.93, zoom: 10 };
-const CLOSE_ZOOM = 16;
 
 type ManagedBuilding = ManagerDetailResponse["buildings"][number];
 
@@ -25,18 +24,13 @@ function policyFacts(manager: ApplicationPolicyItem) {
 }
 
 function ManagedBuildingRow({ building, isChosen }: { building: ManagedBuilding; isChosen: boolean }) {
-  const { bbl, address, borough, unitsRes, portalUrl, latitude, longitude } = building;
-  const at = latitude !== null && longitude !== null && writeMapView({ latitude, longitude, zoom: CLOSE_ZOOM });
+  const { bbl, address, borough, unitsRes, portalUrl } = building;
   return (
     <li id={`managed-${bbl}`} className={isChosen ? "building-row area-row chosen" : "building-row area-row"}>
       <span>
-        {at ? (
-          <Link href={`/?${new URLSearchParams({ at, building: bbl })}`} className="name">
-            {formatAddress(address)}
-          </Link>
-        ) : (
-          <span className="name">{formatAddress(address)}</span>
-        )}
+        <Link href={`/buildings/${bbl}`} className="name">
+          {formatAddress(address)}
+        </Link>
         <span className="note">
           {borough}. {unitsRes.toLocaleString("en-US")} {unitsRes === 1 ? "home" : "homes"}
         </span>
