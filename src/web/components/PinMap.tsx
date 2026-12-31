@@ -1,0 +1,151 @@
+import type { Map as MapLibreMap } from "maplibre-gl";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { ButtonGroup } from "../../components/ButtonGroup";
+import { IconButton } from "../../components/IconButton";
+import { MapPin, type Pin } from "../../components/MapPin";
+import { Notice } from "../../components/Notice";
+import { useTheme } from "../../components/ThemeProvider";
+import type { Bbox } from "../../shared/types";
+import type { MapView } from "../explorer/search";
+import type { TransitOverlayMode } from "../map/maplibre";
+import { useMap } from "../map/useMap";
+import { type MapPoint, usePinPositions } from "../map/usePinPositions";
+import { useStopPopup } from "../map/useStopPopup";
+
+export interface PlacedPin extends MapPoint {
+  id: string;
+  pin: Pin;
+  /** What the pin stands for, in words. */
+  label: string;
+  onPress?: () => void;
+}
+
+export interface MapFrame {
+  view: MapView;
+  bounds: Bbox;
+}
+
+interface PinMapProps {
+  label: string;
+  pins: readonly PlacedPin[];
+  startView: MapView;
+  /** Moves the map to hold these points. A new array moves it again. */
+  fitTo?: readonly MapPoint[];
+  overlays?: readonly TransitOverlayMode[];
+  busClasses?: readonly string[];
+  /** Runs once the map is ready and each time it comes to rest. */
+  onRest?: (frame: MapFrame) => void;
+  /** Lies over the map, such as a line that says it holds only part of the buildings. */
+  children?: ReactNode;
+}
+
+const NO_OVERLAYS: readonly TransitOverlayMode[] = [];
+const CLOSEST_FIT_ZOOM = 15;
+
+const wantsNoMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function readFrame(map: MapLibreMap): MapFrame {
+  const center = map.getCenter();
+  const bounds = map.getBounds();
+  return {
+    view: { latitude: center.lat, longitude: center.lng, zoom: map.getZoom() },
+    bounds: { west: bounds.getWest(), south: bounds.getSouth(), east: bounds.getEast(), north: bounds.getNorth() },
+  };
+}
+
+function useFrameReports(map: MapLibreMap | null, onRest: PinMapProps["onRest"]) {
+  const onRestRef = useRef(onRest);
+  useEffect(() => {
+    onRestRef.current = onRest;
+  }, [onRest]);
+  useEffect(() => {
+    if (!map) return undefined;
+    const report = () => onRestRef.current?.(readFrame(map));
+    report();
+    map.on("moveend", report);
+    return () => {
+      map.off("moveend", report);
+    };
+  }, [map]);
+}
+
+function useFit(map: MapLibreMap | null, points: readonly MapPoint[] | undefined) {
+  useEffect(() => {
+    if (!map || !points?.length) return;
+    const longitudes = points.map((point) => point.longitude);
+    const latitudes = points.map((point) => point.latitude);
+    map.fitBounds(
+      [
+        [Math.min(...longitudes), Math.min(...latitudes)],
+        [Math.max(...longitudes), Math.max(...latitudes)],
+      ],
+      { padding: 48, maxZoom: CLOSEST_FIT_ZOOM, animate: !wantsNoMotion() },
+    );
+  }, [map, points]);
+}
+
+/**
+ * A map with pins of the page's own over it. The list beside it must hold the same places: pins are left out of the
+ * order of the Tab key, and a map can fail to load.
+ */
+export function PinMap({
+  label,
+  pins,
+  startView,
+  fitTo,
+  overlays = NO_OVERLAYS,
+  busClasses,
+  onRest,
+  children,
+}: PinMapProps) {
+  const canvasRef = useRef<HTMLDivElement>(null);
+  const theme = useTheme();
+  // The map goes its own way after the start, so a later value must not build it again.
+  const [{ latitude, longitude, zoom }] = useState(startView);
+  const [center] = useState<[number, number]>([longitude, latitude]);
+  const { map, loadError } = useMap(canvasRef, { theme, center, zoom, visibleOverlays: overlays, busClasses });
+  const keepAt = usePinPositions(map);
+  useFrameReports(map, onRest);
+  useFit(map, fitTo);
+  useStopPopup(map);
+
+  return (
+    <section className="map-frame" aria-label={label}>
+      <div ref={canvasRef} className="map-canvas" />
+      {map && (
+        <div className="map-pins">
+          {pins.map(({ id, pin, label: name, onPress, ...point }) => (
+            <button
+              key={id}
+              ref={keepAt(point)}
+              type="button"
+              tabIndex={-1}
+              aria-label={name}
+              title={name}
+              data-kind={pin.kind}
+              onClick={onPress}
+            >
+              <MapPin pin={pin} />
+            </button>
+          ))}
+        </div>
+      )}
+      {map && (
+        <div className="map-zoom">
+          <ButtonGroup label="Zoom">
+            <IconButton label="Zoom in" icon="plus" onClick={() => map.zoomIn()} />
+            <IconButton label="Zoom out" icon="minus" onClick={() => map.zoomOut()} />
+          </ButtonGroup>
+        </div>
+      )}
+      {loadError && (
+        <div className="map-failed">
+          <Notice kind="warn" title="The map did not load">
+            The list and the filters still work.
+          </Notice>
+        </div>
+      )}
+      {children}
+    </section>
+  );
+}

@@ -8,6 +8,8 @@ export interface UseMapOptions {
   center?: [number, number];
   zoom?: number;
   visibleOverlays?: readonly TransitOverlayMode[];
+  /** The kinds of bus to draw while the bus overlay shows: `local`, `sbs`, `express`. Every kind when left out. */
+  busClasses?: readonly string[];
 }
 
 export interface UseMapState {
@@ -41,7 +43,12 @@ export function reduceMapLoadEvent(state: MapLoadReducerState, event: "load" | "
   return { loaded: false, loadError: PRE_LOAD_ERROR_MESSAGE };
 }
 
-function applyOverlayVisibility(map: MapLibreMap, visibleOverlays: readonly TransitOverlayMode[]) {
+interface ShownTransit {
+  visibleOverlays: readonly TransitOverlayMode[];
+  busClasses: readonly string[] | undefined;
+}
+
+function applyShownTransit(map: MapLibreMap, { visibleOverlays, busClasses }: ShownTransit) {
   const active = new Set(visibleOverlays);
   for (const [mode, layerIds] of Object.entries(TRANSIT_OVERLAY_LAYERS) as [TransitOverlayMode, readonly string[]][]) {
     const visibility = active.has(mode) ? "visible" : "none";
@@ -49,6 +56,11 @@ function applyOverlayVisibility(map: MapLibreMap, visibleOverlays: readonly Tran
       if (map.getLayer(layerId)) {
         map.setLayoutProperty(layerId, "visibility", visibility);
       }
+    }
+  }
+  for (const layerId of TRANSIT_OVERLAY_LAYERS.bus) {
+    if (map.getLayer(layerId)) {
+      map.setFilter(layerId, busClasses ? ["in", ["get", "service_class"], ["literal", [...busClasses]]] : null);
     }
   }
 }
@@ -73,8 +85,9 @@ export function useMap(containerRef: RefObject<HTMLDivElement | null>, options: 
   const styleUrl = mapStyleUrl(theme, readPrefersDark());
   // Tracks the style currently applied to the map instance so style swaps do not remount the map.
   const appliedStyleUrlRef = useRef(styleUrl);
-  const overlaysRef = useRef(visibleOverlays);
-  overlaysRef.current = visibleOverlays;
+  const { busClasses } = options;
+  const shownTransitRef = useRef<ShownTransit>({ visibleOverlays, busClasses });
+  shownTransitRef.current = { visibleOverlays, busClasses };
 
   useEffect(() => {
     const container = containerRef.current;
@@ -93,13 +106,16 @@ export function useMap(containerRef: RefObject<HTMLDivElement | null>, options: 
           center,
           zoom,
           maxPitch: 0,
-          attributionControl: { compact: true },
+          attributionControl: { compact: false },
+        });
+        // Pins need only the style. Waiting for "load" would hold them back until every tile has come.
+        instance.once("style.load", () => {
+          if (cancelled || !instance) return;
+          applyShownTransit(instance, shownTransitRef.current);
+          setMap(instance);
         });
         instance.on("load", () => {
-          if (cancelled || !instance) return;
-          setStatus((prev) => reduceMapLoadEvent(prev, "load"));
-          applyOverlayVisibility(instance, overlaysRef.current);
-          setMap(instance);
+          if (!cancelled) setStatus((prev) => reduceMapLoadEvent(prev, "load"));
         });
         instance.on("error", () => {
           if (cancelled) return;
@@ -125,14 +141,13 @@ export function useMap(containerRef: RefObject<HTMLDivElement | null>, options: 
     appliedStyleUrlRef.current = styleUrl;
     map.setStyle(styleUrl);
     map.once("style.load", () => {
-      applyOverlayVisibility(map, overlaysRef.current);
+      applyShownTransit(map, shownTransitRef.current);
     });
   }, [map, styleUrl]);
 
   useEffect(() => {
-    if (!map || !status.loaded) return;
-    applyOverlayVisibility(map, visibleOverlays);
-  }, [map, status.loaded, visibleOverlays]);
+    if (map) applyShownTransit(map, { visibleOverlays, busClasses });
+  }, [map, visibleOverlays, busClasses]);
 
   return { map, loaded: status.loaded, loadError: status.loadError };
 }

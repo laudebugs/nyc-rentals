@@ -29,11 +29,20 @@ export function Maps() {
             <Sample name="Chosen">
               <MapPin pin={{ kind: "rent", rent: 4574, isChosen: true }} />
             </Sample>
+            <Sample name="Opens later">
+              <MapPin pin={{ kind: "rent", rent: 4574, opensLater: true }} />
+            </Sample>
             <Sample name="Many homes">
               <MapPin pin={{ kind: "many", count: 23 }} />
             </Sample>
+            <Sample name="Many, none to rent">
+              <MapPin pin={{ kind: "many", count: 12345, isQuiet: true }} />
+            </Sample>
             <Sample name="A building">
               <MapPin pin={{ kind: "building" }} />
+            </Sample>
+            <Sample name="A building, chosen">
+              <MapPin pin={{ kind: "building", isChosen: true }} />
             </Sample>
             <Sample name="Saved">
               <MapPin pin={{ kind: "saved" }} />

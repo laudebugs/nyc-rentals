@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addDays, firstOfMonth, formatDay, formatTime, readDay, readTime, weeksOfMonth } from "../../src/lib/days";
 import { readLink } from "../../src/lib/links";
-import { readRent } from "../../src/lib/money";
+import { readIncome, readRent } from "../../src/lib/money";
 import { DEFAULT_THEME, readTheme, themeCookie } from "../../src/lib/theme";
 
 describe("readRent", () => {
@@ -17,6 +17,15 @@ describe("readRent", () => {
     ["", null],
   ])("reads %j as %j", (text, rent) => {
     expect(readRent(text)).toBe(rent);
+  });
+});
+
+describe("readIncome", () => {
+  it("reads what no rent could be, up to a million", () => {
+    expect(readRent("60000")).toBeNull();
+    expect(readIncome("60000")).toBe(60_000);
+    expect(readIncome("45k")).toBe(45_000);
+    expect(readIncome("2000000")).toBeNull();
   });
 });
 
