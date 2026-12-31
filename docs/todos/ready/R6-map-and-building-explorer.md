@@ -26,7 +26,8 @@ Build the split-pane Map and Building Explorer where renters pan to any NYC area
 **In scope:**
 - Responsive split layout (interactive MapLibre map + synchronized filterable building list; mobile map/list toggle).
 - Transit layer controls (toggle Subway, Bus, Commuter Rail, Ferry, and Citi Bike overlays; filter buildings by line and walking minutes).
-- Filter bar: area/address search, rent range (with observed vs. benchmark indicator), owner/agent scale chips (`Small landlords`, `Mid-size`, `Large portfolios`), unit count, rent-stabilized toggle, "Has direct agent contact" toggle, and target move-in month (`Now`, `1–3 months`, `3–6 months`, `All buildings`).
+- Filter bar: area/address search, rent range (with observed vs. benchmark indicator), owner/agent scale chips (`Small landlords`, `Mid-size`, `Large portfolios`), `Rent Direct (No Broker)` toggle, `Affordable / Lottery / Mitchell-Lama / NYCHDC` filter, `Elevator` toggle, unit count, "Has direct agent contact" toggle, and target move-in month (`Now`, `1–3 months`, `3–6 months`, `All buildings`).
+- Management Company Directory view (`/managers/:slug`): lists verified direct-leasing landlords and highlights all of a selected manager's NYC buildings on the map.
 - Zero-rerender building pins and cluster markers badged by availability state (active listing, forward-dated move-out, off-market building).
 - Compact "Area Listings & Upcoming Move-Outs" tab/section in the list pane surfacing unmatched (`bbl: null`) listings from `/api/listings/area`.
 - URL query-string state sync and accessible list fallback if map tiles fail.

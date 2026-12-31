@@ -24,9 +24,10 @@ Build the Building Detail Drawer and Agent Inquiry Composer so renters can inspe
 
 **In scope:**
 - Building Detail Drawer (triggered from map pin or list card, deep-linkable via `/b/:bbl` or query param):
-  - Header: address, borough/neighborhood, unit count, year built, building type (`Rental`, `Condo`, `Co-op` from `isCondo`/`bldgClass`), rent-stabilized badge, and nearest transit lines with walk times.
-  - **Owner & Managing Agent Card:** portfolio size and tier badge (small landlord vs. large portfolio, count of NYC buildings/units), agent name, business mailing address, and resolved business phone, email, website, or contact page when available.
-  - **Contact Agent / Ask About Rent & Availability:** customizable inquiry composer (target move-in month, bedrooms, budget) with `mailto:`, `tel:`, Copy Message, and official Leasing Portal links. Never sends automated emails.
+  - Header: address, borough/neighborhood, unit count, year built, building type (`Rental`, `Condo`, `Co-op`, `Elevator` vs. `Walk-up`), affordable/stabilized badges (`Rent-Stabilized`, `Mitchell-Lama`, `Housing Connect`, `NYCHDC Re-Rental`, `NYCHA`), accessibility link/tags, and nearest transit lines with walk times.
+  - **Owner & Managing Agent Card:** portfolio size and tier badge (small landlord vs. large portfolio, count of NYC buildings/units, link to `/managers/:slug`), agent name, business mailing address, resolved business phone/email/website, and building-specific guest-card/leasing portal links.
+  - **Application Readiness & Contact Agent:** landlord application checklist (income multiple, guarantor rules, fees, pet policy where sourced) plus customizable inquiry composer (`mailto:`, `tel:`, Copy Message, official Leasing/Guest-Card Portal). Never sends automated emails.
+  - **Verify Before You Apply Panel:** one-click BBL/BIN deep links to HPD Online, ACRIS, and DOB BIS, stale HPD registration warning when ACRIS shows a newer deed, and a lister-vs-HPD-agent cross-check badge.
   - **Rent, Fees & Listings Panel:** active listings and forward-dated move-out units (`availableDate`, `moveOutDate`, `feesAsStated`, `applyUrl`, `listerRole` badge), plus observed building rent summary and clearly labelled ACS rent-paid and StreetEasy/HUD benchmarks when off-market.
 
 **Out of scope:**

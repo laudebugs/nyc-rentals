@@ -5,7 +5,7 @@
 | ID | `R5` |
 | Status | `ready` |
 | Plan | [nyc-rentals-app](../../plans/nyc-rentals-app.md), D5, D6, D7 |
-| Depends on | R2, R3 |
+| Depends on | R2b, R3 |
 | ADRs | None |
 | Branch | `feat/r5-buildings-and-transit-api` |
 | PR title | `feat(api): add d1 endpoints for buildings, area listings, transit, and agent contacts` |
@@ -23,8 +23,9 @@ Expose typed JSON API routes on the Cloudflare Worker for viewport building sear
 ## Scope
 
 **In scope:**
-- `src/worker/api/search-buildings.ts` (`GET /api/buildings`): supports `bbox` (`west,south,east,north`), `zoom`, `borough`, `q` (address/agent search), `minRent`, `maxRent`, `beds`, `ownerTier`, `agentTier`, `minUnits`, `maxUnits`, `stabilized`, `hasListings`, `hasContact`, `moveInMonth` (`YYYY-MM`), `transitLine`, `transitMode`, `maxWalkMin`, `limit`, `offset`. Returns grid clusters at `zoom < 14` and individual building markers at `zoom >= 14`.
-- `src/worker/api/building-detail.ts` (`GET /api/buildings/:bbl`): returns PLUTO/application profile (`isCondo`, `bldgClass`, `rgbStabilized`), owner and managing-agent portfolio stats, published business contacts (phone, email, website, contact page, business mailing address), active and forward-dated listings (joined via `COALESCE(billingBbl, bbl)`, with `listerRole`, `feesAsStated`, `applyUrl`), observed rent stats, and ACS/StreetEasy/HUD benchmarks.
+- `src/worker/api/search-buildings.ts` (`GET /api/buildings`): supports `bbox` (`west,south,east,north`), `zoom`, `borough`, `q` (address/agent search), `minRent`, `maxRent`, `beds`, `ownerTier`, `agentTier`, `directLeasing`, `affordableType` (`stabilized`, `mitchell-lama`, `housing-connect`, `nychdc`, `nycha`), `elevator`, `minUnits`, `maxUnits`, `hasListings`, `hasContact`, `moveInMonth` (`YYYY-MM`), `transitLine`, `transitMode`, `maxWalkMin`, `limit`, `offset`. Returns grid clusters at `zoom < 14` and individual building markers at `zoom >= 14`.
+- `src/worker/api/building-detail.ts` (`GET /api/buildings/:bbl`): returns PLUTO/application profile (`isCondo`, `bldgClass`, `buildingCategory`, `rgbStabilized`), owner and managing-agent portfolio stats, published business contacts, building-specific guest-card/leasing portals, landlord application policy, affordable pathway info, ACRIS deed freshness (`hpd_stale_flag`), active and forward-dated listings (joined via `COALESCE(billingBbl, bbl)`, with `listerRole`, `feesAsStated`, `applyUrl`), observed rent stats, and ACS/StreetEasy/HUD benchmarks.
+- `src/worker/api/managers.ts` (`GET /api/managers`, `GET /api/managers/:slug`): returns direct-leasing management companies, their verified leasing contacts, application policies, and NYC building BBLs/coordinates for map highlighting.
 - `src/worker/api/area-listings.ts` (`GET /api/listings/area`): returns unmatched (`bbl IS NULL`) listings and forward-dated move-outs filtered by borough, neighborhood, rent, beds, and `moveInMonth`.
 - `src/worker/api/transit.ts` (`GET /api/transit`, `GET /api/meta`): returns transit stops/lines and dataset provenance from `data_sources`.
 - Parameterized SQL queries, strict query validation, and cache headers.
@@ -38,6 +39,7 @@ Expose typed JSON API routes on the Cloudflare Worker for viewport building sear
 |---|---|
 | `src/worker/api/search-buildings.ts` | (new) viewport search, filters, and low-zoom clustering |
 | `src/worker/api/building-detail.ts` | (new) single-BBL detail, contact, listing, and benchmark joins |
+| `src/worker/api/managers.ts` | (new) management company directory and portfolio map endpoint |
 | `src/worker/api/area-listings.ts` | (new) unmatched area-level listings and move-out dates endpoint |
 | `src/worker/api/transit.ts` | (new) transit stops and dataset provenance handlers |
 | `src/shared/types.ts` | (new) shared request/response types |

@@ -25,7 +25,7 @@ Add a local-first Move-In Shortlist so renters planning a move months ahead can 
 **In scope:**
 - Typed `localStorage` store (`src/web/state/shortlist.ts`) with schema validation and corrupt-payload recovery.
 - Save/unsave button in `BuildingDrawer` and `BuildingList`.
-- `ShortlistPanel.tsx`: groups saved buildings by target move-in month, shows each building's upcoming `availableDate`/`moveOutDate` count and managing-agent contact status (`Interested`, `Contacted`, `Replied`, `Toured`), and supports personal notes + CSV export.
+- `ShortlistPanel.tsx`: groups saved buildings by target move-in month, shows each building's upcoming `availableDate`/`moveOutDate` count, displays borough YoY rent-trend and seasonality hints (from StreetEasy monthly series), tracks managing-agent outreach (`Interested`, `Contacted`, `Replied`, `Toured`), and supports personal notes + CSV export.
 
 **Out of scope:**
 - Cloud sync or user accounts, automated reminders.

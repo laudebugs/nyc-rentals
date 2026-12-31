@@ -1,0 +1,308 @@
+{
+  "ids": {
+    "21848": "8875",
+    "21852": "8860",
+    "21748": "8813",
+    "21740": "8812",
+    "21735": "8811",
+    "21684": "8779",
+    "21659": "8776",
+    "21723": "8774",
+    "21585": "8769"
+  },
+  "json": [
+    {
+      "nid": "8875",
+      "title": "River Rock Apartments",
+      "image": {
+        "uri": "public://2026-12/RIVER ROCK APARTMENTS.jpeg",
+        "url": "/sites/default/files/2026-12/RIVER%20ROCK%20APARTMENTS.jpeg",
+        "re_rental_card": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2026-12/RIVER%20ROCK%20APARTMENTS.jpeg?itok=xddIMVkX",
+        "re_rental_card_2x": "https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2026-12/RIVER%20ROCK%20APARTMENTS.jpeg?itok=E8751SXr"
+      },
+      "srcset": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2026-12/RIVER%20ROCK%20APARTMENTS.jpeg?itok=xddIMVkX, https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2026-12/RIVER%20ROCK%20APARTMENTS.jpeg?itok=E8751SXr 2x",
+      "borough": "Brooklyn",
+      "address": "774 ROCKAWAY AVENUE, BROWNSVILLE, NEW YORK, 11212",
+      "rent_range": "$1,766 - $2,148",
+      "age_restriction_copy": "",
+      "bedrooms_copy": "1-Bedroom, 2-Bedroom",
+      "adaptation_copy": "",
+      "description": "<p>Amenities: Parking Garage (subject to availability) and Laundry Facility.<br>Transit: Rockaway Ave (3 Train): Located at Rockaway Ave and Livonia Ave, Livonia Ave (L Train): Located nearby on Livonia Ave and Van Sinderen Avenue,<br>Rockaway Ave (B60 Bus): Located at Rockaway Ave and Livonia Ave<br>No application fee \u2022 No broker\u2019s fee \u2022 Pet Free \u2022 Smoke Free</p>",
+      "pdf": "/sites/default/files/2026-12/RIVER%20ROCK%20APARTMENTS%20-%20Remarketing%2012.15.26_0.pdf",
+      "cta": null,
+      "cta_title": null,
+      "cta_target": null,
+      "show_details": false
+    },
+    {
+      "nid": "8860",
+      "title": "1601 Dekalb",
+      "image": {
+        "uri": "public://2026-11/1601 Dekalb.jpeg",
+        "url": "/sites/default/files/2026-11/1601%20Dekalb.jpeg",
+        "re_rental_card": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2026-11/1601%20Dekalb.jpeg?itok=TTSEpkyX",
+        "re_rental_card_2x": "https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2026-11/1601%20Dekalb.jpeg?itok=-eE9UdBI"
+      },
+      "srcset": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2026-11/1601%20Dekalb.jpeg?itok=TTSEpkyX, https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2026-11/1601%20Dekalb.jpeg?itok=-eE9UdBI 2x",
+      "borough": "Brooklyn",
+      "address": "1601 Dekalb Avenue, Bushwick, NY 11237",
+      "rent_range": "$3,031 - $3,544",
+      "age_restriction_copy": "",
+      "bedrooms_copy": "3-Bedroom",
+      "adaptation_copy": "Mobility Adapted, Vision/Hearing",
+      "description": "<p>Amenities: Bike storage lockers, Shared laundry room, Dishwasher in unit, Air-conditioning, Community center, Security cameras, Elevator, Accessible entrance, High-speed internet<br>Transit: Trains M, L, Buses B38 / B38 LTD, B13, B60<br>No application fee \u2022 No broker\u2019s fee \u2022 Pet-friendly building</p>",
+      "pdf": "/sites/default/files/2026-12/1601%20Open%20Market%203BR%20Ad%2012.17.26.pdf",
+      "cta": null,
+      "cta_title": null,
+      "cta_target": null,
+      "show_details": false
+    },
+    {
+      "nid": "8813",
+      "title": "MARCUS GARVEY APARTMENTS",
+      "image": {
+        "uri": "public://2026-11/Marcus Garvey Remarketing.jpeg",
+        "url": "/sites/default/files/2026-11/Marcus%20Garvey%20Remarketing.jpeg",
+        "re_rental_card": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2026-11/Marcus%20Garvey%20Remarketing.jpeg?itok=gMlb4g_C",
+        "re_rental_card_2x": "https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2026-11/Marcus%20Garvey%20Remarketing.jpeg?itok=SAZ9-lvX"
+      },
+      "srcset": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2026-11/Marcus%20Garvey%20Remarketing.jpeg?itok=gMlb4g_C, https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2026-11/Marcus%20Garvey%20Remarketing.jpeg?itok=SAZ9-lvX 2x",
+      "borough": "Manhattan",
+      "address": "212 W. 124TH STREET, Harlem, NY 10027",
+      "rent_range": "$1,385",
+      "age_restriction_copy": "",
+      "bedrooms_copy": "2-Bedroom",
+      "adaptation_copy": "",
+      "description": "<p>Amenities: Bike storage lockers, shared laundry room, elevator, green space, and an outdoor terrace. Residences come equipped with dishwashers, air conditioning, high-speed internet, and name-brand kitchen appliances, countertops, and finishes.<br>Transit: M3, M100, M101, M125<br>No application fee \u2022 No broker\u2019s fee \u2022 No Pets \u2022 Smoke-free building</p>",
+      "pdf": "/sites/default/files/2026-11/Marcus%20Garvey%20Updated%20Remarketing%20AD%20Final%2011.2026.pdf",
+      "cta": null,
+      "cta_title": null,
+      "cta_target": null,
+      "show_details": false
+    },
+    {
+      "nid": "8812",
+      "title": "SELFHELP KVII",
+      "image": {
+        "uri": "public://2026-11/SELFHELP KVII Thumbnail.jpg",
+        "url": "/sites/default/files/2026-11/SELFHELP%20KVII%20Thumbnail.jpg",
+        "re_rental_card": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2026-11/SELFHELP%20KVII%20Thumbnail.jpg?itok=0SiJya8-",
+        "re_rental_card_2x": "https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2026-11/SELFHELP%20KVII%20Thumbnail.jpg?itok=JrlojKZ7"
+      },
+      "srcset": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2026-11/SELFHELP%20KVII%20Thumbnail.jpg?itok=0SiJya8-, https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2026-11/SELFHELP%20KVII%20Thumbnail.jpg?itok=JrlojKZ7 2x",
+      "borough": "Queens",
+      "address": "137-39 45TH AVENUE, FLUSHING, NY 11355",
+      "rent_range": "$1,077 - $1,782",
+      "age_restriction_copy": "62+",
+      "bedrooms_copy": "1-Bedroom, Studio",
+      "adaptation_copy": "",
+      "description": "<p>Amenities: Spacious first-floor community room, fifth-floor community room with exercise equipment and access to an adjacent rooftop garden, second-floor computer and Skype rooms near the rear garden, and on-site laundry facilities.<br />\r\nTransit: Convenient access to the 7-subway line and Long Island Railroad (LIRR) at Flushing\u2013Main Street, with nearby Q17, Q20, Q25, Q27, Q44-SBS, Q58, and Q65 bus service.<br />\r\nNo application fee \u2022 No broker\u2019s fee \u2022 Pet free building</p>\r\n",
+      "pdf": "/sites/default/files/2026-11/Selfhelp%20KVII%20002271%20%20-%20Fill%20Vacancies%20%20Replenish%20Waitlist.pdf",
+      "cta": null,
+      "cta_title": null,
+      "cta_target": null,
+      "show_details": false
+    },
+    {
+      "nid": "8811",
+      "title": "TLK MANOR",
+      "image": {
+        "uri": "public://2026-10/TLK MANOR - Fill Vacancy (VH)  10.26_0.jpeg",
+        "url": "/sites/default/files/2026-10/TLK%20MANOR%20-%20Fill%20Vacancy%20%28VH%29%20%2010.26_0.jpeg",
+        "re_rental_card": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2026-10/TLK%20MANOR%20-%20Fill%20Vacancy%20%28VH%29%20%2010.26_0.jpeg?itok=b3c63p1h",
+        "re_rental_card_2x": "https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2026-10/TLK%20MANOR%20-%20Fill%20Vacancy%20%28VH%29%20%2010.26_0.jpeg?itok=zTYk9nF1"
+      },
+      "srcset": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2026-10/TLK%20MANOR%20-%20Fill%20Vacancy%20%28VH%29%20%2010.26_0.jpeg?itok=b3c63p1h, https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2026-10/TLK%20MANOR%20-%20Fill%20Vacancy%20%28VH%29%20%2010.26_0.jpeg?itok=zTYk9nF1 2x",
+      "borough": "The Bronx",
+      "address": "917 WESTCHESTER AVENUE, MORRISANIA, NY 10459",
+      "rent_range": "$1,061",
+      "age_restriction_copy": "",
+      "bedrooms_copy": "Studio",
+      "adaptation_copy": "Vision/Hearing",
+      "description": "<p>Amenities: Elevator, Bicycle storage, Onsite Laundry room<br />\r\nTransit: 2/5 trains at Intervale Avenue Station BX4, BX5, BX6, Select buses B17, B19, B27, B35, B46<br />\r\nNo application fee \u2022 No broker\u2019s fee \u2022 Pet Free building</p>\r\n",
+      "pdf": "/sites/default/files/2026-10/TLK%20MANOR%20-%20Fill%20Vacancy%20%28VH%29%20%2010.26.26.pdf",
+      "cta": null,
+      "cta_title": null,
+      "cta_target": null,
+      "show_details": false
+    },
+    {
+      "nid": "8779",
+      "title": "Nehemiah Spring Creek 4B1",
+      "image": {
+        "uri": "public://2026-09/Nehemiah Spring Creek 4B1.jpeg",
+        "url": "/sites/default/files/2026-09/Nehemiah%20Spring%20Creek%204B1.jpeg",
+        "re_rental_card": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2026-09/Nehemiah%20Spring%20Creek%204B1.jpeg?itok=MhVM2L9g",
+        "re_rental_card_2x": "https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2026-09/Nehemiah%20Spring%20Creek%204B1.jpeg?itok=MPHluNOM"
+      },
+      "srcset": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2026-09/Nehemiah%20Spring%20Creek%204B1.jpeg?itok=MhVM2L9g, https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2026-09/Nehemiah%20Spring%20Creek%204B1.jpeg?itok=MPHluNOM 2x",
+      "borough": "Brooklyn",
+      "address": "500 Vandalia Ave, East New York, NY 11239",
+      "rent_range": "$2,214.04",
+      "age_restriction_copy": "",
+      "bedrooms_copy": "2-Bedroom",
+      "adaptation_copy": "Mobility Adapted",
+      "description": "<p>Amenities: Card Operated Laundry, Elevator, Amazon Hub, On-Site Resident Super<br />\r\nTransit: B13, B83, B84, Q8 Bus<br />\r\nNo application fee \u2022 No broker\u2019s fee \u2022 Pet FREE building</p>\r\n",
+      "pdf": "/sites/default/files/2026-09/Nehemiah%20Spring%20Creek%204B1%20%289.24.26%29%20.pdf",
+      "cta": null,
+      "cta_title": null,
+      "cta_target": null,
+      "show_details": false
+    },
+    {
+      "nid": "8776",
+      "title": "Beach Green Dunes III",
+      "image": {
+        "uri": "public://2026-09/BGDIII.jpg",
+        "url": "/sites/default/files/2026-09/BGDIII.jpg",
+        "re_rental_card": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2026-09/BGDIII.jpg?itok=3NO9ywrA",
+        "re_rental_card_2x": "https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2026-09/BGDIII.jpg?itok=hv_97WZV"
+      },
+      "srcset": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2026-09/BGDIII.jpg?itok=3NO9ywrA, https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2026-09/BGDIII.jpg?itok=hv_97WZV 2x",
+      "borough": "Queens",
+      "address": "3-31 Beach 35th St, Far Rockaway, NY 11691",
+      "rent_range": "$2,265",
+      "age_restriction_copy": "",
+      "bedrooms_copy": "Studio",
+      "adaptation_copy": "",
+      "description": "<p>Amenities: On-site Superintendent, On-site Fitness Center, On-site Laundry Room (Card operated), On-site Community Space, Bicycle Parking,<br />\r\nElevator, Direct access to public transit via elevated plaza, Outdoor Parking**(additional fees).<br />\r\nTransit: Train - A; Bus \u2013 QM17, Q22<br />\r\nNo application fee \u2022 No broker\u2019s fee \u2022 Smoke-free building</p>\r\n",
+      "pdf": "/sites/default/files/2026-09/BGD%20III%20Remarketing%209.2026%20%281%29.pdf",
+      "cta": null,
+      "cta_title": null,
+      "cta_target": null,
+      "show_details": false
+    },
+    {
+      "nid": "8774",
+      "title": "Willets Point Commons",
+      "image": {
+        "uri": "public://2026-08/Willets Point Commons.jpeg",
+        "url": "/sites/default/files/2026-08/Willets%20Point%20Commons.jpeg",
+        "re_rental_card": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2026-08/Willets%20Point%20Commons.jpeg?itok=7DeyaRnw",
+        "re_rental_card_2x": "https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2026-08/Willets%20Point%20Commons.jpeg?itok=ObRiUKI3"
+      },
+      "srcset": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2026-08/Willets%20Point%20Commons.jpeg?itok=7DeyaRnw, https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2026-08/Willets%20Point%20Commons.jpeg?itok=ObRiUKI3 2x",
+      "borough": "Queens",
+      "address": "126-43 39TH AVENUE & 126-55 39TH AVENUE FLUSHING, NY 11368",
+      "rent_range": "$3,377 - $3,890",
+      "age_restriction_copy": "",
+      "bedrooms_copy": "2-Bedroom, 3-Bedroom",
+      "adaptation_copy": "Mobility Adapted",
+      "description": "<p>Amenities: 24/7 attended lobby, onsite resident manager, complimentary Wi-Fi, video intercom, Amazon package lockers, secure package room, dishwashers, in-unit washer/dryers in majority of family size units, thermostat controlled heating &amp; cooling, landscaped outdoor green spaces, activated rooftop terraces*, outdoor grills, community garden, fitness center &amp; yoga room*, resident lounge with kitchen*, co-working space*, party lounge*, children\u2019s playroom*, secure bike storage*, card operated laundry*, dry cleaning pick-up/drop-off*, onsite storage* (*additional fees apply).<br />\r\nTransit: The site offers convenient access to NYC transit, including the 7-Subway line at Mets-Willets Point stop on Roosevelt Avenue, the Q19, Q90, and Q66 bus routes, and the Long Island Rail Road at the Mets-Willets Point Station.<br />\r\nNo fee to apply \u2022 No broker\u2019s fee \u2022 Smoke-free building \u2022 More information: www.livewilletspoint.com</p>\r\n",
+      "pdf": "/sites/default/files/2026-10/Willets%20Point%20Remarketing%20Final%20150%20AMI%2010.7.2026.pdf",
+      "cta": null,
+      "cta_title": null,
+      "cta_target": null,
+      "show_details": false
+    },
+    {
+      "nid": "8769",
+      "title": "NEHEMIAH SPRING CREEK 4C",
+      "image": {
+        "uri": "public://2026-07/Nehemiah Spring Creek 4C - remarketing 7.jpeg",
+        "url": "/sites/default/files/2026-07/Nehemiah%20Spring%20Creek%204C%20-%20remarketing%207.jpeg",
+        "re_rental_card": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2026-07/Nehemiah%20Spring%20Creek%204C%20-%20remarketing%207.jpeg?itok=1dj6zKh6",
+        "re_rental_card_2x": "https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2026-07/Nehemiah%20Spring%20Creek%204C%20-%20remarketing%207.jpeg?itok=_WWASGsz"
+      },
+      "srcset": "https://www.nychdc.com/sites/default/files/styles/re_rental_card/public/2026-07/Nehemiah%20Spring%20Creek%204C%20-%20remarketing%207.jpeg?itok=1dj6zKh6, https://www.nychdc.com/sites/default/files/styles/re_rental_card_2x/public/2026-07/Nehemiah%20Spring%20Creek%204C%20-%20remarketing%207.jpeg?itok=_WWASGsz 2x",
+      "borough": "Brooklyn",
+      "address": "83 GATEWAY DRIVE, EAST NEW YORK, NY 11239",
+      "rent_range": "$2,322",
+      "age_restriction_copy": "",
+      "bedrooms_copy": "1-Bedroom",
+      "adaptation_copy": "",
+      "description": "<p>Amenities: Card Operated Laundry, In-unit Broadband Internet for all households, Elevator, Package Room, On-Site Resident Super<br />\r\nTransit: B13, B83, B84, Q8 Bus<br />\r\nNo application fee \u2022 No broker\u2019s fee \u2022 Pet FREE building</p>\r\n",
+      "pdf": "/sites/default/files/2026-07/Nehemiah%20Spring%20Creek%204C%20-%20remarketing%207.2026%20%281%29.pdf",
+      "cta": null,
+      "cta_title": null,
+      "cta_target": null,
+      "show_details": false
+    }
+  ],
+  "request": {
+    "current-page": "1"
+  },
+  "filters": {
+    "adaptation": [
+      {
+        "id": "1242",
+        "name": "Mobility Adapted"
+      },
+      {
+        "id": "1243",
+        "name": "Vision/Hearing"
+      }
+    ],
+    "age": [
+      {
+        "id": "1244",
+        "name": "55+"
+      },
+      {
+        "id": "1245",
+        "name": "62+"
+      },
+      {
+        "id": "1246",
+        "name": "65+"
+      }
+    ],
+    "unit": [
+      {
+        "id": "1237",
+        "name": "1-Bedroom"
+      },
+      {
+        "id": "1238",
+        "name": "2-Bedroom"
+      },
+      {
+        "id": "1239",
+        "name": "3-Bedroom"
+      },
+      {
+        "id": "1240",
+        "name": "4+ Bedrooms"
+      },
+      {
+        "id": "1241",
+        "name": "Studio"
+      }
+    ],
+    "borough": [
+      {
+        "id": "1231",
+        "name": "Brooklyn"
+      },
+      {
+        "id": "1232",
+        "name": "Manhattan"
+      },
+      {
+        "id": "1233",
+        "name": "Queens"
+      },
+      {
+        "id": "1234",
+        "name": "Staten Island"
+      },
+      {
+        "id": "1235",
+        "name": "The Bronx"
+      }
+    ]
+  },
+  "query_params": {
+    "borough": false,
+    "unit": false,
+    "adaptation": false,
+    "age": false
+  },
+  "pagination": {
+    "current-page": 1,
+    "per-page": 9,
+    "offset": 0,
+    "page-count": 3,
+    "total-results": 27
+  }
+}

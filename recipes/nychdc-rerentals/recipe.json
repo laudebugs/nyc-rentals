@@ -1,0 +1,68 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "nychdc-rerentals",
+  "name": "NYC Housing Development Corporation (NYCHDC) Re-Rentals",
+  "description": "Public Drupal 11 JSON API returning active NYCHDC affordable re-rental opportunities across all five NYC boroughs.",
+  "domain": "rentals",
+  "origin": "https://www.nychdc.com",
+  "browserEntryUrl": "https://www.nychdc.com/find-re-rentals",
+  "auth": {
+    "mode": "public"
+  },
+  "robotsChecked": "2026-12-31",
+  "execution": {
+    "defaultTransport": "http",
+    "endpoint": "https://www.nychdc.com/api/re-rentals",
+    "method": "GET",
+    "pagination": {
+      "style": "page",
+      "pageParam": "current-page",
+      "startPage": 1,
+      "pageCountPath": "pagination.page-count",
+      "totalResultsPath": "pagination.total-results"
+    },
+    "pauseMs": 500,
+    "maxConcurrency": 1
+  },
+  "filters": {
+    "borough": {
+      "1231": "Brooklyn",
+      "1232": "Manhattan",
+      "1233": "Queens",
+      "1234": "Staten Island",
+      "1235": "The Bronx"
+    },
+    "unit": {
+      "1241": "Studio",
+      "1237": "1-Bedroom",
+      "1238": "2-Bedroom",
+      "1239": "3-Bedroom",
+      "1240": "4+ Bedrooms"
+    },
+    "adaptation": {
+      "1242": "Mobility Adapted",
+      "1243": "Vision/Hearing"
+    },
+    "age": {
+      "1244": "55+",
+      "1245": "62+",
+      "1246": "65+"
+    }
+  },
+  "responseMap": {
+    "itemsPath": "json",
+    "id": "nid",
+    "title": "title",
+    "borough": "borough",
+    "addressRaw": "address",
+    "rentRange": "rent_range",
+    "bedroomsCopy": "bedrooms_copy",
+    "ageRestriction": "age_restriction_copy",
+    "accessibility": "adaptation_copy",
+    "descriptionHtml": "description",
+    "pdfPath": "pdf",
+    "ctaUrl": "cta",
+    "imageUrl": "image.re_rental_card_2x"
+  },
+  "lastVerified": "2026-12-31"
+}
