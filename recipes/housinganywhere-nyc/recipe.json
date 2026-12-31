@@ -1,0 +1,78 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "housinganywhere-nyc",
+  "name": "HousingAnywhere NYC Rentals",
+  "description": "Public Typesense multi_search index returning furnished NYC apartments, studios, and rooms with forward-dated availability and USD pricing.",
+  "domain": "rentals",
+  "origin": "https://housinganywhere.com",
+  "browserEntryUrl": "https://housinganywhere.com/s/New-York--United-States",
+  "auth": {
+    "mode": "public-bootstrap"
+  },
+  "robotsChecked": "2026-12-31",
+  "execution": {
+    "defaultTransport": "typesense_multi_search",
+    "endpoint": "https://typesense.hainternal.dev/multi_search?use_cache=true",
+    "method": "POST",
+    "bootstrap": {
+      "url": "https://housinganywhere.com/s/New-York--United-States",
+      "configVar": "__PRELOADED_CONFIG__",
+      "hostPath": "typesense.host",
+      "collectionPath": "typesense.collection",
+      "apiKeyPath": "typesense.apiKey"
+    },
+    "typesense": {
+      "query": "*",
+      "perPage": 100,
+      "filterBy": "(isSearchable:=true && isSyncedFromStudapart:!=true && exclusivityPartnerIDs:=0) && (_geoloc:(40.9176, -74.2591, 40.9176, -73.7004, 40.4774, -73.7004, 40.4774, -74.2591))",
+      "groupBy": "groupingAttributeV3",
+      "groupLimit": 1,
+      "sortBy": "isPartner:asc,dateFromTS:asc"
+    },
+    "pagination": {
+      "style": "page",
+      "pageParam": "page",
+      "startPage": 1,
+      "perPage": 100,
+      "totalResultsPath": "results.0.found"
+    },
+    "pauseMs": 400,
+    "maxConcurrency": 1
+  },
+  "filters": {
+    "propertyType": {
+      "APARTMENT": "Apartment",
+      "STUDIO": "Studio",
+      "PRIVATE_ROOM": "Private room",
+      "SHARED_ROOM": "Shared room"
+    },
+    "utilities": {
+      "I": "Included",
+      "E": "Excluded",
+      "P": "Partial"
+    }
+  },
+  "responseMap": {
+    "itemsPath": "results.0.grouped_hits",
+    "documentPath": "hits.0.document",
+    "id": "internalID",
+    "title": "street",
+    "borough": "city",
+    "neighborhood": "neighborhood",
+    "addressRaw": "street",
+    "propertyType": "propertyType",
+    "pricingValues": "pricingValues",
+    "utilities": "utilities",
+    "availableDate": "bookableDateFromStart",
+    "minimumStayMonths": "minimumStayMonths",
+    "bedrooms": "facility_bedroom_count",
+    "sqft": "facility_total_size",
+    "listerName": "advertiserFirstName",
+    "landlordType": "landlordType",
+    "successfulMoveInsCount": "successfulMoveInsCount",
+    "ctaUrl": "unitTypePath",
+    "imageUrl": "photos.0",
+    "geoloc": "_geoloc"
+  },
+  "lastVerified": "2026-12-31"
+}

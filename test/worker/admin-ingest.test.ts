@@ -1,34 +1,23 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import type { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { AdminOverviewResponse, IngestionPipelineItem, IngestionRunItem } from "../../src/shared/types";
 import { verifyAdminAccess } from "../../src/worker/admin/access";
 import { type AdminRouteEnv, handleAdminRoute } from "../../src/worker/api/admin";
 import { runDuePipelines } from "../../src/worker/ingest/runner";
-import { createSqliteD1Adapter } from "./sqlite-d1";
+import { type CityRow, createFakeCityFetch } from "./fake-city-data";
+import { createMigratedDb, createSqliteD1Adapter } from "./sqlite-d1";
 
-function createMigratedDb(): DatabaseSync {
-  const db = new DatabaseSync(":memory:");
-  for (const migration of [
-    "migrations/0001_initial.sql",
-    "migrations/0002_enrichment_tables.sql",
-    "migrations/0003_transit_and_benchmarks.sql",
-    "migrations/0004_building_record.sql",
-    "migrations/0005_affordable_facts.sql",
-    "migrations/0006_ingestion_runs.sql",
-  ]) {
-    db.exec(readFileSync(resolve(process.cwd(), migration), "utf8"));
-  }
+function createDbWithOneBuilding(): DatabaseSync {
+  const db = createMigratedDb();
   db.exec(`
     INSERT INTO buildings (
       bbl, bin, borough, address, zipcode, latitude, longitude, lat_bucket, lon_bucket,
       bldg_class, building_category, units_res, units_total, num_floors, year_built,
       is_condo, rgb_stabilized, owner_tier, agent_tier, observed_listing_count,
-      active_listing_count, forward_dated_count, has_direct_contact, retrieved_on
+      active_listing_count, forward_dated_count, has_direct_contact, retrieved_on, hpd_building_id
     ) VALUES (
       '1010007501', '1000001', 'Manhattan', '500 W 45TH ST', '10036', 40.7615, -73.9935, 4076, -7400,
-      'R4', 'elevator', 240, 245, 28, 2018, 1, 1, 'large', 'institutional', 2, 2, 1, 1, '2026-12-31'
+      'R4', 'elevator', 240, 245, 28, 2018, 1, 1, 'large', 'institutional', 2, 2, 1, 1, '2026-12-31', '77001'
     );
   `);
   return db;
@@ -199,7 +188,41 @@ describe("Cloudflare Access JWT verification", () => {
   });
 });
 
+const violation = (columns: CityRow): CityRow => ({ buildingid: "77001", violationstatus: "Open", ...columns });
+
+const CITY_ROWS = {
+  "vy5i-a666": [
+    {
+      lottery_id: "4401",
+      lottery_name: "Astoria Commons",
+      borough: "QN",
+      postcode: "11102",
+      unit_count: "42",
+      lottery_start_date: "2026-12-01T00:00:00.000",
+      lottery_end_date: "2027-02-01T00:00:00.000",
+      applied_income_ami_low: "20",
+      applied_income_ami_moderate: "22",
+    },
+  ],
+  "wvxf-dwi5": [violation({ class: "C" }), violation({ class: "B" }), violation({ class: "B" })],
+  "ygpa-z7cr": [
+    {
+      complaint_id: "1",
+      building_id: "77001",
+      major_category: "HEAT/HOT WATER",
+      received_date: "2026-11-15T00:00:00.000",
+    },
+  ],
+  "wz6d-d3jb": [{ building_id: "77001", infested_dwelling_unit_count: "1" }],
+  "bnx9-e6tj": [
+    { document_id: "2026121500001001", doc_type: "DEED", recorded_datetime: "2026-12-15T10:30:00.000" },
+    { document_id: "2026121500001002", doc_type: "MTGE", recorded_datetime: "2026-12-16T10:30:00.000" },
+  ],
+  "8h5j-fqxa": [{ document_id: "2026121500001001", borough: "1", block: "1000", lot: "7501" }],
+};
+
 function createMockUpstreamFetch(options: { failAcris?: boolean } = {}): typeof fetch {
+  const cityFetch = createFakeCityFetch(CITY_ROWS);
   return async (input) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
     if (url.includes("nychdc.com/find-re-rentals")) {
@@ -219,25 +242,6 @@ function createMockUpstreamFetch(options: { failAcris?: boolean } = {}): typeof 
       })}</script></body></html>`;
       return new Response(html, { status: 200, headers: { "content-type": "text/html" } });
     }
-    if (url.includes("vy5i-a666.json")) {
-      return new Response(
-        JSON.stringify([
-          {
-            lottery_id: "4401",
-            lottery_name: "Astoria Commons",
-            borough: "Queens",
-            postcode: "11102",
-            address: "25-10 30th Ave",
-            unit_count: "42",
-            lottery_start_date: "2026-12-01T00:00:00.000",
-            lottery_end_date: "2027-02-01T00:00:00.000",
-            low_income_units: "20",
-            moderate_income_units: "22",
-          },
-        ]),
-        { status: 200, headers: { "content-type": "application/json" } },
-      );
-    }
     if (url.includes("station_information.json")) {
       return new Response(
         JSON.stringify({
@@ -251,37 +255,70 @@ function createMockUpstreamFetch(options: { failAcris?: boolean } = {}): typeof 
         { status: 200, headers: { "content-type": "application/json" } },
       );
     }
-    if (url.includes("wvxf-dwi5.json")) {
+    if (options.failAcris && url.includes("bnx9-e6tj.json")) return new Response("Upstream 503", { status: 503 });
+    if (url.startsWith("https://data.cityofnewyork.us/")) return cityFetch(input);
+    if (url.includes("housinganywhere.com/s/New-York--United-States")) {
+      const html = `<html><script>window.__PRELOADED_CONFIG__ = {"typesense":{"host":"https://typesense.hainternal.dev","collection":"prod_listings","apiKey":"mock-public-key"}};</script></html>`;
+      return new Response(html, { status: 200, headers: { "content-type": "text/html" } });
+    }
+    if (url.includes("typesense.hainternal.dev/multi_search")) {
       return new Response(
-        JSON.stringify([
-          { bbl: "1010007501", class: "C", cnt: "3" },
-          { bbl: "1010007501", class: "B", cnt: "5" },
-        ]),
-        { status: 200, headers: { "content-type": "application/json" } },
-      );
-    }
-    if (url.includes("ygpa-z7cr.json")) {
-      return new Response(JSON.stringify([{ bbl: "1010007501", cnt: "4" }]), {
-        status: 200,
-        headers: { "content-type": "application/json" },
-      });
-    }
-    if (url.includes("wz6d-d3jb.json")) {
-      return new Response(JSON.stringify([{ bbl: "1010007501", infested_dwelling_unit_count: "1" }]), {
-        status: 200,
-        headers: { "content-type": "application/json" },
-      });
-    }
-    if (url.includes("bnx9-e6tj.json")) {
-      if (options.failAcris) return new Response("Upstream 503", { status: 503 });
-      return new Response(
-        JSON.stringify([{ document_id: "2026121500001001", recorded_datetime: "2026-12-15T10:30:00.000" }]),
-        { status: 200, headers: { "content-type": "application/json" } },
-      );
-    }
-    if (url.includes("8h5j-fqxa.json")) {
-      return new Response(
-        JSON.stringify([{ document_id: "2026121500001001", borough: "1", block: "1000", lot: "7501" }]),
+        JSON.stringify({
+          results: [
+            {
+              found: 2,
+              page: 1,
+              grouped_hits: [
+                {
+                  hits: [
+                    {
+                      document: {
+                        internalID: 2123643,
+                        propertyType: "APARTMENT",
+                        unitTypePath: "/room/ut1457726/us/Brooklyn/central-ave",
+                        street: "Central Ave",
+                        neighborhood: "Bushwick",
+                        city: "Brooklyn",
+                        utilities: "I",
+                        pricingValues: { flat: 1569, monthly: { "m-01": 1595 } },
+                        bookableDateFromStart: "0001-01-01T00:00:00Z",
+                        minimumStayMonths: 3,
+                        facility_bedroom_count: "1",
+                        facility_total_size: "650",
+                        advertiserFirstName: "Leo",
+                        landlordType: "rental-company",
+                        successfulMoveInsCount: 2,
+                      },
+                    },
+                  ],
+                },
+                {
+                  hits: [
+                    {
+                      document: {
+                        internalID: 2459619,
+                        propertyType: "STUDIO",
+                        unitTypePath: "/room/ut1760569/us/New-York-City/gold-street",
+                        street: "Gold Street",
+                        neighborhood: "Financial District",
+                        city: "New York City",
+                        utilities: "E",
+                        pricingValues: { flat: null, monthly: { "m-02": 2650, "m-03": 2790 } },
+                        bookableDateFromStart: "2027-02-01T00:00:00Z",
+                        minimumStayMonths: 6,
+                        facility_bedroom_count: "0",
+                        facility_total_size: "89825",
+                        advertiserFirstName: "Maya",
+                        landlordType: "private-landlord",
+                        successfulMoveInsCount: 0,
+                      },
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        }),
         { status: 200, headers: { "content-type": "application/json" } },
       );
     }
@@ -294,7 +331,7 @@ describe("Ingestion runner & /api/admin endpoints", () => {
   let env: AdminRouteEnv;
 
   beforeEach(() => {
-    db = createMigratedDb();
+    db = createDbWithOneBuilding();
     env = { DB: createSqliteD1Adapter(db) };
   });
 
@@ -329,8 +366,8 @@ describe("Ingestion runner & /api/admin endpoints", () => {
     db.exec(`
       INSERT INTO affordable_pathways (
         pathway_id, pathway_kind, project_name, open_now, waiting_list,
-        rent_min, rent_max, bed_sizes, retrieved_on
-      ) VALUES ('hc:4401', 'open-lottery', 'Old Name', 1, 0, 1450, 2600, '|1|2|', '2026-12-01');
+        address_raw, rent_min, rent_max, bed_sizes, retrieved_on
+      ) VALUES ('hc:4401', 'open-lottery', 'Old Name', 1, 0, '25-10 30th Ave', 1450, 2600, '|1|2|', '2026-12-01');
     `);
 
     const nowMs = Date.parse("2026-12-31T07:00:00Z");
@@ -338,7 +375,7 @@ describe("Ingestion runner & /api/admin endpoints", () => {
       fetchImpl: createMockUpstreamFetch(),
       nowMs,
     });
-    expect(runs).toHaveLength(5);
+    expect(runs).toHaveLength(6);
     expect(runs.every((r) => r.status === "succeeded")).toBe(true);
 
     // 1. NYCHDC re-rentals (must set open_now = 1 so /api/affordable surfaces them)
@@ -347,14 +384,19 @@ describe("Ingestion runner & /api/admin endpoints", () => {
       .get() as { project_name: string; open_now: number; borough: string };
     expect(nychdcRow).toEqual({ project_name: "Harlem River Towers", open_now: 1, borough: "Manhattan" });
 
-    // 2. Housing Connect lotteries (must preserve enriched rent_min/rent_max/bed_sizes)
+    // 2. Housing Connect lotteries (must read the city's unit counts, and preserve what the city does not publish)
     const hcRow = db
       .prepare(
-        "SELECT project_name, rent_min, rent_max, bed_sizes FROM affordable_pathways WHERE pathway_id = 'hc:4401'",
+        "SELECT project_name, borough, address_raw, eli_units, li_units, mi_units, rent_min, rent_max, bed_sizes FROM affordable_pathways WHERE pathway_id = 'hc:4401'",
       )
-      .get() as { project_name: string; rent_min: number; rent_max: number; bed_sizes: string };
+      .get();
     expect(hcRow).toEqual({
       project_name: "Astoria Commons",
+      borough: "Queens",
+      address_raw: "25-10 30th Ave",
+      eli_units: null,
+      li_units: 20,
+      mi_units: 22,
       rent_min: 1450,
       rent_max: 2600,
       bed_sizes: "|1|2|",
@@ -379,10 +421,10 @@ describe("Ingestion runner & /api/admin endpoints", () => {
       bedbug_infested_units: number;
     };
     expect(recordRow).toEqual({
-      open_violations_total: 8,
-      open_violations_b: 5,
-      open_violations_c: 3,
-      heat_complaints_12m: 4,
+      open_violations_total: 3,
+      open_violations_b: 2,
+      open_violations_c: 1,
+      heat_complaints_12m: 1,
       bedbug_infested_units: 1,
     });
 
@@ -396,7 +438,47 @@ describe("Ingestion runner & /api/admin endpoints", () => {
       .get() as { cursor_json: string };
     expect(JSON.parse(acrisCursor.cursor_json)).toEqual({ sinceTimestamp: "2026-12-15T10:30:00.000" });
 
-    // Running Cron 1 hour later must skip all 5 pipelines (next_due_at > now)
+    // 6. HousingAnywhere NYC (USD pricing, forward-dated availability, bogus sqft dropped)
+    const haImmediate = db
+      .prepare(
+        "SELECT borough, rent, beds, sqft, available_date, available_immediate, lister_role, availability_tier FROM listings WHERE listing_key = 'housinganywhere:2123643'",
+      )
+      .get() as Record<string, unknown>;
+    expect(haImmediate).toEqual({
+      borough: "Brooklyn",
+      rent: 1569,
+      beds: 1,
+      sqft: 650,
+      available_date: null,
+      available_immediate: 1,
+      lister_role: "manager",
+      availability_tier: "verified",
+    });
+    const haFuture = db
+      .prepare(
+        "SELECT borough, rent, beds, sqft, available_date, available_immediate, lister_role, availability_tier FROM listings WHERE listing_key = 'housinganywhere:2459619'",
+      )
+      .get() as Record<string, unknown>;
+    expect(haFuture).toEqual({
+      borough: "Manhattan",
+      rent: 2650,
+      beds: 0,
+      sqft: null,
+      available_date: "2027-02-01",
+      available_immediate: 0,
+      lister_role: "owner",
+      availability_tier: "claimed",
+    });
+    const haCursor = db
+      .prepare("SELECT cursor_json FROM ingestion_pipelines WHERE pipeline_id = 'housinganywhere-nyc'")
+      .get() as { cursor_json: string };
+    expect(JSON.parse(haCursor.cursor_json)).toEqual({ page: 1, totalFound: 2, totalPages: 1 });
+    const haSource = db
+      .prepare("SELECT record_count FROM data_sources WHERE source_id = 'pipeline:housinganywhere-nyc'")
+      .get() as { record_count: number };
+    expect(haSource.record_count).toBe(2);
+
+    // Running Cron 1 hour later must skip all 6 pipelines (next_due_at > now)
     const secondTick = await runDuePipelines(env.DB as D1Database, {
       fetchImpl: createMockUpstreamFetch(),
       nowMs: nowMs + 60 * 60 * 1000,
@@ -409,27 +491,27 @@ describe("Ingestion runner & /api/admin endpoints", () => {
       fetchImpl: createMockUpstreamFetch({ failAcris: true }),
       nowMs: Date.parse("2026-12-31T07:00:00Z"),
     });
-    expect(runs).toHaveLength(5);
+    expect(runs).toHaveLength(6);
     const failed = runs.filter((r) => r.status === "failed");
     const succeeded = runs.filter((r) => r.status === "succeeded");
     expect(failed.map((r) => r.pipelineId)).toEqual(["acris-recent-deeds"]);
-    expect(succeeded).toHaveLength(4);
+    expect(succeeded).toHaveLength(5);
 
     // GET /api/admin/overview
     const overviewReq = new Request("http://localhost:3000/api/admin/overview");
     const overviewRes = await handleAdminRoute(overviewReq, env);
     expect(overviewRes.status).toBe(200);
     const overview = (await overviewRes.json()) as AdminOverviewResponse;
-    expect(overview.summary.totalPipelines).toBe(5);
+    expect(overview.summary.totalPipelines).toBe(6);
     expect(overview.summary.failingPipelines).toBe(1);
-    expect(overview.sources.length).toBeGreaterThanOrEqual(4);
+    expect(overview.sources.length).toBeGreaterThanOrEqual(5);
 
     // GET /api/admin/pipelines
     const pipelinesReq = new Request("http://localhost:3000/api/admin/pipelines");
     const pipelinesRes = await handleAdminRoute(pipelinesReq, env);
     expect(pipelinesRes.status).toBe(200);
     const pipelinesBody = (await pipelinesRes.json()) as { pipelines: IngestionPipelineItem[] };
-    expect(pipelinesBody.pipelines).toHaveLength(5);
+    expect(pipelinesBody.pipelines).toHaveLength(6);
 
     // GET /api/admin/runs?pipeline_id=acris-recent-deeds&status=failed
     const runsReq = new Request(
@@ -459,5 +541,19 @@ describe("Ingestion runner & /api/admin endpoints", () => {
     expect(toggleRes.status).toBe(200);
     const toggled = (await toggleRes.json()) as { pipeline: IngestionPipelineItem };
     expect(toggled.pipeline.enabled).toBe(false);
+
+    // Missing __PRELOADED_CONFIG__ in HousingAnywhere bootstrap fails cleanly with 502 and stores error_message
+    const badHaReq = new Request("http://localhost:3000/api/admin/pipelines/housinganywhere-nyc/run", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ dryRun: false }),
+    });
+    const badHaRes = await handleAdminRoute(badHaReq, env, {
+      fetchImpl: async () => new Response("<html>No config</html>", { status: 200 }),
+    });
+    expect(badHaRes.status).toBe(502);
+    const badHaBody = (await badHaRes.json()) as { run: IngestionRunItem };
+    expect(badHaBody.run.status).toBe("failed");
+    expect(badHaBody.run.errorMessage).toContain("__PRELOADED_CONFIG__");
   });
 });
