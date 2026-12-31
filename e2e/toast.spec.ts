@@ -52,12 +52,13 @@ for (const [device, viewport] of Object.entries({
     const toast = page.getByRole("status").filter({ hasText: "Pipeline 0 synced 172,630 records." });
     await expect(toast).toBeInViewport({ ratio: 1 });
     const close = toast.getByRole("button", { name: "Close" });
-    await close.focus();
+    await close.hover();
     await expect(close.getByText("Close")).toBeInViewport({ ratio: 1 });
-    // On a phone the bar of pages is at the bottom, and the toast must not cover it.
-    const bar = await page.getByRole("navigation", { name: "Main pages, at the bottom" }).boundingBox();
-    const box = await toast.boundingBox();
-    if (bar && box && bar.y < viewport.height) expect(box.y + box.height).toBeLessThanOrEqual(bar.y);
+    if (device === "phone") {
+      const bar = await page.getByRole("navigation", { name: "Main pages, at the bottom" }).boundingBox();
+      const box = await toast.boundingBox();
+      expect((box?.y ?? 0) + (box?.height ?? 0), "the toast covers the bar of pages").toBeLessThanOrEqual(bar?.y ?? 0);
+    }
     await close.click();
     await expect(toast).toBeHidden();
   });
