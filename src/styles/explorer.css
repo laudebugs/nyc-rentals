@@ -711,6 +711,9 @@
 .manager-split .grid {
   width: 100%;
 }
+.manager-split .grid th:not(:first-child) {
+  width: 116px;
+}
 .manager-split .grid thead th {
   background: var(--paper);
 }
@@ -749,6 +752,7 @@
   }
 }
 .preview-head {
+  padding-top: 8px;
   display: flex;
   flex-wrap: wrap;
   gap: 4px 16px;
@@ -835,7 +839,7 @@
     display: none;
   }
   .preview-back {
-    margin-bottom: 14px;
+    margin: 14px 0;
   }
 }
 

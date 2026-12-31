@@ -4,6 +4,8 @@ import { Link } from "../../components/Link";
 import type { ApplicationPolicyItem, ManagerDetailResponse } from "../../shared/types";
 import { type MapView, writeMapView } from "../explorer/search";
 import { formatAddress } from "../lib/address";
+import { TermNote } from "../terms/TermNote";
+import { RENTING_TERMS } from "../terms/terms";
 import { ContactLinks } from "./ContactLinks";
 import { PinMap, type PlacedPin } from "./PinMap";
 
@@ -85,7 +87,10 @@ export function ManagerDetails({ detail, borough, headingLevel }: ManagerDetails
     <div className="page-split">
       <div className="manager-facts">
         <ContactLinks {...manager} />
-        <Heading>What they ask for</Heading>
+        <div className="label-row">
+          <Heading>What they ask for</Heading>
+          <TermNote about="Guarantors" terms={[RENTING_TERMS.guarantor]} />
+        </div>
         <div className="policy-facts">
           <FactList facts={policyFacts(manager)} />
         </div>
