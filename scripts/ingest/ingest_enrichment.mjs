@@ -14,10 +14,12 @@ import { assertAllowedSourceUrl, parseNoticeText } from "../recipes/run-recipe.m
 import { MIN_RESIDENTIAL_UNITS, normalizeBorough } from "./pluto_geo.mjs";
 import {
   getDefaultResearchDir,
+  parseIsoDate,
   parseOptionalInt,
   readJsonl,
   readJsonlIfExists,
   stableId,
+  subtractMonthsIso,
   writeSqlChunks,
 } from "./sql-helpers.mjs";
 
@@ -27,24 +29,6 @@ const DEFAULT_REFERENCE_DATE = "2026-12-31";
 function toOptionalSqlBool(value) {
   if (typeof value !== "boolean") return null;
   return value ? 1 : 0;
-}
-
-function parseIsoDate(raw) {
-  if (!raw) return null;
-  const match = String(raw)
-    .trim()
-    .match(/^(\d{4}-\d{2}-\d{2})/);
-  return match ? match[1] : null;
-}
-
-function subtractMonthsIso(referenceDate, months) {
-  const [year, month, day] = referenceDate.split("-").map(Number);
-  const totalMonths = year * 12 + (month - 1) - months;
-  const targetYear = Math.floor(totalMonths / 12);
-  const targetMonth = ((totalMonths % 12) + 12) % 12;
-  const daysInTargetMonth = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
-  const clampedDay = Math.min(day, daysInTargetMonth);
-  return new Date(Date.UTC(targetYear, targetMonth, clampedDay)).toISOString().slice(0, 10);
 }
 
 function assertHttpSourceUrl(rawUrl, context = "sourceUrl") {

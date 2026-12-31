@@ -3,14 +3,14 @@
 | Field | Value |
 |---|---|
 | ID | `R2c` |
-| Status | `ready` |
+| Status | `done` |
 | Plan | [nyc-rentals-app](../../plans/nyc-rentals-app.md), D9 |
 | Depends on | R3 |
 | ADRs | None |
 | Branch | `feat/r2c-building-record` |
 | PR title | `feat(data): ingest open violations, heat complaints and bedbug reports per building` |
 | Size | M |
-| PR | — |
+| PR | #12 |
 
 ## Goal
 
@@ -41,9 +41,9 @@ Load each building's open housing violations, heat and hot water complaints, and
 
 ## Steps
 
-- [ ] Add the migration.
-- [ ] Load the three sources in batches, joining violations by HPD building ID first and by borough, block and lot where the ID finds nothing.
-- [ ] Add fixture tests and check totals against local D1.
+- [x] Add the migration.
+- [x] Load the three sources in batches, joining violations by HPD building ID first and by borough, block and lot where the ID finds nothing.
+- [x] Add fixture tests and check totals against local D1.
 
 ## Edge cases (must be covered)
 
@@ -80,10 +80,16 @@ make test
 
 ## Definition of done
 
-- [ ] Claimed: first commit moved this file `ready/` -> `ongoing/`
-- [ ] Follows the applicable guidelines
-- [ ] `/code-review` run per `AGENTS.md`; findings and fixes in commit messages
-- [ ] If code changed: `write-readable-code` readability review run; findings fixed or explained
-- [ ] `/writing-review` run on any prose
-- [ ] `make check` and `make test` green
-- [ ] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+- [x] Claimed: first commit moved this file `ready/` -> `ongoing/`
+- [x] Follows the applicable guidelines
+- [x] `/code-review` run per `AGENTS.md`; findings and fixes in commit messages
+- [x] If code changed: `write-readable-code` readability review run; findings fixed or explained
+- [x] `/writing-review` run on any prose
+- [x] `make check` and `make test` green
+- [x] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+
+## Implementation Record
+
+- **PR:** #12 (`feat/r2c-building-record`)
+- **Delivered:** `migrations/0004_building_record.sql` (`building_record`, `entity_violation_rates`), `scripts/ingest/ingest_building_record.mjs` (batch Socrata loader with `$order=:id` and truncation guard, HPD-building-ID-first + borough/block/lot fallback join with deduplication, registered `0` vs. unregistered `NULL` semantics, bedbug `filing_year` preservation, and registered-only managing-agent violation rates per 100 units), shared `parseIsoDate`/`subtractMonthsIso` in `scripts/ingest/sql-helpers.mjs`, and 10 unit tests in `test/ingest/ingest_building_record.test.mjs`. No top-level path changed in `docs/agents/layout.md`.
+- **Verification:** Local D1 migrations `0001`–`0004` applied cleanly; `make check` and 126/126 Vitest tests passing.

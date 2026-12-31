@@ -16,6 +16,23 @@ export function parseOptionalInt(value) {
   return Number.isFinite(num) ? Math.round(num) : null;
 }
 
+export function parseIsoDate(raw) {
+  if (!raw) return null;
+  const match = String(raw)
+    .trim()
+    .match(/^(\d{4}-\d{2}-\d{2})/);
+  return match ? match[1] : null;
+}
+
+export function subtractMonthsIso(referenceDate, months) {
+  const [year, month, day] = referenceDate.split("-").map(Number);
+  const totalMonths = year * 12 + (month - 1) - months;
+  const targetYear = Math.floor(totalMonths / 12);
+  const targetMonth = ((totalMonths % 12) + 12) % 12;
+  const daysInTargetMonth = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(targetYear, targetMonth, Math.min(day, daysInTargetMonth))).toISOString().slice(0, 10);
+}
+
 export async function readJsonlIfExists(filePath) {
   if (!existsSync(filePath)) return [];
   const rows = [];
