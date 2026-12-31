@@ -32,6 +32,7 @@ import { OWNERSHIP_TERMS, RENTING_TERMS } from "../terms/terms";
 import { BuildingContact } from "./BuildingContact";
 import { BuildingHomes } from "./BuildingHomes";
 import { BuildingRents } from "./BuildingRents";
+import { SaveBuilding } from "./SaveBuilding";
 
 const OTHER_TRANSIT: Readonly<Record<string, string>> = {
   bus: "Bus",
@@ -67,6 +68,7 @@ function BuildingHead({ detail }: DetailProps) {
           Most homes in a {ownership.toLowerCase()} have their own owner, and a board may approve you.
         </p>
       )}
+      <SaveBuilding building={{ ...building, address: formatAddress(building.address) }} />
       {amenities.length > 0 && <p>{amenities.map(formatCapitals).join(", ")}</p>}
       {applicationPolicy?.accessibilityUrl && (
         <Link href={applicationPolicy.accessibilityUrl}>The manager’s accessibility page</Link>

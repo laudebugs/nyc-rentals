@@ -193,7 +193,7 @@ async function fetchBuildingDetailRows(db: D1Database, bbl: string, { borough, z
     .first<Record<string, unknown>>();
   const listingsQuery = db
     .prepare(
-      "SELECT * FROM listings WHERE COALESCE(billing_bbl, bbl) = ? AND geo_valid = 1 ORDER BY status ASC, rent ASC",
+      "SELECT * FROM listings WHERE COALESCE(billing_bbl, bbl) = ? AND geo_valid = 1 AND status = 'active' ORDER BY rent ASC",
     )
     .bind(bbl)
     .all<Record<string, unknown>>();

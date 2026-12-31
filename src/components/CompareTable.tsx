@@ -1,20 +1,26 @@
+import type { ReactNode } from "react";
 import { FactValue } from "./FactList";
 import { Icon, type IconName } from "./Icon";
 import { Tag } from "./Tag";
 
 interface CompareRow {
   label: string;
-  icon: IconName;
+  icon?: IconName;
   /** One value for each home, in order. Null means that nobody stated it. */
-  values: readonly (string | null)[];
+  values: readonly ReactNode[];
   /** The place of the best value, with the word that says why, such as "Lowest". */
   best?: { index: number; label: string };
+}
+
+interface ComparedColumn {
+  id: string;
+  heading: ReactNode;
 }
 
 interface CompareTableProps {
   label: string;
   /** Up to four homes. */
-  homes: readonly string[];
+  homes: readonly ComparedColumn[];
   rows: readonly CompareRow[];
 }
 
@@ -29,8 +35,8 @@ export function CompareTable({ label, homes, rows }: CompareTableProps) {
               <span className="sr">Fact</span>
             </th>
             {homes.map((home) => (
-              <th key={home} scope="col">
-                {home}
+              <th key={home.id} scope="col">
+                {home.heading}
               </th>
             ))}
           </tr>
@@ -40,13 +46,13 @@ export function CompareTable({ label, homes, rows }: CompareTableProps) {
             <tr key={row.label}>
               <th scope="row">
                 <span>
-                  <Icon name={row.icon} />
+                  {row.icon && <Icon name={row.icon} />}
                   {row.label}
                 </span>
               </th>
               {homes.map((home, index) => (
-                <td key={home}>
-                  <FactValue value={row.values[index] ?? null} />{" "}
+                <td key={home.id}>
+                  {row.values[index] ?? <FactValue value={null} />}{" "}
                   {row.best?.index === index && <Tag kind="accent">{row.best.label}</Tag>}
                 </td>
               ))}

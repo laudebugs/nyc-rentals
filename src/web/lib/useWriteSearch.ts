@@ -7,7 +7,7 @@ import { useCallback } from "react";
  * the Back button. Text typed just before the person left the page is dropped, or it would bring them back.
  */
 export function useWriteSearch<Search extends object>(
-  path: "/" | "/affordable" | "/managers",
+  path: "/" | "/affordable" | "/managers" | "/saved",
   read: (raw: Record<string, unknown>) => Search,
   isNewStep: (last: Search, next: Search) => boolean = () => false,
 ) {
