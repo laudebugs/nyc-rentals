@@ -84,4 +84,5 @@ Measured on 2026-12-31:
 
 - **A slow day at the city.** Each request may take three minutes. A run that fails is not marked as done, so the next day's cron starts it again. All city rows arrive before the first write, so a failed download changes nothing. A dataset that is empty, or holds less than half of what the table holds, counts as a failure too. A smaller gap would go unnoticed until the next run.
 - **Growth.** The heap grows with the number of buildings, not with the number of city rows.
+- **Managers' violation rates.** `entity_violation_rates` comes from the same counts, but only the importer fills it, so it falls behind the buildings.
 - **Not proved on Cloudflare.** The measurements come from a laptop. The first cron run after the merge shows the real duration on `/admin`.

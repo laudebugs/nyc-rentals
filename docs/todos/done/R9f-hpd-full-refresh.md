@@ -3,14 +3,14 @@
 | Field | Value |
 |---|---|
 | ID | `R9f` |
-| Status | `ongoing` |
+| Status | `done` |
 | Plan | [hpd-full-refresh](../../plans/hpd-full-refresh.md), D1 to D3 |
 | Depends on | R9c |
 | ADRs | [0004](../../decisions/0004-cloudflare-cron-and-access-admin.md) |
 | Branch | `feat/r9f-hpd-full-refresh` |
 | PR title | `feat(ingest): refresh every building's hpd record each day` |
-| Size | M |
-| PR | — |
+| Size | L |
+| PR | #32 |
 
 ## Goal
 
@@ -86,9 +86,25 @@ make test
 ## Definition of done
 
 - [x] Claimed: the first commit adds this file in `ongoing/`
-- [ ] Follows the applicable guidelines
-- [ ] `/code-review` run per `AGENTS.md`; findings and fixes in commit messages
-- [ ] If code changed: `write-readable-code` readability review run; findings fixed or explained
-- [ ] `/writing-review` run on any prose
-- [ ] `make check` and `make test` green
-- [ ] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+- [x] Follows the applicable guidelines
+- [x] `/code-review` run per `AGENTS.md`; findings and fixes in commit messages
+- [x] If code changed: `write-readable-code` readability review run; findings fixed or explained
+- [x] `/writing-review` run on any prose
+- [x] `make check` and `make test` green
+- [x] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+
+## Implementation Record
+
+Dated 2026-12-31.
+
+- **PR:** #32 (`feat/r9f-hpd-full-refresh`)
+- **Built:** one run asks for each city dataset once, as a CSV file, and handles its rows while they arrive. It writes the counts where they changed, and the dates for all 172,630 buildings.
+- **Changed on the way:** the first version read JSON pages. It gave the right values, but it took five minutes and 111 MB of heap.
+- **Schedule:** a daily pipeline was due 24 hours after its run ended, so it ran every other day. It is now due 23 hours after its run started, and a manual run does not move that. This holds for every pipeline.
+- **Safety:** a run writes nothing when a dataset is empty, cut off in a line, or holds less than half of the stored total.
+- **Verification:** `make check` and `make test` pass. The pipeline ran on live city data in Cloudflare's local runtime, against a scratch database with spoiled rows. It took 112 seconds, and every row equals the importer's. A replay of the same data with the final code, in a heap of 72 MB, gave the same result.
+- **Reviews:** one for correctness and one for readability, then a lighter one of the fixes.
+- **Not covered:**
+  - The pipeline has not run on Cloudflare. The first run is at 07:00 UTC after the merge.
+  - `/admin` still says "resumable batch sync". That text is in the database, so it needs a migration.
+  - `entity_violation_rates` comes from the same counts, and only the importer fills it. The managers' rates now fall behind the buildings.
