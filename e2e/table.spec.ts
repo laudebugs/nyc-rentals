@@ -17,6 +17,8 @@ test.describe("on a wide screen", () => {
     expect(rents).toEqual([...rents].sort((a, b) => a - b));
     await page.getByRole("button", { name: /^Size/ }).click({ modifiers: ["Shift"] });
     await expect(page.locator("th[aria-sort]")).toHaveCount(2);
+    // The first column leads, so the rents stay in order.
+    expect(amounts(await cellTexts(page, RENT_COLUMN))).toEqual(rents);
   });
 
   test("searches, filters and clears", async ({ page }) => {
@@ -24,9 +26,10 @@ test.describe("on a wide screen", () => {
     await expect(page.getByRole("status").filter({ hasText: / of \d+$/ })).not.toHaveText(/of 72$/);
     await page.getByRole("button", { name: /^Rent: / }).click();
     await page.getByRole("textbox", { name: "To", exact: true }).fill("4k");
+    // Closing at once must not lose what was typed.
+    await page.keyboard.press("Escape");
     await expect(page.getByText("Up to $4,000").first()).toBeVisible();
     for (const rent of amounts(await cellTexts(page, RENT_COLUMN))) expect(rent).toBeLessThanOrEqual(4000);
-    await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Clear all" }).first().click();
     await expect(page.getByText("1 to 12 of 72")).toBeVisible();
     await expect(page.getByLabel("Search these homes")).toBeFocused();
@@ -56,7 +59,12 @@ test.describe("on a wide screen", () => {
     await page.getByRole("button", { name: "Columns" }).click();
     await page.getByRole("checkbox", { name: "Rent" }).uncheck();
     await expect(page.getByRole("columnheader", { name: "Rent" })).toHaveCount(0);
-    await page.getByRole("button", { name: "Move Area right" }).click();
+    // Once past the hidden Rent column, and once past Area.
+    await page.getByRole("button", { name: "Move Size left" }).click();
+    await page.getByRole("button", { name: "Move Size left" }).click();
+    await expect(page.getByRole("columnheader").nth(2)).toHaveText("Size");
+    // It is as far left as it goes, so its other button takes the keyboard.
+    await expect(page.getByRole("button", { name: "Move Size right" })).toBeFocused();
     await page.getByRole("button", { name: "Back to the first layout" }).click();
     await expect(page.getByRole("columnheader", { name: "Rent" })).toHaveCount(1);
     await page.keyboard.press("Escape");
@@ -78,5 +86,7 @@ test("on a phone, rows are short entries with the same filters", async ({ page }
   await page.getByRole("combobox", { name: /^Area/ }).click();
   await page.getByRole("option", { name: /Chelsea/ }).click();
   await page.keyboard.press("Escape");
-  await expect(page.locator(".entry").first()).toContainText("Chelsea");
+  const entries = page.locator(".entry");
+  await expect(entries.first()).toContainText("Chelsea");
+  await expect(entries.filter({ hasNotText: "Chelsea" })).toHaveCount(0);
 });

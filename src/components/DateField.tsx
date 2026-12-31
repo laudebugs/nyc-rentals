@@ -1,6 +1,6 @@
 import { type KeyboardEvent, useId, useState } from "react";
 import { addDays, addMonths, type Day, formatDay, formatMonth, weeksOfMonth } from "../lib/days";
-import { focusNext } from "./focus-next";
+import { focusNext, keepFocus } from "./focus-next";
 import { Icon } from "./Icon";
 import { IconButton } from "./IconButton";
 import { usePopup } from "./usePopup";
@@ -100,7 +100,10 @@ function Calendar({ value, earliest, today, onPick }: CalendarProps) {
           icon="left"
           kind="quiet"
           disabled={isFirstMonth}
-          onClick={() => setMonth(addMonths(month, -1))}
+          onClick={(event) => {
+            setMonth(addMonths(month, -1));
+            keepFocus(event.currentTarget);
+          }}
         />
         <span className="strong" aria-live="polite">
           {formatMonth(month)}

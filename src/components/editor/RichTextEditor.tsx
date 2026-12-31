@@ -91,6 +91,11 @@ export function RichTextEditor({
     setOpenFactId(null);
     editor.commands.focus();
   };
+  const fillIn = (id: string) => {
+    // The keyboard goes back to the letter afterwards, which the plain text hides.
+    setIsPlain(false);
+    setOpenFactId(id);
+  };
   const isTooLong = status.plainText.length > mostCharacters;
   const isBlank = status.plainText.trim() === "";
   const [firstMissing] = status.missingIds;
@@ -151,7 +156,7 @@ export function RichTextEditor({
           {approveLabel}
         </Button>
         {firstMissing !== undefined && (
-          <Button kind="text" icon="warn" className="warn" onClick={() => setOpenFactId(firstMissing)}>
+          <Button kind="text" icon="warn" className="warn" onClick={() => fillIn(firstMissing)}>
             {missingCount} {missingCount === 1 ? "fact" : "facts"} to fill in
           </Button>
         )}

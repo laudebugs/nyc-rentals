@@ -1,5 +1,4 @@
-import { useRef } from "react";
-import { focusNext } from "./focus-next";
+import { keepFocus } from "./focus-next";
 import { IconButton } from "./IconButton";
 
 interface PagerProps {
@@ -11,14 +10,12 @@ interface PagerProps {
 }
 
 export function Pager({ label, page, pageCount, onChange }: PagerProps) {
-  const pagerRef = useRef<HTMLElement>(null);
   const turnTo = (nextPage: number, button: HTMLButtonElement) => {
     onChange(nextPage);
-    // The button switches itself off on the first and last page, so the keyboard moves to its neighbour.
-    focusNext(() => (button.disabled ? pagerRef.current?.querySelector("button:not([disabled])") : button));
+    keepFocus(button);
   };
   return (
-    <nav aria-label={label} className="pager" ref={pagerRef}>
+    <nav aria-label={label} className="pager">
       <IconButton
         label="Page before"
         icon="left"

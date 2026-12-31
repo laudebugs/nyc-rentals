@@ -6,6 +6,7 @@ import { focusNext } from "../focus-next";
 import { MultiSelect } from "../MultiSelect";
 import { SearchBox } from "../SearchBox";
 import { Select } from "../Select";
+import { useApplyAfterPause } from "../useApplyAfterPause";
 import { ColumnMenu } from "./ColumnMenu";
 import { RentFilter, rangeText } from "./RentFilter";
 import type { AmountRange, CellValue, DataColumn, DataTableModel, SortOrder } from "./table-model";
@@ -87,12 +88,11 @@ export function TableToolbar<Row extends object>(props: TableToolbarProps<Row>) 
   return (
     <>
       <div className="tb-bar">
-        <SearchBox
-          frameClass="search"
-          aria-label={props.searchLabel}
+        <TableSearch
+          label={props.searchLabel}
           placeholder={props.searchPlaceholder}
-          value={table.state.globalFilter ?? ""}
-          onChange={(words) => table.setGlobalFilter(words)}
+          words={table.state.globalFilter ?? ""}
+          onSearch={(words) => table.setGlobalFilter(words)}
         />
         <Button
           className="phone-only"
@@ -133,6 +133,37 @@ export function TableToolbar<Row extends object>(props: TableToolbarProps<Row>) 
         </FilterTokens>
       )}
     </>
+  );
+}
+
+interface TableSearchProps {
+  label: string;
+  placeholder: string;
+  /** The words that the rows are searched for now. */
+  words: string;
+  onSearch: (words: string) => void;
+}
+
+function TableSearch({ label, placeholder, words, onSearch }: TableSearchProps) {
+  // The words as typed, until the search has them.
+  const [typed, setTyped] = useState<string | null>(null);
+  const { applyLater, flush } = useApplyAfterPause((newWords: string) => {
+    onSearch(newWords);
+    setTyped(null);
+  });
+  return (
+    <SearchBox
+      frameClass="search"
+      aria-label={label}
+      placeholder={placeholder}
+      value={typed ?? words}
+      onChange={(newWords) => {
+        setTyped(newWords);
+        applyLater(newWords);
+        if (newWords === "") flush();
+      }}
+      onBlur={flush}
+    />
   );
 }
 

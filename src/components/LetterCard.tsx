@@ -1,4 +1,6 @@
+import { useRef } from "react";
 import { Button } from "./Button";
+import { focusNext } from "./focus-next";
 import { Tag } from "./Tag";
 
 interface LetterCardProps {
@@ -15,25 +17,43 @@ interface LetterCardProps {
 
 /** A letter that goes out only after the person approves it. */
 export function LetterCard({ kicker, home, preview, isApproved, onApprove, onEdit, onUndo }: LetterCardProps) {
+  const actionsRef = useRef<HTMLDivElement>(null);
+  // Never the button that sends: a second press by mistake must not approve the letter again.
+  const focusLastButton = () => focusNext(() => [...(actionsRef.current?.querySelectorAll("button") ?? [])].at(-1));
   return (
     <article className="card letter">
       <p className="note">{kicker}</p>
       <h3>{home}</h3>
       <p>{preview}</p>
-      <div className="actions" aria-live="polite">
+      <div className="actions" ref={actionsRef} aria-live="polite">
         {isApproved ? (
           <>
             <Tag kind="ok">Approved. It goes out in a minute.</Tag>
-            <Button kind="text" onClick={onUndo}>
+            <Button
+              key="undo"
+              kind="text"
+              onClick={() => {
+                onUndo();
+                focusLastButton();
+              }}
+            >
               Undo
             </Button>
           </>
         ) : (
           <>
-            <Button kind="main" icon="send" onClick={onApprove}>
+            <Button
+              key="approve"
+              kind="main"
+              icon="send"
+              onClick={() => {
+                onApprove();
+                focusLastButton();
+              }}
+            >
               Approve and send
             </Button>
-            <Button icon="edit" onClick={onEdit}>
+            <Button key="edit" icon="edit" onClick={onEdit}>
               Change it
             </Button>
           </>

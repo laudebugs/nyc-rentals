@@ -1,13 +1,11 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { formatUsd, readRent } from "../../lib/money";
 import { FieldMessage } from "../FieldMessage";
 import { Icon } from "../Icon";
 import { TextField } from "../TextField";
+import { useApplyAfterPause } from "../useApplyAfterPause";
 import { usePopup } from "../usePopup";
 import type { AmountRange } from "./table-model";
-
-/** Typed text applies once typing pauses. */
-const PAUSE_MS = 300;
 
 export function rangeText([low, high]: AmountRange, noFilterText: string): string {
   if (low !== null && high !== null) return `${formatUsd(low)} to ${formatUsd(high)}`;
@@ -52,25 +50,37 @@ export function RentFilter({ label, value, onChange, noFilterText }: RentFilterP
 function RentPanel({ label, value, onChange }: Omit<RentFilterProps, "noFilterText">) {
   const [lowText, setLowText] = useState(toText(value[0]));
   const [highText, setHighText] = useState(toText(value[1]));
-  const range = readRange(lowText, highText);
-  const low = range?.[0] ?? null;
-  const high = range?.[1] ?? null;
-  const isNew = range !== null && (low !== value[0] || high !== value[1]);
+  const { applyLater, cancel } = useApplyAfterPause(onChange);
+  const isWrong = readRange(lowText, highText) === null;
 
-  useEffect(() => {
-    if (!isNew) return;
-    const timer = setTimeout(() => onChange([low, high]), PAUSE_MS);
-    return () => clearTimeout(timer);
-  }, [isNew, low, high, onChange]);
+  const type = (nextLow: string, nextHigh: string) => {
+    setLowText(nextLow);
+    setHighText(nextHigh);
+    const range = readRange(nextLow, nextHigh);
+    if (range) applyLater(range);
+    else cancel();
+  };
 
   return (
     <div className="float rent-panel" role="dialog" aria-label={label}>
       <div className="two-fields">
-        <TextField label="From" inputMode="decimal" placeholder="Any" value={lowText} onChange={setLowText} />
-        <TextField label="To" inputMode="decimal" placeholder="Any" value={highText} onChange={setHighText} />
+        <TextField
+          label="From"
+          inputMode="decimal"
+          placeholder="Any"
+          value={lowText}
+          onChange={(text) => type(text, highText)}
+        />
+        <TextField
+          label="To"
+          inputMode="decimal"
+          placeholder="Any"
+          value={highText}
+          onChange={(text) => type(lowText, text)}
+        />
       </div>
       <div role="status">
-        {range === null && <FieldMessage kind="wrong">Write two rents, the lower one first.</FieldMessage>}
+        {isWrong && <FieldMessage kind="wrong">Write two rents, the lower one first.</FieldMessage>}
       </div>
     </div>
   );

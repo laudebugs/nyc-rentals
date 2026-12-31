@@ -27,11 +27,15 @@ export function NoteField({ label, value, onChange, mostCharacters, placeholder 
         aria-invalid={isOver || undefined}
         onChange={(event) => onChange(event.target.value)}
       />
-      <div id={`${id}-message`} aria-live="polite">
+      <div id={`${id}-message`}>
         <FieldMessage kind={isOver ? "wrong" : "help"}>
           {isOver ? `${-left} characters too many` : `${left} characters left`}
         </FieldMessage>
       </div>
+      {/* The count changes with every letter, so only going over the limit is read out. */}
+      <span className="sr" role="status">
+        {isOver && "This note is too long"}
+      </span>
     </div>
   );
 }

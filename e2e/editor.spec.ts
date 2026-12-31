@@ -21,20 +21,23 @@ test("a letter can be approved only once every fact is filled in", async ({ page
   await expect(page.getByText(/^Approved, with \d+ characters\.$/)).toBeVisible();
 });
 
-test("a changed fact stays changed after Undo brings an old one back", async ({ page }) => {
+test("Undo brings a deleted letter back with today's facts, not the old ones", async ({ page }) => {
   const letter = letterOf(page);
-  await letter.locator("[data-fact=rent]").click();
-  const field = page.getByRole("textbox", { name: "Rent", exact: true });
-  await expect(field).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(letter).toBeFocused();
+  await letter.click();
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.press("Delete");
-  await expect(approveOf(page)).toBeDisabled();
-  await page.keyboard.press("ControlOrMeta+z");
+  await page.getByRole("combobox", { name: /^Facts/ }).click();
+  await page.getByRole("option", { name: /^Rent/ }).click();
   await letter.locator("[data-fact=rent]").click();
+  const field = page.getByRole("textbox", { name: "Rent", exact: true });
   await field.fill("$4,400 a month");
   await field.press("Enter");
+  await expect(letter).toHaveText(/^\$4,400 a month/);
+  await expect(letter).toBeFocused();
+  await expect(async () => {
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(letter).toContainText("I saw your listing", { timeout: 100 });
+  }).toPass();
   await expect(letter).toContainText("at $4,400 a month.");
 });
 

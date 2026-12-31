@@ -1,10 +1,11 @@
 import type { Editor } from "@tiptap/react";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useCallback, useRef, useState } from "react";
 import { readLink } from "../../lib/links";
 import { Button } from "../Button";
 import { Icon } from "../Icon";
 import { TextField } from "../TextField";
 import { Tooltip } from "../Tooltip";
+import { useOutsidePress } from "../useOutsidePress";
 import type { ToolProps } from "./tool-props";
 import { useFocusAfterClick } from "./useFocusAfterClick";
 
@@ -19,14 +20,8 @@ interface LinkToolProps {
 /** Adds, changes and removes a link. */
 export function LinkTool({ editor, isLink, isOpen, onOpenChange, toolProps }: LinkToolProps) {
   const boxRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!isOpen) return;
-    const onMouseDown = (event: MouseEvent) => {
-      if (event.target instanceof Node && !boxRef.current?.contains(event.target)) onOpenChange(false);
-    };
-    document.addEventListener("mousedown", onMouseDown);
-    return () => document.removeEventListener("mousedown", onMouseDown);
-  }, [isOpen, onOpenChange]);
+  const close = useCallback(() => onOpenChange(false), [onOpenChange]);
+  useOutsidePress(boxRef, isOpen, close);
 
   const closeToLetter = () => {
     onOpenChange(false);

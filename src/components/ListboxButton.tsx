@@ -1,8 +1,9 @@
-import { type ComponentPropsWithoutRef, useId } from "react";
+import { type ComponentPropsWithoutRef, useId, useRef } from "react";
 import { Icon, type IconName } from "./Icon";
 import { OptionList } from "./OptionList";
 import { useHydrated } from "./useHydrated";
 import { type Choice, useListbox } from "./useListbox";
+import { useOutsidePress } from "./useOutsidePress";
 
 export interface ListboxLook {
   /** Shown above the control. Without it the label is only read out. */
@@ -49,6 +50,8 @@ export function ListboxButton<Value extends string | number>({
   const isHydrated = useHydrated();
   const isChosen = (value: Value) => chosen.includes(value);
   const listbox = useListbox({ choices, isChosen, onPick, staysOpen: isMultiple });
+  const boxRef = useRef<HTMLDivElement>(null);
+  useOutsidePress(boxRef, listbox.isOpen, listbox.close);
   // A label of its own would hide the words on the button from screen readers, so the name holds both.
   const buttonName = hasVisibleLabel
     ? { "aria-labelledby": `${id}-label ${id}-text` }
@@ -56,7 +59,7 @@ export function ListboxButton<Value extends string | number>({
   const selectName = hasVisibleLabel ? { "aria-labelledby": `${id}-label` } : { "aria-label": label };
 
   const control = isHydrated ? (
-    <div className={`pop ${hasVisibleLabel ? "" : className}`}>
+    <div className={`pop ${hasVisibleLabel ? "" : className}`} ref={boxRef}>
       <button
         type="button"
         role="combobox"

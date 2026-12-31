@@ -1,4 +1,5 @@
-import { type FocusEvent, type KeyboardEvent, type RefObject, useEffect, useRef, useState } from "react";
+import { type FocusEvent, type KeyboardEvent, type RefObject, useCallback, useRef, useState } from "react";
+import { useOutsidePress } from "./useOutsidePress";
 
 interface Popup {
   isOpen: boolean;
@@ -18,24 +19,21 @@ interface Popup {
 export function usePopup(): Popup {
   const [isOpen, setIsOpen] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
-  const close = () => setIsOpen(false);
+  const close = useCallback(() => setIsOpen(false), []);
+  useOutsidePress(boxRef, isOpen, close);
+  const focusButton = () => boxRef.current?.querySelector("button")?.focus();
   const closeToButton = () => {
     close();
-    boxRef.current?.querySelector("button")?.focus();
+    focusButton();
   };
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const onMouseDown = (event: MouseEvent) => {
-      if (event.target instanceof Node && !boxRef.current?.contains(event.target)) setIsOpen(false);
-    };
-    document.addEventListener("mousedown", onMouseDown);
-    return () => document.removeEventListener("mousedown", onMouseDown);
-  }, [isOpen]);
 
   return {
     isOpen,
-    toggle: () => setIsOpen(!isOpen),
+    toggle: () => {
+      // Safari does not focus a button on click, and Escape needs the focus inside the box.
+      focusButton();
+      setIsOpen(!isOpen);
+    },
     close,
     closeToButton,
     boxProps: {

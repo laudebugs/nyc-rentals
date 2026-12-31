@@ -7,6 +7,8 @@ test("a select works by keyboard and gives the focus back", async ({ page }) => 
   await order.focus();
   await page.keyboard.press("ArrowDown");
   await expect(page.getByRole("option", { name: "Newest first" })).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("m");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "auto");
   await page.keyboard.press("o");
   await page.keyboard.press("Enter");
   await expect(order).toHaveText("Opens soonest");
@@ -32,6 +34,9 @@ test("a list of several stays open while the person picks", async ({ page }) => 
 test("search, calendar and rent read what a person enters", async ({ page }) => {
   await openGroup(page, "fields");
   const search = page.getByRole("combobox", { name: "Find a place" });
+  await search.fill("2");
+  await search.press("Enter");
+  await expect(search).toHaveValue("2");
   await search.fill("250 w");
   await search.press("Enter");
   await expect(search).toHaveValue(/^250 W/);
@@ -81,27 +86,34 @@ test("menus and dialogs close by keyboard and give the focus back", async ({ pag
   await expect(remove).toBeFocused();
 });
 
-test("the theme changes at once and is there in the next first paint", async ({ page, request }) => {
+test("the theme changes at once and is there in the next first paint", async ({ page }) => {
   await openGroup(page, "foundations");
   await page.getByRole("button", { name: "Dark" }).first().click();
   await page.getByRole("button", { name: "More contrast" }).first().click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  const reply = await request.get("/components", { headers: { cookie: "theme=dark.more" } });
+  // This request carries the cookie that the page has just saved.
+  const reply = await page.request.get("/components");
   expect(await reply.text()).toMatch(/<html[^>]*data-theme="dark"[^>]*data-contrast="more"/);
   await page.keyboard.press("m");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "auto");
 });
 
-test("the focus frame keeps the same gap on every control", async ({ page }) => {
+test("every button and link gets the same focus frame, with the same gap", async ({ page }) => {
   await openGroup(page, "actions");
-  const main = page.locator("main");
-  await main.getByRole("button").first().focus();
-  await page.keyboard.press("Tab");
-  const frame = await page.evaluate(() => {
-    const style = getComputedStyle(document.activeElement ?? document.body);
-    return [style.outlineStyle, style.outlineWidth, style.outlineOffset];
-  });
-  expect(frame).toEqual(["solid", "2px", "2px"]);
+  await page.locator("main").getByRole("button").first().focus();
+  const frames: string[] = [];
+  for (let stop = 0; stop < 30; stop += 1) {
+    await page.keyboard.press("Tab");
+    const frame = await page.evaluate(() => {
+      const { activeElement } = document;
+      if (!activeElement?.closest("main")) return null;
+      const { outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(activeElement);
+      return `${outlineStyle} ${outlineWidth} ${outlineOffset}`;
+    });
+    if (frame) frames.push(frame);
+  }
+  expect(frames.length).toBeGreaterThan(20);
+  expect(new Set(frames)).toEqual(new Set(["solid 2px 2px"]));
 });
 
 test.describe("without scripts", () => {

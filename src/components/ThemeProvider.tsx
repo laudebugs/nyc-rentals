@@ -14,8 +14,10 @@ export function useTheme(): ThemeControls {
   return theme;
 }
 
-const isTyping = (target: EventTarget | null) =>
-  target instanceof HTMLElement && (target.isContentEditable || target.matches("input, textarea, select"));
+/** Whether a letter means something to the element that has the keyboard. */
+const takesLetters = (target: EventTarget | null) =>
+  target instanceof HTMLElement &&
+  (target.isContentEditable || target.closest("input, textarea, select, [role=menu]") !== null);
 
 /** Draws the `<html>` element, so the first paint from the server already has the reader's theme. */
 export function ThemeProvider({ initialTheme, children }: { initialTheme: Theme; children: ReactNode }) {
@@ -30,7 +32,10 @@ export function ThemeProvider({ initialTheme, children }: { initialTheme: Theme;
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const hasModifier = event.metaKey || event.ctrlKey || event.altKey;
-      if (event.key.toLowerCase() !== "m" || hasModifier || isTyping(event.target)) return;
+      // An open list jumps to a letter, and says so by preventing the default.
+      if (hasModifier || event.repeat || event.defaultPrevented || takesLetters(event.target)) return;
+      // A browser that fills in a form sends key events without a key.
+      if (event.key?.toLowerCase() !== "m") return;
       const next = LOOKS[(LOOKS.indexOf(theme.look) + 1) % LOOKS.length] ?? "auto";
       change({ ...theme, look: next });
     };

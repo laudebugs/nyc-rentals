@@ -1,4 +1,4 @@
-import type { KeyboardEvent } from "react";
+import { type KeyboardEvent, useEffect, useRef } from "react";
 import { Icon, type IconName } from "./Icon";
 import { IconButton } from "./IconButton";
 import { usePopup } from "./usePopup";
@@ -37,6 +37,10 @@ function moveBetweenItems(event: KeyboardEvent<HTMLDivElement>) {
 /** A short list of things to do with one home, list or letter. */
 export function MoreMenu({ label, actions, dangerAction }: MoreMenuProps) {
   const { isOpen, toggle, closeToButton, boxProps } = usePopup();
+  const menuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (isOpen) menuRef.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus();
+  }, [isOpen]);
   const item = (action: MenuAction, className = "opt") => (
     <button
       key={action.label}
@@ -58,13 +62,7 @@ export function MoreMenu({ label, actions, dangerAction }: MoreMenuProps) {
     <div className="pop" {...boxProps}>
       <IconButton label={label} icon="more" aria-haspopup="menu" aria-expanded={isOpen} onClick={toggle} />
       {isOpen && (
-        <div
-          className="float more-menu"
-          role="menu"
-          aria-label={label}
-          onKeyDown={moveBetweenItems}
-          ref={(menu) => menu?.querySelector<HTMLElement>("[role=menuitem]")?.focus()}
-        >
+        <div className="float more-menu" role="menu" aria-label={label} onKeyDown={moveBetweenItems} ref={menuRef}>
           {actions.map((action) => item(action))}
           {dangerAction && (
             <>

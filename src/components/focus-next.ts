@@ -5,3 +5,8 @@
 export function focusNext(find: () => HTMLElement | null | undefined): void {
   setTimeout(() => find()?.focus(), 0);
 }
+
+/** Keeps the keyboard on a button that may switch itself off or move. Then the button beside it takes over. */
+export function keepFocus(button: HTMLButtonElement): void {
+  focusNext(() => (button.disabled ? button.parentElement?.querySelector("button:not([disabled])") : button));
+}

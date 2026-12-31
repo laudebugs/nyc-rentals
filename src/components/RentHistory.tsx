@@ -14,7 +14,9 @@ const STEP_BY_KEY: Record<string, number> = { ArrowLeft: -1, ArrowDown: -1, Arro
 /** The middle rent over the years. Point at a year, or use the arrow keys, to read it. */
 export function RentHistory({ label, rents, firstYear }: RentHistoryProps) {
   const last = rents.length - 1;
-  const [index, setIndex] = useState(last);
+  // Null follows the last year, also when the rents change.
+  const [chosenIndex, setChosenIndex] = useState<number | null>(null);
+  const index = Math.min(chosenIndex ?? last, last);
   const rent = rents[index] ?? 0;
   const top = Math.ceil((Math.max(...rents) + 1) / 1000) * 1000;
   const x = (at: number) => (last > 0 ? (at / last) * 100 : 0);
@@ -30,7 +32,7 @@ export function RentHistory({ label, rents, firstYear }: RentHistoryProps) {
     else if (event.key === "End") next = last;
     else return;
     event.preventDefault();
-    setIndex(Math.max(0, Math.min(last, next)));
+    setChosenIndex(Math.max(0, Math.min(last, next)));
   };
 
   return (
@@ -54,9 +56,9 @@ export function RentHistory({ label, rents, firstYear }: RentHistoryProps) {
         onPointerMove={(event) => {
           const box = event.currentTarget.getBoundingClientRect();
           const nearest = Math.round(((event.clientX - box.left) / box.width) * last);
-          setIndex(Math.max(0, Math.min(last, nearest)));
+          setChosenIndex(Math.max(0, Math.min(last, nearest)));
         }}
-        onPointerLeave={() => setIndex(last)}
+        onPointerLeave={() => setChosenIndex(null)}
       >
         {gridRents.map((amount) => (
           <span key={amount} className="line" style={{ top: `${y(amount)}%` }} />

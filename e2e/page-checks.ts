@@ -8,6 +8,8 @@ export async function openGroup(page: Page, group: string): Promise<void> {
     const main = document.querySelector("main");
     return main !== null && Object.keys(main).some((key) => key.startsWith("__reactFiber"));
   });
+  // The editor opens a moment later than the rest of its page.
+  if (group === "editor") await page.getByRole("textbox", { name: "Letter to the manager" }).waitFor();
 }
 
 /** How far the page itself scrolls sideways, in pixels. */

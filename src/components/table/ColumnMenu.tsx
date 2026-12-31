@@ -1,5 +1,6 @@
 import { Button } from "../Button";
 import { Checkbox } from "../Checkbox";
+import { keepFocus } from "../focus-next";
 import { Icon } from "../Icon";
 import { IconButton } from "../IconButton";
 import { usePopup } from "../usePopup";
@@ -18,11 +19,12 @@ export function ColumnMenu<Row extends object>({ table, columns, isDense, onDens
   const [firstId, ...movableIds] = table.state.columnOrder;
   const headerOf = (id: string) => columns.find((column) => column.id === id)?.header ?? id;
 
-  const move = (id: string, step: -1 | 1) => {
+  const move = (id: string, step: -1 | 1, button: HTMLButtonElement) => {
     const from = movableIds.indexOf(id);
     const next = movableIds.filter((other) => other !== id);
     next.splice(from + step, 0, id);
     table.setColumnOrder(firstId === undefined ? next : [firstId, ...next]);
+    keepFocus(button);
   };
   const reset = () => {
     table.setColumnOrder(columns.map((column) => column.id));
@@ -52,14 +54,14 @@ export function ColumnMenu<Row extends object>({ table, columns, isDense, onDens
                 icon="sort-up"
                 label={`Move ${headerOf(id)} left`}
                 disabled={index === 0}
-                onClick={() => move(id, -1)}
+                onClick={(event) => move(id, -1, event.currentTarget)}
               />
               <IconButton
                 kind="quiet"
                 icon="sort-down"
                 label={`Move ${headerOf(id)} right`}
                 disabled={index === movableIds.length - 1}
-                onClick={() => move(id, 1)}
+                onClick={(event) => move(id, 1, event.currentTarget)}
               />
             </div>
           ))}

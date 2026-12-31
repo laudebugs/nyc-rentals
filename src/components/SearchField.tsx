@@ -29,8 +29,10 @@ export function SearchField<Value>({
   nothingFoundText,
 }: SearchFieldProps<Value>) {
   const id = useId();
-  const listbox = useListbox({ choices: suggestions, isChosen: () => false, onPick });
-  const isSearching = listbox.isOpen && words.trim().length >= fewestLetters;
+  const hasEnoughLetters = words.trim().length >= fewestLetters;
+  // The keys must not reach a suggestion that is not drawn.
+  const listbox = useListbox({ choices: hasEnoughLetters ? suggestions : [], isChosen: () => false, onPick });
+  const isSearching = listbox.isOpen && hasEnoughLetters;
   const hasSuggestions = isSearching && suggestions.length > 0;
   let announcement = "";
   if (isSearching) announcement = hasSuggestions ? `${suggestions.length} found` : "Nothing found";
@@ -52,7 +54,9 @@ export function SearchField<Value>({
             if (!listbox.isOpen) listbox.open();
             listbox.setWantedIndex(0);
           }}
-          onKeyDown={listbox.handleListKey}
+          onKeyDown={(event) => {
+            if (isSearching || event.key !== "Escape") listbox.handleListKey(event);
+          }}
           onBlur={listbox.close}
         />
         <span className="sr" role="status">

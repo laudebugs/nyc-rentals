@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useId, useRef, useState } from "react";
+import { type KeyboardEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 
 export interface Choice<Value> {
   value: Value;
@@ -27,7 +27,11 @@ export function useListbox<Value>({ choices, isChosen, onPick, staysOpen = false
   const activeIndex = Math.min(wantedIndex, choices.length - 1);
   const optionId = (index: number) => `${listId}-${index}`;
 
-  const close = () => setIsOpen(false);
+  const close = useCallback(() => setIsOpen(false), []);
+  // A long list opens with the chosen one in view.
+  useEffect(() => {
+    if (isOpen) listRef.current?.querySelector("[aria-selected=true]")?.scrollIntoView({ block: "nearest" });
+  }, [isOpen]);
   const open = () => {
     const firstChosen = choices.findIndex((choice) => isChosen(choice.value));
     setWantedIndex(Math.max(0, firstChosen));

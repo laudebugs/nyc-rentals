@@ -13,12 +13,19 @@ interface ParsedFieldProps<Value> extends Omit<TextFieldProps, "value" | "onChan
 
 /**
  * A text field for a value with a meaning, such as a rent or a time. It keeps the person's own words while they type,
- * and tidies them when they leave.
+ * and tidies them when they leave. Words it cannot read count as null, so to clear those give the field a new `key`.
  */
 export function ParsedField<Value>({ value, onChange, read, format, errorText, ...rest }: ParsedFieldProps<Value>) {
   // The words as typed, or null when the field shows the value itself.
   const [draft, setDraft] = useState<string | null>(null);
   const [hasLeft, setHasLeft] = useState(false);
+  const [lastValue, setLastValue] = useState(value);
+  const [sentValue, setSentValue] = useState(value);
+  if (value !== lastValue) {
+    setLastValue(value);
+    // The app set another value, for example from a saved search, so the words typed before no longer count.
+    if (value !== sentValue) setDraft(null);
+  }
   const text = draft ?? (value === null ? "" : format(value));
   const isUnreadable = draft !== null && draft.trim() !== "" && read(draft) === null;
   return (
@@ -27,8 +34,10 @@ export function ParsedField<Value>({ value, onChange, read, format, errorText, .
       value={text}
       error={isUnreadable && hasLeft ? errorText : null}
       onChange={(typed) => {
+        const typedValue = read(typed);
         setDraft(typed);
-        onChange(read(typed));
+        setSentValue(() => typedValue);
+        onChange(typedValue);
       }}
       onBlur={() => {
         setHasLeft(isUnreadable);
