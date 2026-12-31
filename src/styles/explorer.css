@@ -60,9 +60,12 @@
   gap: 24px;
   height: max(560px, calc(100dvh - 270px));
 }
+/* The side space holds the focus frame of a row, which is wider than its words. */
 .results {
   overflow-y: auto;
   min-width: 0;
+  margin-inline: -8px;
+  padding-inline: 8px;
 }
 .results > .tabs {
   position: sticky;
@@ -139,6 +142,10 @@
 }
 .map-pin.later {
   border-style: dashed;
+}
+.map-pin.home.later {
+  border: 3px solid var(--accent);
+  background: var(--paper);
 }
 .map-pin.many.quiet {
   background: var(--panel);
@@ -235,7 +242,12 @@
   gap: 4px 16px;
   align-items: start;
   width: 100%;
-  padding: 11px 6px 12px 0;
+  padding: 11px 0 12px;
+}
+.ui .building-row > button {
+  width: calc(100% + 16px);
+  margin-inline: -8px;
+  padding-inline: 8px;
 }
 .building-row .name {
   display: block;
@@ -282,6 +294,7 @@
 }
 
 .view-switch,
+.chosen-building,
 .ui .phone-filters {
   display: none;
 }
@@ -324,8 +337,36 @@
   .split[data-view="map"] > .results {
     display: none;
   }
+  /* The map comes first. The numbers follow it. */
+  .explorer {
+    display: flex;
+    flex-direction: column;
+  }
+  .explorer > .strip {
+    order: 1;
+  }
+  .view-switch {
+    margin-top: 12px;
+  }
+  .building-map {
+    display: block;
+  }
   .split .map-frame {
-    height: max(320px, calc(100dvh - 480px));
+    height: max(320px, calc(100dvh - 390px));
+  }
+  .chosen-building {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-bottom: 1px solid var(--ink);
+    padding: 8px 0;
+  }
+  .chosen-building > div {
+    flex: 1;
+    min-width: 0;
+  }
+  .chosen-building .note {
+    display: block;
   }
   .map-hint {
     top: auto;
@@ -340,6 +381,15 @@
   gap: 24px 48px;
   align-items: start;
   margin-top: 16px;
+}
+.page-split:has(.below-map) {
+  grid-template-rows: auto 1fr;
+}
+.page-split > .below-map {
+  grid-column: 2;
+}
+.page-split > :first-child:not(:only-child) {
+  grid-row: 1 / span 2;
 }
 .page-split .map-frame {
   height: 430px;
@@ -373,11 +423,45 @@
 .opportunity .note {
   display: block;
 }
-.opportunity .apply-by,
-.manager-contact {
+.contact-links,
+.manager-matches {
   display: flex;
   flex-wrap: wrap;
   gap: 2px 16px;
+}
+.manager-matches {
+  margin-top: 10px;
+}
+.building-contact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  align-items: baseline;
+  padding-bottom: 8px;
+}
+@media (pointer: coarse) {
+  .ui .contact-links a,
+  .ui .building-contact a,
+  .ui .manager-matches a,
+  .ui .manager-row a.name {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+/* Whole sentences, which read better from the left than from the right. */
+.policy-facts .kv {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr);
+}
+.policy-facts dd {
+  text-align: left;
+  font-weight: 400;
+}
+.top-nav .tip {
+  left: auto;
+  right: 0;
+  transform: none;
 }
 .building-row.opportunity.chosen,
 .area-row.chosen {
@@ -413,9 +497,11 @@
 
 @media (max-width: 900px) {
   .page-split {
-    grid-template-columns: minmax(0, 1fr);
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
   }
-  .page-split > aside {
+  .page-split > aside:not(.below-map) {
     order: -1;
   }
   .page-split .map-frame {

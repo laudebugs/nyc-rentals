@@ -1,5 +1,5 @@
 import type { Map as MapLibreMap } from "maplibre-gl";
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { DEFAULT_THEME, type Theme } from "../../lib/theme";
 import { loadMapLibre, mapStyleUrl, TRANSIT_OVERLAY_LAYERS, type TransitOverlayMode } from "./maplibre";
 
@@ -65,10 +65,21 @@ function applyShownTransit(map: MapLibreMap, { visibleOverlays, busClasses }: Sh
   }
 }
 
-function readPrefersDark(): boolean {
-  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
-  return window.matchMedia("(prefers-color-scheme: dark)").matches;
+const DARK_QUERY = "(prefers-color-scheme: dark)";
+
+function watchDeviceTheme(onChange: () => void) {
+  const query = window.matchMedia(DARK_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
 }
+
+/** Whether the device asks for dark colors, now and after each change. */
+const usePrefersDark = () =>
+  useSyncExternalStore(
+    watchDeviceTheme,
+    () => window.matchMedia(DARK_QUERY).matches,
+    () => false,
+  );
 
 /**
  * Browser-only React 19 hook managing a MapLibre GL instance, theme-synced style updates,
@@ -82,7 +93,7 @@ export function useMap(containerRef: RefObject<HTMLDivElement | null>, options: 
 
   const [map, setMap] = useState<MapLibreMap | null>(null);
   const [status, setStatus] = useState<MapLoadReducerState>({ loaded: false, loadError: null });
-  const styleUrl = mapStyleUrl(theme, readPrefersDark());
+  const styleUrl = mapStyleUrl(theme, usePrefersDark());
   // Tracks the style currently applied to the map instance so style swaps do not remount the map.
   const appliedStyleUrlRef = useRef(styleUrl);
   const { busClasses } = options;

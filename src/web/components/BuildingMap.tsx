@@ -1,12 +1,12 @@
-import { useMemo } from "react";
+import { type ReactNode, useMemo } from "react";
 import { Chips } from "../../components/Chips";
 import type { BuildingClusterItem, BuildingSearchItem, BuildingSearchResponse } from "../../shared/types";
+import { rentsToShow } from "../explorer/rents";
 import { BUS_CLASSES, type BusClass, type MapView } from "../explorer/search";
 import { formatAddress } from "../lib/address";
 import type { TransitOverlayMode } from "../map/maplibre";
-import type { MapPoint } from "../map/usePinPositions";
 import { PinKey, type PinMeaning } from "./PinKey";
-import { type MapFrame, PinMap, type PlacedPin } from "./PinMap";
+import { type MapFrame, type MapTarget, PinMap, type PlacedPin } from "./PinMap";
 
 const OVERLAY_CHOICES: readonly { value: TransitOverlayMode; label: string }[] = [
   { value: "subway", label: "Subway" },
@@ -15,10 +15,14 @@ const OVERLAY_CHOICES: readonly { value: TransitOverlayMode; label: string }[] =
   { value: "ferry", label: "Ferry" },
   { value: "citibike", label: "Citi Bike" },
 ];
-const PIN_MEANINGS: readonly PinMeaning[] = [
+const BUILDING_PINS: readonly PinMeaning[] = [
   { pin: { kind: "rent", rent: 3500 }, meaning: "Open now" },
   { pin: { kind: "rent", rent: 3500, notOpenYet: true }, meaning: "Opens later" },
   { pin: { kind: "building" }, meaning: "Nothing listed" },
+];
+const GROUP_PINS: readonly PinMeaning[] = [
+  { pin: { kind: "many", count: 12 }, meaning: "Buildings with homes to rent" },
+  { pin: { kind: "many", count: 896, isQuiet: true }, meaning: "Buildings, nothing listed" },
 ];
 const BUS_LABELS: Record<BusClass, string> = { local: "Local", sbs: "Select Bus", express: "Express" };
 
@@ -31,16 +35,19 @@ const CLOSE_LAYERS: Partial<Record<TransitOverlayMode, { fromZoom: number; name:
 interface BuildingMapProps {
   /** The answer of `/api/buildings` for the part of the city on the map. */
   found: BuildingSearchResponse | null;
-  chosenBbl: string | undefined;
+  /** Gets a pin even when the map holds too many buildings to send them all. */
+  chosen: BuildingSearchItem | undefined;
   onChoose: (bbl: string) => void;
   startView: MapView;
   zoom: number;
-  fitTo: readonly MapPoint[] | undefined;
+  target: MapTarget | undefined;
   onRest: (frame: MapFrame) => void;
   onOpenCluster: (cluster: BuildingClusterItem) => void;
   overlays: readonly TransitOverlayMode[];
   onOverlaysChange: (overlays: TransitOverlayMode[]) => void;
   busClasses: readonly BusClass[];
+  /** Lies between the map and its key, such as the chosen building on a phone. */
+  children?: ReactNode;
   onBusClassesChange: (busClasses: BusClass[]) => void;
 }
 
@@ -49,15 +56,16 @@ const notOpenYet = (building: BuildingSearchItem) =>
   building.activeListingCount > 0 && building.forwardDatedCount >= building.activeListingCount;
 
 function buildingPin(building: BuildingSearchItem, isChosen: boolean): PlacedPin["pin"] {
-  if (building.activeListingCount > 0 && building.observedRentMin !== null) {
-    return { kind: "rent", rent: building.observedRentMin, isChosen, notOpenYet: notOpenYet(building) };
+  const { rentMin } = rentsToShow(building);
+  if (building.activeListingCount > 0 && rentMin !== null) {
+    return { kind: "rent", rent: rentMin, isChosen, notOpenYet: notOpenYet(building) };
   }
   return building.activeListingCount > 0 ? { kind: "home" } : { kind: "building", isChosen };
 }
 
 function placePins(
   found: BuildingSearchResponse | null,
-  chosenBbl: string | undefined,
+  chosen: BuildingSearchItem | undefined,
   onChoose: BuildingMapProps["onChoose"],
   onOpenCluster: BuildingMapProps["onOpenCluster"],
 ): PlacedPin[] {
@@ -66,19 +74,25 @@ function placePins(
       id: cluster.clusterId,
       latitude: cluster.latitude,
       longitude: cluster.longitude,
-      pin: { kind: "many", count: cluster.count, isQuiet: cluster.withListingsCount === 0 },
+      pin: {
+        kind: "many",
+        count: cluster.withListingsCount || cluster.count,
+        isQuiet: cluster.withListingsCount === 0,
+      },
       label: `${cluster.count.toLocaleString("en-US")} buildings, ${cluster.withListingsCount} with homes to rent. Zoom in`,
       onPress: () => onOpenCluster(cluster),
     }));
   }
-  return (found?.buildings ?? []).flatMap((building) => {
+  const buildings = found?.buildings ?? [];
+  const isChosenFound = !chosen || buildings.some(({ bbl }) => bbl === chosen.bbl);
+  return (isChosenFound ? buildings : [chosen, ...buildings]).flatMap((building) => {
     const { bbl, latitude, longitude } = building;
     if (latitude === null || longitude === null) return [];
     return {
       id: bbl,
       latitude,
       longitude,
-      pin: buildingPin(building, bbl === chosenBbl),
+      pin: buildingPin(building, bbl === chosen?.bbl),
       label: formatAddress(building.address),
       onPress: () => onChoose(bbl),
     };
@@ -97,11 +111,11 @@ function hintFor({ found, zoom, overlays }: BuildingMapProps): string | null {
 }
 
 export function BuildingMap(props: BuildingMapProps) {
-  const { startView, fitTo, onRest, overlays, onOverlaysChange, busClasses, onBusClassesChange } = props;
-  const { found, chosenBbl, onChoose, onOpenCluster } = props;
+  const { startView, target, onRest, overlays, onOverlaysChange, busClasses, onBusClassesChange } = props;
+  const { found, chosen, onChoose, onOpenCluster } = props;
   const pins = useMemo(
-    () => placePins(found, chosenBbl, onChoose, onOpenCluster),
-    [found, chosenBbl, onChoose, onOpenCluster],
+    () => placePins(found, chosen, onChoose, onOpenCluster),
+    [found, chosen, onChoose, onOpenCluster],
   );
   const hint = hintFor(props);
   return (
@@ -110,13 +124,14 @@ export function BuildingMap(props: BuildingMapProps) {
         label="Map of buildings. The list holds the same ones"
         pins={pins}
         startView={startView}
-        fitTo={fitTo}
+        target={target}
         overlays={overlays}
         busClasses={busClasses}
         onRest={onRest}
       >
         {hint && <p className="map-hint">{hint}</p>}
       </PinMap>
+      {props.children}
       <div className="map-foot">
         <Chips label="Transit on the map" choices={OVERLAY_CHOICES} values={overlays} onChange={onOverlaysChange} />
         {overlays.includes("bus") && (
@@ -127,7 +142,7 @@ export function BuildingMap(props: BuildingMapProps) {
             onChange={onBusClassesChange}
           />
         )}
-        <PinKey entries={PIN_MEANINGS} />
+        <PinKey entries={found?.mode === "clusters" ? GROUP_PINS : BUILDING_PINS} />
       </div>
     </div>
   );

@@ -9,25 +9,34 @@ import { formatSpan } from "../../lib/span";
 import type { AffordableOpportunityItem, AffordableResponse } from "../../shared/types";
 import { type AffordableSearch, affordableQuery } from "../affordable/search";
 import { AppPage } from "../components/AppPage";
-import { AmountFilter, BedsFilter, BoroughFilter, OptionalSelect } from "../components/filter-fields";
+import { ContactLinks } from "../components/ContactLinks";
+import { AmountFilter, BedsFilter, BoroughFilter } from "../components/filter-fields";
 import { PinKey, type PinMeaning } from "../components/PinKey";
 import { PinMap, type PlacedPin } from "../components/PinMap";
 import { ResultState } from "../components/ResultState";
-import { formatBeds, INCOME_BANDS, type MapView } from "../explorer/search";
+import { formatBeds, type MapView } from "../explorer/search";
 import { formatAddress } from "../lib/address";
-import { phoneHref } from "../lib/phone";
+import { useClearableFilters } from "../lib/useClearableFilters";
 import { useJson } from "../lib/useJson";
+import type { MapPoint } from "../map/usePinPositions";
 
 const WHOLE_CITY: MapView = { latitude: 40.73, longitude: -73.93, zoom: 9.6 };
 /** More than the city has had open at once. */
 const MOST_BUILDINGS = 200;
-const PIN_MEANINGS: readonly PinMeaning[] = [
+/** Closer than this the rents have room beside each other. */
+const RENTS_ZOOM = 12;
+const RENT_PINS: readonly PinMeaning[] = [
   { pin: { kind: "rent", rent: 1300 }, meaning: "Open now, with its lowest rent" },
   { pin: { kind: "rent", rent: 1300, notOpenYet: true }, meaning: "Waiting list only" },
+];
+const DOT_PINS: readonly PinMeaning[] = [
+  { pin: { kind: "home" }, meaning: "Open now" },
+  { pin: { kind: "home", notOpenYet: true }, meaning: "Waiting list only" },
 ];
 const YES_NO = [
   { value: "open", label: "Open now" },
   { value: "adapted", label: "Adapted homes" },
+  { value: "anyAge", label: "No age limit" },
 ] as const;
 
 const nameOf = ({ projectName, addressRaw }: AffordableOpportunityItem) => projectName ?? formatAddress(addressRaw);
@@ -74,10 +83,7 @@ function OpportunityRow({ opportunity, isChosen }: { opportunity: AffordableOppo
         </span>
         {limits.length > 0 && <span className="strong">{limits.join(". ")}</span>}
         {(applyPhone || applyEmail) && (
-          <span className="note apply-by">
-            {applyPhone && <Link href={phoneHref(applyPhone)}>{applyPhone}</Link>}
-            {applyEmail && <Link href={`mailto:${applyEmail}`}>{applyEmail}</Link>}
-          </span>
+          <ContactLinks leasingPhone={applyPhone} leasingEmail={applyEmail} leasingUrl={null} />
         )}
       </span>
       <span>{sizeWords(bedSizes)}</span>
@@ -92,7 +98,11 @@ function OpportunityRow({ opportunity, isChosen }: { opportunity: AffordableOppo
   );
 }
 
-function placePins(opportunities: readonly AffordableOpportunityItem[], onChoose: (id: string) => void): PlacedPin[] {
+function placePins(
+  opportunities: readonly AffordableOpportunityItem[],
+  hasRoomForRents: boolean,
+  onChoose: (id: string) => void,
+): PlacedPin[] {
   return opportunities.flatMap((opportunity) => {
     const { latitude, longitude, rentMin, openNow, pathwayId } = opportunity;
     if (latitude === null || longitude === null) return [];
@@ -100,7 +110,10 @@ function placePins(opportunities: readonly AffordableOpportunityItem[], onChoose
       id: pathwayId,
       latitude,
       longitude,
-      pin: rentMin === null ? { kind: "home" } : { kind: "rent", rent: rentMin, notOpenYet: !openNow },
+      pin:
+        rentMin === null || !hasRoomForRents
+          ? { kind: "home", notOpenYet: !openNow }
+          : { kind: "rent", rent: rentMin, notOpenYet: !openNow },
       label: nameOf(opportunity),
       onPress: () => onChoose(pathwayId),
     };
@@ -123,21 +136,13 @@ function AffordableFilters({ search, onChange }: Omit<AffordablePageProps, "onCl
         value={search.income}
         onChange={(income) => onChange({ income })}
       />
-      <OptionalSelect
-        label="Homes set aside for"
-        hasVisibleLabel
-        anyText="Any income"
-        value={search.band}
-        choices={Object.entries(INCOME_BANDS).map(([value, label]) => ({ value, label }))}
-        onChange={(band) => onChange({ band })}
-      />
       <BedsFilter value={search.beds} onChange={(beds) => onChange({ beds })} />
       <Chips
         label="Only buildings with"
         choices={YES_NO}
         values={YES_NO.map(({ value }) => value).filter((key) => search[key])}
         onChange={(keys) =>
-          onChange({ open: keys.includes("open") || undefined, adapted: keys.includes("adapted") || undefined })
+          onChange(Object.fromEntries(YES_NO.map(({ value }) => [value, keys.includes(value) || undefined])))
         }
       />
     </section>
@@ -160,19 +165,28 @@ function OtherPrograms() {
   );
 }
 
+/** The points of the buildings in the answer. They stay the same until the next answer, so only that moves the map. */
+const pointsOf = (opportunities: readonly AffordableOpportunityItem[]): readonly MapPoint[] =>
+  opportunities.flatMap(({ latitude, longitude }) =>
+    latitude === null || longitude === null ? [] : { latitude, longitude },
+  );
+
 export function AffordablePage({ search, onChange, onClear }: AffordablePageProps) {
+  const { clearCount, change, clear } = useClearableFilters(onChange, onClear);
+  const [hasRoomForRents, setHasRoomForRents] = useState(false);
   const { data, isLoading, hasFailed, retry } = useJson<AffordableResponse>(
     `/api/affordable?${affordableQuery(search)}&limit=${MOST_BUILDINGS}`,
   );
   const [chosenId, setChosenId] = useState<string>();
   const pins = useMemo(
     () =>
-      placePins(data?.opportunities ?? [], (id) => {
+      placePins(data?.opportunities ?? [], hasRoomForRents, (id) => {
         setChosenId(id);
         document.getElementById(id)?.scrollIntoView({ block: "center" });
       }),
-    [data],
+    [data, hasRoomForRents],
   );
+  const points = useMemo(() => pointsOf(data?.opportunities ?? []), [data]);
   const total = data?.total;
   const unplaced = (data?.opportunities.length ?? 0) - pins.length;
   return (
@@ -186,13 +200,13 @@ export function AffordablePage({ search, onChange, onClear }: AffordablePageProp
       <p className="sr" role="status">
         {data && !isLoading ? `${data.total} buildings` : ""}
       </p>
-      <AffordableFilters search={search} onChange={onChange} />
+      <AffordableFilters key={clearCount} search={search} onChange={change} />
       <div className="page-split">
         <ResultState
           isLoading={isLoading}
           hasFailed={hasFailed}
           onRetry={retry}
-          onClear={onClear}
+          onClear={clear}
           count={total ?? null}
           things="affordable buildings"
           emptyText="No open lottery or re-rental passes these filters. Drop a filter to see more."
@@ -212,16 +226,19 @@ export function AffordablePage({ search, onChange, onClear }: AffordablePageProp
             label="Map of affordable buildings. The list holds the same ones"
             pins={pins}
             startView={WHOLE_CITY}
-            fitTo={pins}
+            target={points}
+            onRest={({ view }) => setHasRoomForRents(view.zoom >= RENTS_ZOOM)}
           />
           <div className="map-foot">
-            <PinKey entries={PIN_MEANINGS} />
+            <PinKey entries={hasRoomForRents ? RENT_PINS : DOT_PINS} />
             {unplaced > 0 && (
               <p className="note">
                 {unplaced} {unplaced === 1 ? "building has" : "buildings have"} no point on the map. The list has them.
               </p>
             )}
           </div>
+        </aside>
+        <aside className="below-map">
           <OtherPrograms />
           <p className="note">
             From the{" "}

@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import { changeSearch, clearFilters, type ExplorerSearch, readExplorerSearch } from "../web/explorer/search";
+import { useWriteSearch } from "../web/lib/useWriteSearch";
 import { ExplorerPage } from "../web/pages/ExplorerPage";
 
 export const Route = createFileRoute("/")({
@@ -11,17 +12,14 @@ export const Route = createFileRoute("/")({
 
 /** Keeps the whole search in the address bar, so a link or a reload brings the same page back. */
 function SearchRoute() {
-  const search = Route.useSearch();
-  const navigate = Route.useNavigate();
+  const raw = Route.useSearch();
+  // The router keeps the values that `validateSearch` leaves out, so they are read once more here.
+  const search = useMemo(() => readExplorerSearch({ ...raw }), [raw]);
+  const writeSearch = useWriteSearch("/", readExplorerSearch);
   const change = useCallback(
-    // `replace` keeps the Back button for leaving the page, not for undoing each drag of the map.
-    (changes: ExplorerSearch) =>
-      void navigate({ search: (last) => changeSearch(last, changes), replace: true, resetScroll: false }),
-    [navigate],
+    (changes: ExplorerSearch) => writeSearch((last) => changeSearch(last, changes)),
+    [writeSearch],
   );
-  const clear = useCallback(
-    () => void navigate({ search: (last) => clearFilters(last), replace: true, resetScroll: false }),
-    [navigate],
-  );
+  const clear = useCallback(() => writeSearch(clearFilters), [writeSearch]);
   return <ExplorerPage search={search} onChange={change} onClear={clear} />;
 }

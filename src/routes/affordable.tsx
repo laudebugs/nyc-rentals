@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { readAffordableSearch } from "../web/affordable/search";
+import { useCallback, useMemo } from "react";
+import { type AffordableSearch, readAffordableSearch } from "../web/affordable/search";
+import { useWriteSearch } from "../web/lib/useWriteSearch";
 import { AffordablePage } from "../web/pages/AffordablePage";
 
 export const Route = createFileRoute("/affordable")({
@@ -9,14 +11,14 @@ export const Route = createFileRoute("/affordable")({
 });
 
 function AffordableRoute() {
-  const navigate = Route.useNavigate();
-  return (
-    <AffordablePage
-      search={Route.useSearch()}
-      onChange={(change) =>
-        void navigate({ search: (last) => ({ ...last, ...change }), replace: true, resetScroll: false })
-      }
-      onClear={() => void navigate({ search: {}, replace: true, resetScroll: false })}
-    />
+  const raw = Route.useSearch();
+  // The router keeps the values that `validateSearch` leaves out, so they are read once more here.
+  const search = useMemo(() => readAffordableSearch({ ...raw }), [raw]);
+  const writeSearch = useWriteSearch("/affordable", readAffordableSearch);
+  const change = useCallback(
+    (changes: AffordableSearch) => writeSearch((last) => ({ ...last, ...changes })),
+    [writeSearch],
   );
+  const clear = useCallback(() => writeSearch(() => ({})), [writeSearch]);
+  return <AffordablePage search={search} onChange={change} onClear={clear} />;
 }

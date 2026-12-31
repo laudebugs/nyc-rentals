@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "../../components/Link";
-import { formatShortDay } from "../../lib/days";
+import { formatDay, formatShortDay } from "../../lib/days";
 import { formatUsd } from "../../lib/money";
 import type { AreaListingItem, AreaListingsResponse } from "../../shared/types";
 import { areaListingsQuery, type ExplorerSearch, formatBeds } from "../explorer/search";
@@ -8,9 +8,35 @@ import { formatAddress } from "../lib/address";
 import { useJson } from "../lib/useJson";
 import { ListPager, PAGE_SIZE, ResultState } from "./ResultState";
 
+const SITE_NAMES: Record<string, string> = {
+  housinganywhere: "HousingAnywhere",
+  leasebreak: "Leasebreak",
+  "listings-project": "Listings Project",
+  propertyclub: "PropertyClub",
+  renthop: "RentHop",
+  roomly: "Roomly",
+  sabbaticalhomes: "SabbaticalHomes",
+  spareroom: "SpareRoom",
+  yiddit: "Yiddit",
+};
+/** After this many days, "open now" may no longer be true. */
+const FRESH_DAYS = 60;
+
+const daysBetween = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 86_400_000;
+
+/** The address, or what else is known when the listing names no place. */
+function titleOf({ addressRaw, beds, platformId }: AreaListingItem): string {
+  if (addressRaw?.trim()) return formatAddress(addressRaw);
+  const size = beds === null ? "A home" : formatBeds(beds);
+  return `${size} on ${SITE_NAMES[platformId] ?? "another site"}, area not stated`;
+}
+
 function openingWords(listing: AreaListingItem, today: string): string {
   if (listing.moveOutDate && listing.moveOutDate > today) return `Tenant leaves ${formatShortDay(listing.moveOutDate)}`;
   if (listing.availableDate && listing.availableDate > today) return `Opens ${formatShortDay(listing.availableDate)}`;
+  if (listing.availableDate && daysBetween(listing.availableDate, today) > FRESH_DAYS) {
+    return `Listed as open since ${formatDay(listing.availableDate)}`;
+  }
   return listing.availableImmediate || listing.availableDate ? "Open now" : "Opening day not stated";
 }
 
@@ -28,7 +54,7 @@ function ListingRow({ listing, today }: { listing: AreaListingItem; today: strin
     <li className="building-row area-row">
       <span>
         <Link href={listing.listingUrl} className="name">
-          {formatAddress(listing.addressRaw)}
+          {titleOf(listing)}
         </Link>
         <span className="note">
           {listing.borough ? `${listing.borough}. ` : ""}

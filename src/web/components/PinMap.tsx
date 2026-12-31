@@ -25,12 +25,15 @@ export interface MapFrame {
   bounds: Bbox;
 }
 
+/** Points to hold in view, or one view to go to. */
+export type MapTarget = readonly MapPoint[] | MapView;
+
 interface PinMapProps {
   label: string;
   pins: readonly PlacedPin[];
   startView: MapView;
-  /** Moves the map to hold these points. A new array moves it again. */
-  fitTo?: readonly MapPoint[];
+  /** Moves the map there. A new value moves it again. */
+  target?: MapTarget;
   overlays?: readonly TransitOverlayMode[];
   busClasses?: readonly string[];
   /** Runs once the map is ready and each time it comes to rest. */
@@ -60,7 +63,10 @@ function useFrameReports(map: MapLibreMap | null, onRest: PinMapProps["onRest"])
   }, [onRest]);
   useEffect(() => {
     if (!map) return undefined;
-    const report = () => onRestRef.current?.(readFrame(map));
+    const report = () => {
+      // A phone hides the map behind the list, and a hidden map shows no part of the city.
+      if (map.getContainer().clientWidth > 0) onRestRef.current?.(readFrame(map));
+    };
     report();
     map.on("moveend", report);
     return () => {
@@ -69,11 +75,19 @@ function useFrameReports(map: MapLibreMap | null, onRest: PinMapProps["onRest"])
   }, [map]);
 }
 
-function useFit(map: MapLibreMap | null, points: readonly MapPoint[] | undefined) {
+const isView = (target: MapTarget): target is MapView => "zoom" in target;
+
+function useTarget(map: MapLibreMap | null, target: MapTarget | undefined) {
   useEffect(() => {
-    if (!map || !points?.length) return;
-    const longitudes = points.map((point) => point.longitude);
-    const latitudes = points.map((point) => point.latitude);
+    if (!map || !target) return;
+    if (isView(target)) {
+      const { latitude, longitude, zoom } = target;
+      map.easeTo({ center: [longitude, latitude], zoom, animate: !wantsNoMotion() });
+      return;
+    }
+    if (target.length === 0) return;
+    const longitudes = target.map((point) => point.longitude);
+    const latitudes = target.map((point) => point.latitude);
     map.fitBounds(
       [
         [Math.min(...longitudes), Math.min(...latitudes)],
@@ -81,7 +95,7 @@ function useFit(map: MapLibreMap | null, points: readonly MapPoint[] | undefined
       ],
       { padding: 48, maxZoom: CLOSEST_FIT_ZOOM, animate: !wantsNoMotion() },
     );
-  }, [map, points]);
+  }, [map, target]);
 }
 
 /**
@@ -92,7 +106,7 @@ export function PinMap({
   label,
   pins,
   startView,
-  fitTo,
+  target,
   overlays = NO_OVERLAYS,
   busClasses,
   onRest,
@@ -106,7 +120,7 @@ export function PinMap({
   const { map, loadError } = useMap(canvasRef, { theme, center, zoom, visibleOverlays: overlays, busClasses });
   const keepAt = usePinPositions(map);
   useFrameReports(map, onRest);
-  useFit(map, fitTo);
+  useTarget(map, target);
   useStopPopup(map);
 
   return (

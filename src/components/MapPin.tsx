@@ -2,7 +2,7 @@ import { formatUsd } from "../lib/money";
 import { Icon } from "./Icon";
 
 export type Pin =
-  | { kind: "home" }
+  | { kind: "home"; notOpenYet?: boolean }
   | { kind: "rent"; rent: number; isChosen?: boolean; notOpenYet?: boolean }
   | { kind: "many"; count: number; isQuiet?: boolean }
   | { kind: "building"; isChosen?: boolean }
@@ -31,6 +31,6 @@ export function MapPin({ pin }: { pin: Pin }) {
         </span>
       );
     default:
-      return <span className={`map-pin ${pin.kind}`} />;
+      return <span className={`map-pin home ${pin.notOpenYet ? "later" : ""}`} />;
   }
 }

@@ -8,11 +8,11 @@ import { Notice } from "../../components/Notice";
 import { PageHead } from "../../components/PageHead";
 import type { ApplicationPolicyItem, ManagerDetailResponse, ManagerSummary } from "../../shared/types";
 import { AppPage } from "../components/AppPage";
+import { ContactLinks } from "../components/ContactLinks";
 import { PinMap, type PlacedPin } from "../components/PinMap";
 import type { MapView } from "../explorer/search";
 import { writeMapView } from "../explorer/search";
 import { formatAddress } from "../lib/address";
-import { phoneHref } from "../lib/phone";
 import { useJson } from "../lib/useJson";
 
 const WHOLE_CITY: MapView = { latitude: 40.73, longitude: -73.93, zoom: 10 };
@@ -22,16 +22,6 @@ type ManagedBuilding = ManagerDetailResponse["buildings"][number];
 
 const buildingCount = (count: number) => `${count.toLocaleString("en-US")} ${count === 1 ? "building" : "buildings"}`;
 
-function ContactLinks({ leasingPhone, leasingEmail, leasingUrl }: ApplicationPolicyItem) {
-  return (
-    <>
-      {leasingPhone && <Link href={phoneHref(leasingPhone)}>{leasingPhone}</Link>}
-      {leasingEmail && <Link href={`mailto:${leasingEmail}`}>{leasingEmail}</Link>}
-      {leasingUrl && <Link href={leasingUrl}>Leasing site</Link>}
-    </>
-  );
-}
-
 function ManagerRow({ manager, mostBuildings }: { manager: ManagerSummary; mostBuildings: number }) {
   const { slug, entityName, buildingsCount } = manager;
   return (
@@ -39,9 +29,7 @@ function ManagerRow({ manager, mostBuildings }: { manager: ManagerSummary; mostB
       <Link href={`/managers/${slug}`} className="name">
         {entityName}
       </Link>
-      <span className="manager-contact">
-        <ContactLinks {...manager} />
-      </span>
+      <ContactLinks {...manager} />
       <span className="manager-size">
         <span className="num strong">{buildingsCount || "Not known"}</span>
         <span className="size-bar" aria-hidden="true">
@@ -81,7 +69,7 @@ export function ManagersPage() {
           <div className="manager-row manager-head" aria-hidden="true">
             <span>Manager</span>
             <span>Contact</span>
-            <span>Buildings in city records</span>
+            <span>Buildings found</span>
           </div>
           <ul className="building-rows">
             {managers.map((manager) => (
@@ -90,7 +78,7 @@ export function ManagersPage() {
           </ul>
           <p className="note">
             Contacts and policies come from each company’s own site. Building counts come from the city’s housing
-            registrations, which can name a company in ways we do not match.
+            registrations and the companies’ leasing pages, and miss names we cannot match.
           </p>
         </>
       )}
@@ -130,6 +118,12 @@ function ManagedBuildingRow({ building, isChosen }: { building: ManagedBuilding;
   );
 }
 
+function managerSummary({ manager, total, buildings }: ManagerDetailResponse): string {
+  const found = `${buildingCount(total)} found.`;
+  const shown = total > buildings.length ? ` The ${buildings.length} largest are below.` : "";
+  return `${manager.directLeasing ? "Rents direct. " : ""}${found}${shown}`;
+}
+
 /** One manager: how to reach them, what they ask for, and all their buildings on the map. */
 export function ManagerPage({ slug }: { slug: string }) {
   const { data, hasFailed, retry } = useJson<ManagerDetailResponse>(`/api/managers/${encodeURIComponent(slug)}`);
@@ -159,7 +153,7 @@ export function ManagerPage({ slug }: { slug: string }) {
     <AppPage currentHref="/managers" className="managers">
       <PageHead
         title={data?.manager.entityName ?? "Manager"}
-        summary={data ? `Rents direct. ${buildingCount(data.buildings.length)} found.` : undefined}
+        summary={data ? managerSummary(data) : undefined}
         breadcrumbs={<BackLink href="/managers">All managers</BackLink>}
       />
       {hasFailed && (
@@ -171,11 +165,11 @@ export function ManagerPage({ slug }: { slug: string }) {
       {data && (
         <div className="page-split">
           <div>
-            <p className="manager-contact">
-              <ContactLinks {...data.manager} />
-            </p>
+            <ContactLinks {...data.manager} />
             <h2>What they ask for</h2>
-            <FactList facts={policyFacts(data.manager)} />
+            <div className="policy-facts">
+              <FactList facts={policyFacts(data.manager)} />
+            </div>
             <p className="note">
               From <Link href={data.manager.policySourceUrl ?? data.manager.sourceUrl}>the company’s own site</Link>
             </p>
@@ -194,7 +188,7 @@ export function ManagerPage({ slug }: { slug: string }) {
               label={`Map of the buildings ${data.manager.entityName} runs. The list holds the same ones`}
               pins={pins}
               startView={WHOLE_CITY}
-              fitTo={points}
+              target={points}
             />
           </aside>
         </div>

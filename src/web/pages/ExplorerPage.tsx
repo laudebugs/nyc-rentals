@@ -8,7 +8,9 @@ import { AppPage } from "../components/AppPage";
 import { AreaListings } from "../components/AreaListings";
 import { BuildingList } from "../components/BuildingList";
 import { BuildingMap } from "../components/BuildingMap";
+import { ChosenBuilding } from "../components/ChosenBuilding";
 import { FilterBar } from "../components/FilterBar";
+import { ManagerMatches } from "../components/ManagerMatches";
 import type { MapFrame } from "../components/PinMap";
 import { PAGE_SIZE } from "../components/ResultState";
 import {
@@ -22,28 +24,16 @@ import {
   writeMapView,
   writeOverlays,
 } from "../explorer/search";
+import { useLatest, useSearchArea } from "../explorer/useMapTarget";
+import { useClearableFilters } from "../lib/useClearableFilters";
 import { useJson } from "../lib/useJson";
 import { useSettled } from "../lib/useSettled";
-import type { MapPoint } from "../map/usePinPositions";
 
 const MOST_PINS = 200;
 const WHOLE_CITY: MapView = { latitude: 40.72, longitude: -73.95, zoom: 11 };
 const MAP_PAUSE_MS = 250;
-/** Opposite corners of each borough, for moving the map there. */
-const BOROUGH_CORNERS: Record<string, readonly MapPoint[]> = {
-  Manhattan: corners(40.7, -74.02, 40.88, -73.91),
-  Bronx: corners(40.79, -73.93, 40.91, -73.77),
-  Brooklyn: corners(40.57, -74.04, 40.74, -73.86),
-  Queens: corners(40.56, -73.96, 40.8, -73.7),
-  "Staten Island": corners(40.5, -74.25, 40.65, -74.05),
-};
-
-function corners(south: number, west: number, north: number, east: number): readonly MapPoint[] {
-  return [
-    { latitude: south, longitude: west },
-    { latitude: north, longitude: east },
-  ];
-}
+/** From here the API sends single buildings instead of groups. */
+const BUILDINGS_ZOOM = 14;
 
 /** The buildings for the list, and the pins for the map. Far out, the map asks for groups instead of buildings. */
 function useBuildings(search: ExplorerSearch, frame: MapFrame | null) {
@@ -56,20 +46,19 @@ function useBuildings(search: ExplorerSearch, frame: MapFrame | null) {
   return { list, pins };
 }
 
-/** Where a new borough or address moves the map. It keeps the same array until there is a new place to go. */
-function useFitTo(search: ExplorerSearch, found: BuildingSearchResponse | null): readonly MapPoint[] | undefined {
-  const [startBorough] = useState(search.at ? search.borough : undefined);
-  return useMemo(() => {
-    if (search.q) {
-      if (found?.mode !== "buildings") return undefined;
-      return found.buildings.flatMap(({ latitude, longitude }) =>
-        latitude === null || longitude === null ? [] : { latitude, longitude },
-      );
-    }
-    // A link that names its own view of the map keeps it.
-    return search.borough && search.borough !== startBorough ? BOROUGH_CORNERS[search.borough] : undefined;
-  }, [search.q, search.borough, startBorough, found]);
+/** The building that the address bar names. It is looked up when neither the list nor the map holds it. */
+function useChosenBuilding(bbl: string | undefined, { list, pins }: ReturnType<typeof useBuildings>) {
+  const buildingsIn = (found: BuildingSearchResponse | null) => (found?.mode === "buildings" ? found.buildings : []);
+  const held = [...buildingsIn(list.data), ...buildingsIn(pins.data)].find((building) => building.bbl === bbl);
+  const isMissing = bbl !== undefined && !held && !list.isLoading && !pins.isLoading;
+  const lookup = useJson<BuildingSearchResponse>(isMissing ? `/api/buildings?q=${bbl}&limit=1` : null);
+  return held ?? buildingsIn(lookup.data).find((building) => building.bbl === bbl);
 }
+
+const emptyTextFor = (search: ExplorerSearch) =>
+  search.q
+    ? `We found no building for “${search.q}”. Try the street number and name, such as 343 Gold Street, or a ZIP code.`
+    : "No building on this part of the map passes every filter. Move the map, or drop a filter.";
 
 interface ExplorerPageProps {
   search: ExplorerSearch;
@@ -80,16 +69,20 @@ interface ExplorerPageProps {
 export function ExplorerPage({ search, onChange, onClear }: ExplorerPageProps) {
   const [startView] = useState(() => readMapView(search.at) ?? WHOLE_CITY);
   const [frame, setFrame] = useState<MapFrame | null>(null);
-  const [opened, setOpened] = useState<readonly MapPoint[]>();
-  const { list, pins } = useBuildings(search, useSettled(frame, MAP_PAUSE_MS));
+  const [openedCluster, setOpenedCluster] = useState<MapView>();
+  const { clearCount, change, clear } = useClearableFilters(onChange, onClear);
+  const found = useBuildings(search, useSettled(frame, MAP_PAUSE_MS));
+  const { list, pins } = found;
   const listed = list.data?.mode === "buildings" ? list.data.buildings : null;
-  const pinned = pins.data?.mode === "buildings" ? pins.data.buildings : [];
-  const chosen = [...(listed ?? []), ...pinned].find(({ bbl }) => bbl === search.building);
-  const place = useFitTo(search, list.data);
+  const chosen = useChosenBuilding(search.building, found);
+  const searchArea = useSearchArea(search, list.isLoading || list.hasFailed ? null : list.data);
+  const target = useLatest(searchArea, openedCluster);
+  const overlays = useMemo(() => readOverlays({ layers: search.layers }), [search.layers]);
+  const busClasses = useMemo(() => readBusClasses({ buses: search.buses }), [search.buses]);
   const summary = list.data?.summary;
   const count = (value: number | undefined) => value?.toLocaleString("en-US") ?? "…";
 
-  const rest = useCallback(
+  const rememberView = useCallback(
     (next: MapFrame) => {
       setFrame(next);
       onChange({ at: writeMapView(next.view) });
@@ -97,21 +90,22 @@ export function ExplorerPage({ search, onChange, onClear }: ExplorerPageProps) {
     [onChange],
   );
   const choose = useCallback((building: string | undefined) => onChange({ building }), [onChange]);
-  const openCluster = useCallback(({ latitude, longitude }: BuildingClusterItem) => {
-    // Half of the cluster's own square on each side.
-    const reach = 0.012;
-    setOpened(corners(latitude - reach, longitude - reach, latitude + reach, longitude + reach));
-  }, []);
+  const openCluster = useCallback(
+    ({ latitude, longitude }: BuildingClusterItem) => setOpenedCluster({ latitude, longitude, zoom: BUILDINGS_ZOOM }),
+    [],
+  );
 
   return (
     <AppPage currentHref="/" className="explorer">
       <h1 className="sr">Search buildings</h1>
       <FilterBar
         search={search}
-        onChange={onChange}
-        onClear={onClear}
+        onChange={change}
+        onClear={clear}
+        clearCount={clearCount}
         voucherFiscalYear={summary?.voucherFiscalYear ?? null}
       />
+      <ManagerMatches words={search.q} />
       <FactStrip
         facts={[
           { label: search.q ? "Buildings found" : "Buildings on the map", value: count(list.data?.total) },
@@ -136,18 +130,26 @@ export function ExplorerPage({ search, onChange, onClear }: ExplorerPageProps) {
       <div className="split" data-view={search.view ?? "map"}>
         <BuildingMap
           found={pins.data}
-          chosenBbl={search.building}
+          chosen={chosen}
           onChoose={choose}
           startView={startView}
           zoom={frame?.view.zoom ?? startView.zoom}
-          fitTo={useLatest(place, opened)}
-          onRest={rest}
+          target={target}
+          onRest={rememberView}
           onOpenCluster={openCluster}
-          overlays={useMemo(() => readOverlays({ layers: search.layers }), [search.layers])}
+          overlays={overlays}
           onOverlaysChange={(modes) => onChange({ layers: writeOverlays(modes) })}
-          busClasses={useMemo(() => readBusClasses({ buses: search.buses }), [search.buses])}
+          busClasses={busClasses}
           onBusClassesChange={(classes) => onChange({ buses: writeList(classes) })}
-        />
+        >
+          {chosen && (
+            <ChosenBuilding
+              building={chosen}
+              onShowDetails={() => onChange({ view: "list" })}
+              onClose={() => choose(undefined)}
+            />
+          )}
+        </BuildingMap>
         <div className="results">
           <Tabs
             label="Results"
@@ -162,18 +164,20 @@ export function ExplorerPage({ search, onChange, onClear }: ExplorerPageProps) {
                     page={search.page ?? 1}
                     onPageChange={(page) => onChange({ page: page === 1 ? undefined : page })}
                     chosen={chosen}
+                    isListShown={search.view === "list"}
                     onChoose={choose}
                     isLoading={list.isLoading}
                     hasFailed={list.hasFailed}
                     onRetry={list.retry}
-                    onClear={onClear}
+                    onClear={clear}
+                    emptyText={emptyTextFor(search)}
                   />
                 ),
               },
               {
                 id: "listings",
                 label: "Homes without a building",
-                content: <AreaListings search={search} onClear={onClear} />,
+                content: <AreaListings search={search} onClear={clear} />,
               },
             ]}
           />
@@ -181,15 +185,4 @@ export function ExplorerPage({ search, onChange, onClear }: ExplorerPageProps) {
       </div>
     </AppPage>
   );
-}
-
-/** Whichever of the two values changed last. */
-function useLatest<Value>(first: Value, second: Value): Value {
-  const [held, setHeld] = useState({ first, second, latest: first });
-  if (held.first !== first || held.second !== second) {
-    const latest = held.second === second ? first : second;
-    setHeld({ first, second, latest });
-    return latest;
-  }
-  return held.latest;
 }

@@ -362,6 +362,7 @@ describe("D1 REST API endpoints (/api/*)", () => {
       const { data } = await fetchJson<AreaListingsResponse>(`/api/listings/area?q=window%20test&opens=${opens}`);
       return data.listings.map((listing) => listing.listingKey).sort();
     };
+    expect(await keysFor("now")).toEqual(["open-already", "said-to-be-open"]);
     expect(await keysFor("soon")).toEqual(["in-two-weeks", "open-already", "said-to-be-open"]);
     expect(await keysFor("1-3")).toEqual(["in-two-months"]);
     expect(await keysFor("3-6")).toEqual(["in-five-months"]);

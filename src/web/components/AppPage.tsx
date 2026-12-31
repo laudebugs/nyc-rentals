@@ -12,7 +12,7 @@ const PAGES: readonly NavPage[] = [
   { label: "Managers", href: "/managers", icon: "person" },
 ];
 const LOOK_ICONS = { light: "sun", dark: "moon", auto: "auto" } as const;
-const LOOK_NAMES: Record<Look, string> = { light: "light", dark: "dark", auto: "like the device" };
+const LOOK_NAMES: Record<Look, string> = { light: "Light theme", dark: "Dark theme", auto: "Theme of the device" };
 
 function ThemeButton() {
   const { look, setLook } = useTheme();
@@ -21,7 +21,7 @@ function ThemeButton() {
     <IconButton
       kind="quiet"
       icon={LOOK_ICONS[look]}
-      label={`Theme: ${LOOK_NAMES[look]}. Change to ${LOOK_NAMES[next]}`}
+      label={`${LOOK_NAMES[look]}. Change`}
       onClick={() => setLook(next)}
     />
   );

@@ -46,6 +46,12 @@ describe("changeSearch", () => {
     expect(changeSearch(search, { at: "40.7,-74,12" })).toEqual({ ...search, at: "40.7,-74,12" });
   });
 
+  it("starts at the first page once the map moves, unless an address is looked for in the whole city", () => {
+    const search = { page: 20, at: "40.7,-74,13" };
+    expect(changeSearch(search, { at: "40.7,-74,16" })).toEqual({ at: "40.7,-74,16" });
+    expect(changeSearch({ ...search, q: "gold" }, { at: "40.7,-74,16" }).page).toBe(20);
+  });
+
   it("clears the filters and leaves the map as it is", () => {
     expect(clearFilters({ q: "gold st", beds: 1, at: "40.7,-74,12", layers: "bus" })).toEqual({
       at: "40.7,-74,12",

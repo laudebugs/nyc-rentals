@@ -29,7 +29,7 @@ export function useStopPopup(map: MapLibreMap | null) {
     let stopListening = () => {};
     void loadMapLibre().then(({ Popup }) => {
       if (hasLeft) return;
-      const popup = new Popup({ closeButton: false, className: "stop-popup", offset: 8 });
+      const popup = new Popup({ closeButton: false, closeOnClick: false, className: "stop-popup", offset: 8 });
       const show = ({ features }: MapLayerMouseEvent) => {
         const [stop] = features ?? [];
         if (stop?.geometry.type !== "Point") return;
@@ -37,13 +37,15 @@ export function useStopPopup(map: MapLibreMap | null) {
         popup.setLngLat([longitude, latitude]).setText(describeStop(stop.properties)).addTo(map);
       };
       const hide = () => popup.remove();
-      const listeners = STOP_LAYERS.flatMap((layer) => [
+      // A tap anywhere closes the name. This runs before the listeners of the layers, so a tap on a stop shows it again.
+      const closing = map.on("click", hide);
+      const naming = STOP_LAYERS.flatMap((layer) => [
         map.on("mousemove", layer, show),
         map.on("click", layer, show),
         map.on("mouseleave", layer, hide),
       ]);
       stopListening = () => {
-        for (const listener of listeners) listener.unsubscribe();
+        for (const listener of [closing, ...naming]) listener.unsubscribe();
         hide();
       };
     });

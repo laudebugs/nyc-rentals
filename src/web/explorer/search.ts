@@ -4,7 +4,7 @@ import { flag, knownValue, text, toQuery, wholeNumber, withoutBlanks } from "../
 import { TRANSIT_OVERLAY_LAYERS, type TransitOverlayMode } from "../map/maplibre";
 
 export const BOROUGHS = ["Manhattan", "Bronx", "Brooklyn", "Queens", "Staten Island"] as const;
-export const SUBWAY_LINES = [..."1234567ACEBDFMGJZLNQRWS"];
+export const SUBWAY_LINES = [..."1234567ACEBDFMGJZLNQRWS", "SIR"];
 export const BUS_CLASSES = ["local", "sbs", "express"] as const;
 export type BusClass = (typeof BUS_CLASSES)[number];
 
@@ -19,7 +19,12 @@ export const MANAGER_SIZES: Labels = {
   large: "Large manager",
   institutional: "Very large manager",
 };
-export const OPENINGS: Labels = { soon: "Now or within a month", "1-3": "In 1 to 3 months", "3-6": "In 3 to 6 months" };
+export const OPENINGS: Labels = {
+  now: "Now",
+  soon: "Now or within a month",
+  "1-3": "In 1 to 3 months",
+  "3-6": "In 3 to 6 months",
+};
 export const AFFORDABLE_KINDS: Labels = {
   stabilized: "Rent-stabilized",
   "housing-connect": "Open lottery",
@@ -159,7 +164,15 @@ export function clearFilters(search: ExplorerSearch): ExplorerSearch {
 /** The search after a change. A new filter goes back to the first page and closes the chosen building. */
 export function changeSearch(search: ExplorerSearch, change: ExplorerSearch): ExplorerSearch {
   const isNewResult = FILTER_KEYS.some((key) => key in change && change[key] !== search[key]);
-  return withoutBlanks({ ...search, ...(isNewResult ? { page: undefined, building: undefined } : {}), ...change });
+  // Another part of the map holds other buildings, so an old page number may point past its end. A typed address is
+  // looked for in the whole city, wherever the map is.
+  const isNewArea = !search.q && search.at !== undefined && change.at !== undefined && change.at !== search.at;
+  return withoutBlanks({
+    ...search,
+    ...(isNewResult || isNewArea ? { page: undefined } : {}),
+    ...(isNewResult ? { building: undefined } : {}),
+    ...change,
+  });
 }
 
 export interface MapView {

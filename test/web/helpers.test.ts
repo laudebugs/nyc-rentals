@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { affordableQuery, readAffordableSearch } from "../../src/web/affordable/search";
-import { phoneHref } from "../../src/web/lib/phone";
+import { formatPhone, phoneHref } from "../../src/web/lib/phone";
 import { describeStop } from "../../src/web/map/useStopPopup";
 
 describe("phoneHref", () => {
@@ -30,10 +30,17 @@ describe("describeStop", () => {
   });
 });
 
+describe("formatPhone", () => {
+  it("writes American numbers one way, and leaves the others alone", () => {
+    const written = ["212.535.0500", "+1-212-977-5000", "(212) 210-6666", "212-348-3248 ext. 152"].map(formatPhone);
+    expect(written).toEqual(["(212) 535-0500", "(212) 977-5000", "(212) 210-6666", "212-348-3248 ext. 152"]);
+  });
+});
+
 describe("the search of affordable homes", () => {
   it("keeps waiting lists unless the person asks for open buildings", () => {
     const query = (raw: Record<string, unknown>) => affordableQuery(readAffordableSearch(raw)).toString();
     expect(query({ income: 60000, beds: 0 })).toBe("beds=0&income=60000");
-    expect(query({ open: true, band: "vli", junk: 1 })).toBe("amiTier=vli&includeWaitingList=false");
+    expect(query({ open: true, anyAge: "true", junk: 1 })).toBe("includeWaitingList=false&anyAge=true");
   });
 });

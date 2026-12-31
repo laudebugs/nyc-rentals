@@ -23,7 +23,10 @@ import { AmountFilter, BedsFilter, BoroughFilter, CountFilter, OptionalSelect } 
 const WALK_CHOICES = [3, 5, 10, 15].map((minutes) => ({ value: String(minutes), label: `${minutes} minutes` }));
 const choicesOf = (labels: Readonly<Record<string, string>>) =>
   Object.entries(labels).map(([value, label]) => ({ value, label }));
-const sameWords = (values: readonly string[]) => values.map((value) => ({ value, label: value }));
+const TRAIN_CHOICES = SUBWAY_LINES.map((line) => ({
+  value: line,
+  label: line === "SIR" ? "Staten Island Railway" : line,
+}));
 
 const YES_NO = [
   { value: "toRent", label: "Has homes to rent" },
@@ -39,6 +42,8 @@ interface FilterBarProps {
   search: ExplorerSearch;
   onChange: (change: ExplorerSearch) => void;
   onClear: () => void;
+  /** Grows with each "Clear all", which starts the fields afresh. */
+  clearCount: number;
   /** The year of the federal rent limits, once the voucher filter has an answer. */
   voucherFiscalYear: number | null;
 }
@@ -95,7 +100,7 @@ function MoreFields({ search, onChange }: FieldsProps) {
           hasVisibleLabel
           anyText="Any train"
           value={search.line}
-          choices={sameWords(SUBWAY_LINES)}
+          choices={TRAIN_CHOICES}
           onChange={(line) => onChange({ line })}
         />
         <OptionalSelect
@@ -143,8 +148,8 @@ function AddressSearch({ search, onChange }: FieldsProps) {
   }
   return (
     <SearchBox
-      aria-label="Address or ZIP code"
-      placeholder="Address or ZIP code"
+      aria-label="Address, ZIP code or manager"
+      placeholder="Address, ZIP code or manager"
       frameClass="address-search"
       value={draft}
       onChange={(words) => {
@@ -155,7 +160,7 @@ function AddressSearch({ search, onChange }: FieldsProps) {
   );
 }
 
-export function FilterBar({ search, onChange, onClear, voucherFiscalYear }: FilterBarProps) {
+export function FilterBar({ search, onChange, onClear, clearCount, voucherFiscalYear }: FilterBarProps) {
   const [isMoreOpen, setIsMoreOpen] = useState(false);
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const filters = chosenFilters(search);
@@ -163,7 +168,7 @@ export function FilterBar({ search, onChange, onClear, voucherFiscalYear }: Filt
   return (
     <section className="filter-bar" aria-label="Filters">
       <div className="filter-row">
-        <AddressSearch {...fields} />
+        <AddressSearch key={clearCount} {...fields} />
         <div className="wide-only filter-row">
           <MainFields {...fields} />
           <Button
@@ -181,14 +186,14 @@ export function FilterBar({ search, onChange, onClear, voucherFiscalYear }: Filt
       </div>
       {isMoreOpen && (
         <div id="more-filters" className="wide-only more-filters">
-          <MoreFields {...fields} />
+          <MoreFields key={clearCount} {...fields} />
         </div>
       )}
       <BottomSheet isOpen={isSheetOpen} title="Filters" onClose={() => setIsSheetOpen(false)}>
         {isSheetOpen && (
           <div className="more-filters">
             <MainFields {...fields} />
-            <MoreFields {...fields} />
+            <MoreFields key={clearCount} {...fields} />
           </div>
         )}
       </BottomSheet>
@@ -203,9 +208,9 @@ export function FilterBar({ search, onChange, onClear, voucherFiscalYear }: Filt
       )}
       {search.voucher && voucherFiscalYear !== null && (
         <p className="note">
-          Compares the lowest rent we have seen with the federal limit for the ZIP code, fiscal year {voucherFiscalYear}
-          , for {search.beds === undefined ? "1 bed" : formatBeds(search.beds).toLowerCase()}. Your housing agency sets
-          the final amount.
+          Shows rents within the federal limit for the ZIP code, fiscal year {voucherFiscalYear}, for{" "}
+          {search.beds === undefined ? "1 bed" : formatBeds(search.beds).toLowerCase()}. Your housing agency sets the
+          final amount.
         </p>
       )}
     </section>
