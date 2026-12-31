@@ -14,7 +14,7 @@ export function ShortlistToast({ isOnSavedPage }: { isOnSavedPage: boolean }) {
       focusBuildingOrPage(bbl);
     };
     return (
-      // Its notes come back with it.
+      // Undo brings the building's notes back too.
       <Toast onUndo={leaveBy(undoRemoval)} onClose={leaveBy(forgetRemoval)}>
         {`Removed ${address}`}
       </Toast>

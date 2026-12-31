@@ -24,6 +24,6 @@ A script put the mouse on every visible, enabled button in the component catalog
 
 ## Cause
 
-**Hover.** The toast and the bar for chosen rows are the reverse of the page: dark in the light theme, light in the dark one. Each had its own hover rule for that. The general rule for quiet and text buttons in `actions.css` has more `:not()` parts, so it is more specific and won. It painted the page's hover color, which is close to the color of the words.
+**Hover.** The toast and the bar for chosen rows are the reverse of the page: dark in the light theme, light in the dark one. Each had its own hover rule for that. The general rule for line, text and quiet buttons in `actions.css` has more `:not()` parts, so it is more specific and won. It painted the page's hover color, which is close to the color of the words.
 
 **Place.** `Toast` had no position of its own. Only `ShortlistToast` wrapped it in `.toast-place`, which fixes it to the screen. The admin page did not.
