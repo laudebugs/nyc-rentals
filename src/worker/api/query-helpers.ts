@@ -1,7 +1,7 @@
 import type { AffordableOpportunityItem, ApplicationPolicyItem, Bbox, LowSeasonWindow } from "../../shared/types";
 import { parseJsonStringArray } from "./http";
 
-const SPATIAL_BUCKET_SCALE = 100;
+export const SPATIAL_BUCKET_SCALE = 100;
 
 export const AMI_COLUMNS: Record<string, string> = {
   eli: "eli_units",
