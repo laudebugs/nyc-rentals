@@ -26,7 +26,7 @@ Design the D1 SQLite schema and build modular offline ingestion scripts that tra
 - D1 SQL migration (`migrations/0001_initial.sql`): `buildings` (with `lat_bucket`, `lon_bucket`, `num_floors`, `isCondo`, `bldgClass`, `rgbStabilized`), `entities` (normalized owners/agents, portfolio counts/tiers, `is_mortgage_servicer`, published business contacts), `building_entities`, `listings` (nullable `bbl` for unmatched area listings, `feesAsStated`, `applyUrl`, `listerRole`, `availableDate`, `moveOutDate`), and `data_sources`.
 - Modular ingestion scripts under `scripts/ingest/`:
   - `pluto_geo.mjs`: loads `data/enrichment/pluto-geo.jsonl` (172,630 geocoded 3+ unit buildings with `latitude`, `longitude`, `numfloors`, `yearbuilt`, `bldgclass`) and merges with `building-universe.jsonl`.
-  - `entities_portfolios.mjs`: computes normalized owner, head-officer, and managing-agent portfolio tiers; merges `data/managing-agents.jsonl` (5,949 entities: 1,173 reachable firms + 24 flagged `mortgage-default-servicing` entities) and matching property-manager entries from `data/platforms.jsonl`; omits individual owners' HPD home mailing addresses from D1 entirely.
+  - `entities_portfolios.mjs`: computes normalized owner, head-officer, and managing-agent portfolio tiers; merges `data/managing-agents.jsonl` (5,949 entities: 1,173 reachable + 24 flagged `mortgage-default-servicing` entities) and matching property-manager entries from `data/platforms.jsonl`; omits individual owners' HPD home mailing addresses from D1 entirely.
   - `clean_listings.mjs`: joins `data/listings/current.jsonl` to buildings via `COALESCE(billingBbl, bbl)`, keeps `bbl: null` listings for the area feed, excludes London-HQ `uhomes` coordinates, normalizes `"now"`/`"asap"` dates, and aggregates observed building rent stats.
   - `load_d1_local.sh`: chunked `--local` Wrangler D1 loader for development (remote D1 loads run through CI only per `project-policy.json`).
 - Add ADR (architecture decision record) `0002` in `docs/decisions/` documenting apartment-building scope and PII omission.
@@ -62,7 +62,10 @@ Design the D1 SQLite schema and build modular offline ingestion scripts that tra
 | Listing with `bbl: null` (e.g., `listings-project`) | Stored in `listings` with `bbl = NULL` for neighborhood feed, never dropped |
 | Single-asset LLC with institutional managing agent | Raw owner tier `single-building`; agent tier `institutional` (both stored) |
 | `uhomes` listing with `"2 Dyott St, London"` | Excluded from NYC map pins (`bbl = NULL`, `geoValid = 0`) |
-| `managing-agents.jsonl` entity with `entityClass = "mortgage-default-servicing"` | Stored with `is_mortgage_servicer = 1` so UI warns it is not a leasing office |
+| `managing-agents.jsonl` entity with `entityClass = "mortgage-default-servicing"` | Stored with `is_mortgage_servicer = 1` so UI warns it is not a leasing office; a person's name is left out |
+| Contact with no `sourceUrl`, or one taken from a forum post | Not stored |
+| Contact taken from a directory instead of the firm's own site | Stored with its source, so the UI can label it |
+| `managing-agents.jsonl` entity that is a person, including the many with no `entityClass` | No contact stored, even when it repeats a firm's phone |
 | Individual owner HPD home address | Omitted from D1 completely |
 | Unparsed `availableDate` (`"now"`, `"asap"`) | Normalized to snapshot date with `availableImmediate = 1` |
 
@@ -73,7 +76,7 @@ Design the D1 SQLite schema and build modular offline ingestion scripts that tra
 
 ## Tests
 
-- Unit tests covering `billingBbl` joins, portfolio tiering, mortgage-servicer flagging, PII omission, and listing date/geo cleaning (≥13 cases).
+- Unit tests covering `billingBbl` joins, portfolio tiering, mortgage-servicer flagging, PII omission, and listing date/geo cleaning (≥16 cases).
 
 ## Verification
 
@@ -88,7 +91,7 @@ make test
 
 ## Risks and open questions
 
-- Confirming `pluto-geo.jsonl` `nta` null rate and falling back to `cd`/ZIP joins where `nta` is null.
+- Choosing how to assign neighborhoods: `pluto-geo.jsonl` `nta` is null on every row, so use the city's NTA boundaries with `latitude`/`longitude`, or `cd`/ZIP.
 
 ## Definition of done
 
