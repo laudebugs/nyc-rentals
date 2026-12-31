@@ -111,7 +111,7 @@ Cloudflare builds and deploys the app from GitHub (Workers Builds). Every commit
 
 `.node-version` picks Node and `packageManager` in `package.json` picks pnpm.
 
-**Who can open the site:** a Cloudflare Access application guards `nyc-rentals.laudebugs.me`. Create it before the first deploy, because the site is public without it. `wrangler.jsonc` turns the `workers.dev` and preview addresses off, so there is no way around it.
+**Who can open the site:** anyone. The owner chose a public site on 2026-12-31. `wrangler.jsonc` turns the `workers.dev` and preview addresses off, so `nyc-rentals.laudebugs.me` is the only address. To limit who can open it later, add a Cloudflare Access application for that address.
 
 **Database changes:** the token that Cloudflare makes for builds does not list D1. Ask the owner, then run a new migration before you merge the code that needs it:
 

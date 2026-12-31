@@ -6,7 +6,7 @@
   "compatibility_date": "2026-12-15",
   // The first deploy creates the DNS record and the certificate.
   "routes": [{ "pattern": "nyc-rentals.laudebugs.me", "custom_domain": true }],
-  // Cloudflare Access guards the custom domain, so the app must not answer at any other address.
+  // The custom domain is the only address, so a later limit on who can open it covers the whole app.
   "workers_dev": false,
   "preview_urls": false,
   "r2_buckets": [{ "binding": "MAP", "bucket_name": "nyc-rentals-map" }],
