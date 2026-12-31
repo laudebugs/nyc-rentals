@@ -215,8 +215,18 @@ const CITY_ROWS = {
   ],
   "wz6d-d3jb": [{ building_id: "77001", infested_dwelling_unit_count: "1" }],
   "bnx9-e6tj": [
-    { document_id: "2026121500001001", doc_type: "DEED", recorded_datetime: "2026-12-15T10:30:00.000" },
-    { document_id: "2026121500001002", doc_type: "MTGE", recorded_datetime: "2026-12-16T10:30:00.000" },
+    {
+      document_id: "2026121500001001",
+      doc_type: "DEED",
+      recorded_datetime: "2026-12-15T10:30:00.000",
+      good_through_date: "2026-12-31T00:00:00.000",
+    },
+    {
+      document_id: "2026121500001002",
+      doc_type: "MTGE",
+      recorded_datetime: "2026-12-16T10:30:00.000",
+      good_through_date: "2026-12-31T00:00:00.000",
+    },
   ],
   "8h5j-fqxa": [{ document_id: "2026121500001001", borough: "1", block: "1000", lot: "7501" }],
 };
@@ -225,22 +235,19 @@ function createMockUpstreamFetch(options: { failAcris?: boolean } = {}): typeof 
   const cityFetch = createFakeCityFetch(CITY_ROWS);
   return async (input) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
-    if (url.includes("nychdc.com/find-re-rentals")) {
-      const html = `<html><body><script data-drupal-selector="drupal-settings-json">${JSON.stringify({
-        properties: [
+    if (url.includes("nychdc.com/api/re-rentals")) {
+      return Response.json({
+        json: [
           {
             nid: "9001",
             title: "Harlem River Towers",
             address: "100 W 145th St, New York, NY 10039",
             borough: "Manhattan",
-            lat: "40.8211",
-            lng: "-73.9389",
-            size: ["1BR", "2BR"],
             pdf: "/sites/default/files/9001.pdf",
           },
         ],
-      })}</script></body></html>`;
-      return new Response(html, { status: 200, headers: { "content-type": "text/html" } });
+        pagination: { "page-count": 1 },
+      });
     }
     if (url.includes("station_information.json")) {
       return new Response(
@@ -380,7 +387,7 @@ describe("Ingestion runner & /api/admin endpoints", () => {
 
     // 1. NYCHDC re-rentals (must set open_now = 1 so /api/affordable surfaces them)
     const nychdcRow = db
-      .prepare("SELECT project_name, open_now, borough FROM affordable_pathways WHERE pathway_id = 'nychdc:9001'")
+      .prepare("SELECT project_name, open_now, borough FROM affordable_pathways WHERE pathway_kind = 'nychdc-rerental'")
       .get() as { project_name: string; open_now: number; borough: string };
     expect(nychdcRow).toEqual({ project_name: "Harlem River Towers", open_now: 1, borough: "Manhattan" });
 
@@ -436,7 +443,10 @@ describe("Ingestion runner & /api/admin endpoints", () => {
     const acrisCursor = db
       .prepare("SELECT cursor_json FROM ingestion_pipelines WHERE pipeline_id = 'acris-recent-deeds'")
       .get() as { cursor_json: string };
-    expect(JSON.parse(acrisCursor.cursor_json)).toEqual({ sinceTimestamp: "2026-12-15T10:30:00.000" });
+    expect(JSON.parse(acrisCursor.cursor_json)).toEqual({
+      extractDate: "2026-12-31T00:00:00.000",
+      documentId: "2026121500001001",
+    });
 
     // 6. HousingAnywhere NYC (USD pricing, forward-dated availability, bogus sqft dropped)
     const haImmediate = db
