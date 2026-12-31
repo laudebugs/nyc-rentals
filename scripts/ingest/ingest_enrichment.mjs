@@ -7,17 +7,19 @@
  * Usage:
  *   node scripts/ingest/ingest_enrichment.mjs --research-dir <path> --out-dir <path> [--reference-date YYYY-MM-DD]
  */
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { assertAllowedSourceUrl, parseNoticeText } from "../recipes/run-recipe.mjs";
 import { MIN_RESIDENTIAL_UNITS, normalizeBorough } from "./pluto_geo.mjs";
 import {
   getDefaultResearchDir,
+  normalizeEntityName,
   parseIsoDate,
   parseOptionalInt,
   readJsonl,
   readJsonlIfExists,
+  sqlValue,
   stableId,
   subtractMonthsIso,
   writeSqlChunks,
@@ -410,6 +412,41 @@ export function computeFreshnessRow(acrisRow, buildingRow = null, options = {}) 
   };
 }
 
+/** A firm's name without the words that city records write in many ways, like the API compares names. */
+function comparableFirmName(name) {
+  return normalizeEntityName(name)
+    .replace(/\b(MANAGEMENT|MGMT|PROPERTIES|REALTY)\b/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** The buildings whose registered agent or leasing page belongs to a manager with a phone or an email. */
+export function findBuildingsWithManagerContact(policies, portals, buildings) {
+  const reachable = new Set(
+    policies
+      .filter((policy) => policy.leasing_phone || policy.leasing_email)
+      .flatMap((policy) => [policy.entity_name, ...JSON.parse(policy.aliases_json ?? "[]")])
+      .map(comparableFirmName)
+      .filter(Boolean),
+  );
+  const isReachable = (name) => reachable.has(comparableFirmName(name));
+  const found = new Set(portals.filter((portal) => portal.bbl && isReachable(portal.firm_name)).map(({ bbl }) => bbl));
+  for (const { bbl, contacts = [] } of buildings) {
+    const agents = contacts.filter((contact) => contact.type === "Agent");
+    if (agents.some((agent) => isReachable(agent.businessName || agent.name))) found.add(String(bbl));
+  }
+  return [...found].sort();
+}
+
+function writeManagerContacts(outDir, bbls) {
+  if (bbls.length === 0) return;
+  const list = bbls.map(sqlValue).join(", ");
+  writeFileSync(
+    join(outDir, "14-manager-contacts-000.sql"),
+    `UPDATE buildings SET has_direct_contact = 1 WHERE bbl IN (${list});\n`,
+  );
+}
+
 function parseCliArgs(argv) {
   const opts = {
     researchDir: getDefaultResearchDir(),
@@ -466,7 +503,8 @@ async function runCli() {
     ...transformNychaRows(await readJsonlIfExists(join(enrichDir, "nycha-bbls.jsonl")), opts.referenceDate),
   );
 
-  // Facts read by hand from the notices, for the listings whose notice text was not collected.
+  // Facts read by hand from the notices replace the row's own. Where the notice text was collected, it still decides
+  // openings, income limits and contacts.
   const { notices } = JSON.parse(readFileSync(new URL("./nychdc-notice-facts.json", import.meta.url), "utf8"));
   const noticeFactsByKey = new Map(notices.map((facts) => [facts.listingKey, facts]));
 
@@ -519,6 +557,7 @@ async function runCli() {
   writeSqlChunks(opts.outDir, "11-policies", "entity_application_policies", policies);
   writeSqlChunks(opts.outDir, "12-affordable", "affordable_pathways", pathways);
   writeSqlChunks(opts.outDir, "13-freshness", "building_attributes_and_freshness", freshness);
+  writeManagerContacts(opts.outDir, findBuildingsWithManagerContact(policies, portals, buildingIndex.values()));
 
   console.log(
     `Enrichment seed ready in ${opts.outDir}: ${policies.length} policies, ${portals.length} portals, ${pathways.length} affordable pathways, ${freshness.length} freshness rows`,
