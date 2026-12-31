@@ -42,6 +42,8 @@ interface PinMapProps {
   onRest?: (frame: MapFrame) => void;
   /** Adds a button that finds the person, and marks the place on the map. */
   hereState?: HereState;
+  /** The target already shows the person's place, so the map does not go there on its own. */
+  isHereInTarget?: boolean;
   /** Lies over the map, such as a line that says it holds only part of the buildings. */
   children?: ReactNode;
 }
@@ -125,6 +127,7 @@ export function PinMap({
   busClasses,
   onRest,
   hereState,
+  isHereInTarget = false,
   children,
 }: PinMapProps) {
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -136,7 +139,7 @@ export function PinMap({
   const keepAt = usePinPositions(map);
   useFrameReports(map, onRest);
   useTarget(map, target);
-  useGoToHere(map, hereState?.here);
+  useGoToHere(map, isHereInTarget ? null : hereState?.here);
   useStopPopup(map);
 
   return (

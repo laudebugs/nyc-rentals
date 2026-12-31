@@ -6,27 +6,32 @@ import { FilterTokens } from "../../components/FilterTokens";
 import { SearchField } from "../../components/SearchField";
 import { SubwayLines } from "../../components/SubwayLines";
 import { useApplyAfterPause } from "../../components/useApplyAfterPause";
+import { FLOORS, HOMES } from "../../lib/number-suggestions";
 import { signsOf } from "../../lib/subway";
 import type { Suggestion } from "../../shared/types";
 import {
-  AFFORDABLE_KINDS,
   chosenFilters,
   type ExplorerSearch,
   formatBeds,
-  INCOME_BANDS,
   MANAGER_SIZES,
   OPENINGS,
-  OWNER_SIZES,
   readList,
   SUBWAY_LINES,
   writeList,
 } from "../explorer/search";
 import { FEWEST_LETTERS, useSuggestions } from "../lib/useSuggestions";
+import { TermNote } from "../terms/TermNote";
+import { INCOME_BAND_TERMS, INCOME_TERMS, PROGRAM_TERMS, RENTING_TERMS, SIZE_TERMS, type Term } from "../terms/terms";
 import { AmountFilter, BedsFilter, BoroughFilter, CountFilter, OptionalSelect } from "./filter-fields";
 
 const WALK_CHOICES = [3, 5, 10, 15].map((minutes) => ({ value: String(minutes), label: `${minutes} minutes` }));
 const choicesOf = (labels: Readonly<Record<string, string>>) =>
   Object.entries(labels).map(([value, label]) => ({ value, label }));
+/** Choices with the sign of each term and a few words on what it means. */
+const explainedChoices = (terms: Readonly<Record<string, Term>>) =>
+  Object.entries(terms).map(([value, { label, icon, brief }]) => ({ value, label, icon, detail: brief }));
+/** Wide enough for the longest explanation on one line. */
+const EXPLAINED_WIDTH = 340;
 const TRAIN_CHOICES = SUBWAY_LINES.map((line) => ({
   value: line,
   label: line === "SIR" ? "Staten Island Railway" : `${line} train`,
@@ -46,13 +51,16 @@ const lookOfToken = (id: string, line: string | undefined) =>
   ) : undefined;
 
 const YES_NO = [
-  { value: "toRent", label: "Has homes to rent" },
-  { value: "direct", label: "Rents direct, no broker" },
-  { value: "voucher", label: "Under voucher limit" },
-  { value: "contact", label: "Phone or email found" },
-  { value: "elevator", label: "Elevator" },
-  { value: "newDeed", label: "Sold lately" },
+  { value: "toRent", label: "Has homes to rent", icon: "key" },
+  { value: "direct", label: RENTING_TERMS.direct.label, icon: RENTING_TERMS.direct.icon },
+  { value: "voucher", label: RENTING_TERMS.voucher.label, icon: RENTING_TERMS.voucher.icon },
+  { value: "contact", label: "Phone or email found", icon: "phone" },
+  { value: "elevator", label: "Elevator", icon: "elevator" },
+  { value: "newDeed", label: RENTING_TERMS.newDeed.label, icon: RENTING_TERMS.newDeed.icon },
 ] as const;
+/** The choices above whose words may be new to somebody. */
+const YES_NO_TERMS = [RENTING_TERMS.direct, RENTING_TERMS.voucher, RENTING_TERMS.newDeed];
+const OWNER_CHOICES = Object.entries(SIZE_TERMS).map(([value, { label, icon }]) => ({ value, label, icon }));
 type YesNoKey = (typeof YES_NO)[number]["value"];
 
 interface FilterBarProps {
@@ -78,12 +86,15 @@ function MainFields({ search, onChange }: FieldsProps) {
     <>
       <BoroughFilter value={search.borough} onChange={(borough) => onChange({ borough })} />
       <BedsFilter value={search.beds} onChange={(beds) => onChange({ beds })} />
-      <Chips
-        label="Who owns it"
-        choices={choicesOf(OWNER_SIZES)}
-        values={readList(search.owners)}
-        onChange={(owners) => onChange({ owners: writeList(owners) })}
-      />
+      <div className="explained-chips">
+        <Chips
+          label="Who owns it"
+          choices={OWNER_CHOICES}
+          values={readList(search.owners)}
+          onChange={(owners) => onChange({ owners: writeList(owners) })}
+        />
+        <TermNote about="Who owns it" terms={Object.values(SIZE_TERMS)} />
+      </div>
     </>
   );
 }
@@ -94,7 +105,10 @@ function MoreFields({ search, onChange }: FieldsProps) {
     onChange(Object.fromEntries(YES_NO.map(({ value }) => [value, keys.includes(value) || undefined])));
   return (
     <>
-      <Chips label="Only buildings that match" choices={YES_NO} values={chosen} onChange={changeYesNo} />
+      <div className="explained-chips">
+        <Chips label="Only buildings that match" choices={YES_NO} values={chosen} onChange={changeYesNo} />
+        <TermNote about="Only buildings that match" terms={YES_NO_TERMS} />
+      </div>
       <div className="filter-fields">
         <AmountFilter label="Rent from" value={search.minRent} onChange={(minRent) => onChange({ minRent })} />
         <AmountFilter label="Rent up to" value={search.maxRent} onChange={(maxRent) => onChange({ maxRent })} />
@@ -127,7 +141,9 @@ function MoreFields({ search, onChange }: FieldsProps) {
           hasVisibleLabel
           anyText="Any building"
           value={search.affordable}
-          choices={choicesOf(AFFORDABLE_KINDS)}
+          choices={explainedChoices(PROGRAM_TERMS)}
+          listMinWidth={EXPLAINED_WIDTH}
+          labelNote={<TermNote about="Affordable homes" terms={Object.values(PROGRAM_TERMS)} />}
           onChange={(affordable) => onChange({ affordable })}
         />
         <OptionalSelect
@@ -135,7 +151,9 @@ function MoreFields({ search, onChange }: FieldsProps) {
           hasVisibleLabel
           anyText="Any income"
           value={search.band}
-          choices={choicesOf(INCOME_BANDS)}
+          choices={explainedChoices(INCOME_BAND_TERMS)}
+          listMinWidth={EXPLAINED_WIDTH}
+          labelNote={<TermNote about="Homes set aside for" terms={Object.values(INCOME_TERMS)} />}
           onChange={(band) => onChange({ band })}
         />
         <OptionalSelect
@@ -146,10 +164,30 @@ function MoreFields({ search, onChange }: FieldsProps) {
           choices={choicesOf(MANAGER_SIZES)}
           onChange={(manager) => onChange({ manager })}
         />
-        <CountFilter label="Floors from" value={search.minFloors} onChange={(minFloors) => onChange({ minFloors })} />
-        <CountFilter label="Floors up to" value={search.maxFloors} onChange={(maxFloors) => onChange({ maxFloors })} />
-        <CountFilter label="Homes from" value={search.minUnits} onChange={(minUnits) => onChange({ minUnits })} />
-        <CountFilter label="Homes up to" value={search.maxUnits} onChange={(maxUnits) => onChange({ maxUnits })} />
+        <CountFilter
+          choices={FLOORS}
+          label="Floors from"
+          value={search.minFloors}
+          onChange={(minFloors) => onChange({ minFloors })}
+        />
+        <CountFilter
+          choices={FLOORS}
+          label="Floors up to"
+          value={search.maxFloors}
+          onChange={(maxFloors) => onChange({ maxFloors })}
+        />
+        <CountFilter
+          choices={HOMES}
+          label="Homes from"
+          value={search.minUnits}
+          onChange={(minUnits) => onChange({ minUnits })}
+        />
+        <CountFilter
+          choices={HOMES}
+          label="Homes up to"
+          value={search.maxUnits}
+          onChange={(maxUnits) => onChange({ maxUnits })}
+        />
       </div>
     </>
   );
@@ -170,7 +208,7 @@ function AddressSearch({ search, onChange, onPickSuggestion }: FieldsProps & Pic
     <SearchField
       label="Address, ZIP code or manager"
       isLabelHidden
-      placeholder="Address, ZIP code or manager"
+      placeholder="Address, ZIP or manager"
       frameClass="address-search"
       words={draft}
       onWordsChange={(words) => {

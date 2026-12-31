@@ -1,5 +1,7 @@
 import type { Fact } from "../../components/FactList";
+import type { Day } from "../../lib/days";
 import type { AffordableOpportunityItem, BuildingDetailResponse } from "../../shared/types";
+import { type OWNERSHIP_TERMS, PROGRAM_TERMS, type Term } from "../terms/terms";
 
 type Building = BuildingDetailResponse["building"];
 
@@ -18,7 +20,7 @@ export const TIER_WORDS: Readonly<Record<string, string>> = {
   unknown: "Not known",
 };
 
-export function ownershipOf({ isCondo, bldgClass }: Building): "Condo" | "Co-op" | "Rental building" {
+export function ownershipOf({ isCondo, bldgClass }: Building): keyof typeof OWNERSHIP_TERMS {
   if (isCondo) return "Condo";
   return CO_OP_CLASSES.has(bldgClass ?? "") ? "Co-op" : "Rental building";
 }
@@ -33,19 +35,24 @@ export function describeAccess({ buildingCategory, numFloors }: Building): strin
 export const isPublicHousing = ({ affordablePathways }: BuildingDetailResponse): boolean =>
   affordablePathways.some(({ isNycha, nychaPrivatelyManaged }) => isNycha && !nychaPrivatelyManaged);
 
-/** The programs that hold rents down here, in words. */
-export function programsOf({ building, affordablePathways }: BuildingDetailResponse): string[] {
+/** The programs that hold rents down here. */
+export function programsOf({ building, affordablePathways }: BuildingDetailResponse, today: Day): Term[] {
   const has = (test: (pathway: AffordableOpportunityItem) => boolean) => affordablePathways.some(test);
-  const programs = [
-    building.rgbStabilized && "Rent-stabilized homes",
-    has((pathway) => pathway.isMitchellLama) && "Mitchell-Lama",
-    has((pathway) => pathway.isHousingConnectPql) && "Housing Connect",
-    has((pathway) => pathway.nychdcRerental) && "City re-rental",
-    has((pathway) => pathway.isNycha && !pathway.nychaPrivatelyManaged) && "Public housing",
-    has((pathway) => pathway.nychaPrivatelyManaged) && "Public housing, private manager",
-    has((pathway) => pathway.pathwayKind === "production") && "City-financed homes",
-  ];
-  return programs.filter((program) => program !== false);
+  const isHere: Record<keyof typeof PROGRAM_TERMS, boolean> = {
+    stabilized: building.rgbStabilized,
+    "mitchell-lama": has((pathway) => pathway.isMitchellLama),
+    "housing-connect": has(
+      ({ pathwayKind, openNow, lotteryEndDate }) =>
+        pathwayKind === "open-lottery" && openNow && (lotteryEndDate === null || lotteryEndDate >= today),
+    ),
+    nychdc: has((pathway) => pathway.nychdcRerental),
+    nycha: has((pathway) => pathway.isNycha && !pathway.nychaPrivatelyManaged),
+    "nycha-private": has((pathway) => pathway.nychaPrivatelyManaged),
+    production: has((pathway) => pathway.pathwayKind === "production"),
+  };
+  return Object.entries(PROGRAM_TERMS).flatMap(([key, term]) =>
+    isHere[key as keyof typeof PROGRAM_TERMS] ? [term] : [],
+  );
 }
 
 const sumOf = (counts: readonly (number | null)[]) => counts.reduce<number>((sum, count) => sum + (count ?? 0), 0);

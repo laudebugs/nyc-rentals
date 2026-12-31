@@ -75,6 +75,7 @@ export function Fields() {
   const [order, setOrder] = useState("new");
   const [areas, setAreas] = useState(["Chelsea", "Midtown West"]);
   const [rent, setRent] = useState<number | null>(3500);
+  const [income, setIncome] = useState<number | null>(null);
   const [day, setDay] = useState<string | null>("2027-02-01");
   const [typedDay, setTypedDay] = useState<string | null>(null);
   const [time, setTime] = useState<string | null>("18:30");
@@ -105,6 +106,7 @@ export function Fields() {
             emptyText="Any area"
           />
           <AmountField label="Rent up to" value={rent} onChange={setRent} help="Before any discount. 3.5k works too." />
+          <AmountField label="Household income" value={income} onChange={setIncome} per="year" />
           <DateField
             label="Move in on"
             value={day}

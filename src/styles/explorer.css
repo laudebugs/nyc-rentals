@@ -15,7 +15,7 @@
 }
 .app-page > .bottom {
   display: none;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   position: sticky;
   bottom: 0;
   z-index: 10;
@@ -32,9 +32,11 @@
   align-items: center;
 }
 .filter-row .address-search {
-  flex: 0 1 280px;
+  flex: 1 1 200px;
+  max-width: 280px;
 }
 /* Room for a name, its details and its tag, wider than the box itself. */
+.wide-list .float,
 .address-search .float {
   min-width: min(440px, calc(100vw - 32px));
 }
@@ -333,6 +335,7 @@
   }
   .filter-row .address-search {
     flex: 1;
+    max-width: none;
     min-width: 0;
   }
   .filter-bar .wide-only {
@@ -401,15 +404,6 @@
   align-items: start;
   margin-top: 16px;
 }
-.page-split:has(.below-map) {
-  grid-template-rows: auto 1fr;
-}
-.page-split > .below-map {
-  grid-column: 2;
-}
-.page-split > :first-child:not(:only-child) {
-  grid-row: 1 / span 2;
-}
 .page-split .map-frame {
   height: 430px;
 }
@@ -433,7 +427,7 @@
 }
 .building-row.opportunity {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 120px 200px 170px;
+  grid-template-columns: minmax(0, 1fr) 120px 190px 190px;
   gap: 4px 16px;
   align-items: start;
   padding: 11px 0 12px;
@@ -517,7 +511,7 @@
     flex-direction: column;
     align-items: stretch;
   }
-  .page-split > aside:not(.below-map) {
+  .page-split > aside {
     order: -1;
   }
   .page-split .map-frame {
@@ -526,7 +520,7 @@
   .building-row.opportunity {
     grid-template-columns: minmax(0, 1fr) auto;
   }
-  .opportunity > :first-child {
+  .opportunity > :is(:first-child, .tag) {
     grid-column: 1 / -1;
   }
   .manager-row {
@@ -607,4 +601,209 @@
 }
 .city-pages li {
   padding: 6px 0;
+}
+
+/* The button stands level with the box and not with its label. */
+.place-field {
+  display: grid;
+  grid-template-columns: 220px auto;
+  align-items: end;
+  gap: 6px 8px;
+}
+.place-field > :nth-child(3) {
+  grid-column: 1 / -1;
+  max-width: 270px;
+}
+/* The words, the filters and the map stay while the list scrolls. A low window scrolls as a whole instead. */
+@media (min-width: 901px) and (min-height: 620px) {
+  .app-page:has(> .affordable) {
+    height: 100dvh;
+  }
+  .affordable {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .app-page > .affordable {
+    padding-bottom: 12px;
+  }
+  .affordable > .page-split {
+    flex: 1;
+    min-height: 0;
+    margin-top: 0;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+  }
+  /* The side space holds the focus frame of a row, which is wider than its words. */
+  .affordable-list {
+    overflow-y: auto;
+    margin-inline: -8px;
+    padding-inline: 8px;
+  }
+  .affordable > .page-split > aside {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .affordable > .page-split .map-frame {
+    flex: 1;
+    height: auto;
+  }
+}
+@media (min-width: 901px) {
+  .affordable > .page-split {
+    gap: 24px 32px;
+  }
+  .page-split[data-map="large"] {
+    grid-template-columns: minmax(330px, 420px) minmax(0, 1fr);
+  }
+  [data-map="large"] .building-row.opportunity {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  [data-map="large"] .opportunity > :is(:first-child, .tag) {
+    grid-column: 1 / -1;
+  }
+}
+.to-filters {
+  display: none;
+}
+/* On a phone the map stays at the top while the list goes by, with a way back to the filters. A low window has no room. */
+@media (max-width: 900px) and (min-height: 620px) {
+  .ui .to-filters {
+    display: inline-flex;
+  }
+  .affordable > .page-split > aside {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: var(--paper);
+    border-bottom: 1px solid var(--ink);
+    padding-bottom: 8px;
+  }
+  .affordable > .page-split .map-frame {
+    height: 34dvh;
+    min-height: 200px;
+  }
+  .affordable > .page-split[data-map="large"] .map-frame {
+    height: 64dvh;
+  }
+  .affordable .opportunity {
+    scroll-margin-top: calc(max(34dvh, 200px) + 130px);
+  }
+  .affordable > [data-map="large"] .opportunity {
+    scroll-margin-top: calc(64dvh + 130px);
+  }
+}
+@media (max-width: 900px) {
+  .place-field {
+    grid-template-columns: minmax(0, 1fr) auto;
+    width: 100%;
+  }
+}
+
+/* The meaning of a term: the "i" beside a label, and the page of all terms. */
+.label-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.ui .term-button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: -3px 0;
+  color: var(--soft);
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .ui .term-button:hover {
+    color: var(--ink);
+  }
+}
+@media (pointer: coarse) {
+  .ui .term-button {
+    width: 44px;
+    height: 44px;
+    margin: -12px 0;
+  }
+}
+.term-panel {
+  width: min(340px, calc(100vw - 32px));
+  padding: 14px;
+}
+.term-panel dl {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.term-panel dt {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 600;
+}
+.term-panel dd {
+  margin-top: 2px;
+}
+.explained-chips {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.terms > section,
+.terms > .note {
+  max-width: 860px;
+}
+.terms h2 {
+  font-size: var(--t-section);
+  margin: 32px 0 6px;
+}
+.term-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin-top: 14px;
+}
+.term {
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr);
+  gap: 4px 24px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.term:target {
+  background: var(--hover);
+}
+.term dt {
+  display: flex;
+  gap: 10px;
+  font-weight: 600;
+}
+.term dt .note {
+  display: block;
+  font-weight: 400;
+}
+.terms .pin-key {
+  display: grid;
+  gap: 12px;
+  margin: 10px 0 18px;
+}
+.term-lines .bullets {
+  display: flex;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.terms > .note {
+  margin-top: 28px;
+}
+@media (max-width: 900px) {
+  .term {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ui .term-links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
 }

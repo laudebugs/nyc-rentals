@@ -27,9 +27,11 @@ test.describe("on a wide screen", () => {
     await page.getByLabel("Search these homes").fill("vivmark");
     await expect(page.getByRole("status").filter({ hasText: / of \d+$/ })).not.toHaveText(/of 72$/);
     await page.getByRole("button", { name: /^Rent: / }).click();
-    await page.getByRole("textbox", { name: "To", exact: true }).fill("4k");
-    // Closing at once must not lose what was typed.
+    await page.getByRole("combobox", { name: "To", exact: true }).fill("4k");
+    // Closing the suggestions and then the panel at once must not lose what was typed.
     await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "Rent" })).toBeHidden();
     await expect(page.getByText("Up to $4,000").first()).toBeVisible();
     for (const rent of amounts(await cellTexts(page, RENT_COLUMN))) expect(rent).toBeLessThanOrEqual(4000);
     await page.getByRole("button", { name: "Clear all" }).first().click();
