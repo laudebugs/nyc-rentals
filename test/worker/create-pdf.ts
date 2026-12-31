@@ -1,4 +1,4 @@
-/** A PDF of one page with one line of text. It has no cross-reference table, so a reader has to rebuild that. */
+/** A PDF of one page with one line of text. It has no cross-reference table, so a reader has to rebuild that. `text` must not have parentheses. */
 export function createPdf(text: string): string {
   const content = `BT /F1 12 Tf 72 720 Td (${text}) Tj ET`;
   return `%PDF-1.4

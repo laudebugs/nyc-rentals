@@ -329,7 +329,7 @@ describe("NYCHDC re-rentals", () => {
       "nychdc-rerentals",
       fetchRerentals([rerental("1"), rerental("2"), rerental("3")], {
         "/1.pdf": VACANCIES,
-        "/2.pdf": WAITING_LIST,
+        "/2.pdf": `${WAITING_LIST}. Applicants will hear from us as vacancies occur.`,
         "/3.pdf": `${VACANCIES} & ${WAITING_LIST}`,
       }),
     );
@@ -371,7 +371,10 @@ describe("NYCHDC re-rentals", () => {
 
   it.each([
     ["cannot be downloaded", {}],
-    ["offers neither homes nor a waiting list", { "/2.pdf": "Applicants on the waiting list will hear from us" }],
+    [
+      "offers neither homes nor a waiting list",
+      { "/2.pdf": "As units become available, applicants on the waiting list hear of vacancies" },
+    ],
   ])("adds no row while the notice %s, and says so", async (_case, notices) => {
     const run = await runPipeline(
       "nychdc-rerentals",
@@ -432,8 +435,14 @@ describe("NYCHDC re-rentals", () => {
     [
       "fewer re-rentals than it says",
       { json: [rerental("1")], pagination: { "page-count": 1, "total-results": 2 } },
-      "Read 1 re-rentals, but NYCHDC says that there are 2",
+      "Read 1 different re-rentals, but NYCHDC says that there are 2",
     ],
+    [
+      "one re-rental twice in place of another",
+      { json: [rerental("1"), rerental("1")], pagination: { "page-count": 1, "total-results": 2 } },
+      "Read 1 different re-rentals, but NYCHDC says that there are 2",
+    ],
+    ["no total", { json: [rerental("1")], pagination: { "page-count": 1 } }, "No total"],
     ["one without an ID", { json: [{}], pagination: { "page-count": 1, "total-results": 1 } }, "without an ID"],
   ])("fails and closes nothing when the site sends %s", async (_case, payload, message) => {
     await runPipeline("nychdc-rerentals", fetchRerentals([rerental("7")], { "/7.pdf": VACANCIES }));

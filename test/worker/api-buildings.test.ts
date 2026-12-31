@@ -259,6 +259,23 @@ describe("D1 REST API endpoints (/api/*)", () => {
     sqlite.exec("DELETE FROM affordable_pathways WHERE pathway_id = 'hdc_limits'");
   });
 
+  it("finds a building by its city re-rental only while homes or a waiting list are open", async () => {
+    sqlite.exec(`INSERT INTO affordable_pathways (pathway_id, bbl, pathway_kind, nychdc_rerental, retrieved_on)
+      VALUES ('hdc_building', '3020000010', 'nychdc-rerental', 1, '2026-12-31')`);
+    const buildingsWhile = async (openNow: 0 | 1, waitingList: 0 | 1) => {
+      sqlite.exec(`UPDATE affordable_pathways SET open_now = ${openNow}, waiting_list = ${waitingList}
+        WHERE pathway_id = 'hdc_building'`);
+      const { data } = await fetchJson<BuildingSearchResponse>("/api/buildings?affordableType=nychdc&zoom=15");
+      if (data.mode !== "buildings") throw new Error("Expected buildings at zoom 15");
+      return data.buildings.map((building) => building.bbl);
+    };
+
+    expect(await buildingsWhile(1, 0)).toEqual(["3020000010"]);
+    expect(await buildingsWhile(0, 1)).toEqual(["3020000010"]);
+    expect(await buildingsWhile(0, 0)).toEqual([]);
+    sqlite.exec("DELETE FROM affordable_pathways WHERE pathway_id = 'hdc_building'");
+  });
+
   it("returns unmatched area listings filtered by neighborhood and moveInMonth on /api/listings/area", async () => {
     const area = await fetchJson<AreaListingsResponse>(
       "/api/listings/area?borough=Queens&neighborhood=Astoria&moveInMonth=2027-04",

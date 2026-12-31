@@ -94,7 +94,7 @@ interface RerentalPage {
 async function fetchRerentals(fetchImpl: StandaloneFetch): Promise<Array<Record<string, unknown>>> {
   const rerentals: Array<Record<string, unknown>> = [];
   let pageCount = 1;
-  let publishedTotal: number | undefined;
+  let publishedTotal = 0;
   for (let page = 1; page <= pageCount; page += 1) {
     const url = `${NYCHDC_RERENTALS_API_URL}?current-page=${page}`;
     const payload = await fetchJson<RerentalPage | null>(fetchImpl, url);
@@ -104,15 +104,18 @@ async function fetchRerentals(fetchImpl: StandaloneFetch): Promise<Array<Record<
       throw new Error(`No re-rentals on page ${page} of ${pageCount} from ${url}`);
     }
     if (typeof pagination?.["page-count"] !== "number") throw new Error(`No page count from ${url}`);
+    if (typeof pagination["total-results"] !== "number") throw new Error(`No total from ${url}`);
     rerentals.push(
       ...items.filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object")),
     );
     pageCount = pagination["page-count"];
     publishedTotal = pagination["total-results"];
   }
-  // The caller closes every home that is not on this list, so a short list must not pass.
-  if (rerentals.length !== publishedTotal) {
-    throw new Error(`Read ${rerentals.length} re-rentals, but NYCHDC says that there are ${publishedTotal}`);
+  // The caller closes every home that is not on this list, so a gap must not pass. When the list changes between two
+  // requests, one home can come twice while another is missing. So this counts the IDs, not the items.
+  const distinctIds = new Set(rerentals.map((rerental) => rerental.nid)).size;
+  if (distinctIds !== publishedTotal) {
+    throw new Error(`Read ${distinctIds} different re-rentals, but NYCHDC says that there are ${publishedTotal}`);
   }
   return rerentals;
 }
@@ -124,8 +127,8 @@ interface StoredRerental {
   waiting_list: number;
 }
 
-/** Null when the notice has to be read: the row is new, has another notice, or was closed. */
-function storedOpening(stored: StoredRerental | undefined, pdfUrl: string | null): NoticeOpening | null {
+/** What the row already says, if that still holds. Null when the row is new, has another notice, or was closed. */
+function reusableOpening(stored: StoredRerental | undefined, pdfUrl: string | null): NoticeOpening | null {
   if (!stored || stored.notice_pdf_url !== pdfUrl) return null;
   const opening = { openNow: stored.open_now === 1, waitingList: stored.waiting_list === 1 };
   return opening.openNow || opening.waitingList ? opening : null;
@@ -154,10 +157,6 @@ const runNychdcRerentals: PipelineHandler = async (ctx) => {
     if (!nid) throw new Error(`NYCHDC sent a re-rental without an ID: ${JSON.stringify(raw).slice(0, 200)}`);
     // The key is the importer's `listingKey`.
     const pathwayId = stableId("hdc", `nychdc-rerentals:${nid}`);
-    if (listedPathwayIds.has(pathwayId)) {
-      recordsSkipped += 1;
-      continue;
-    }
     listedPathwayIds.add(pathwayId);
 
     const title = toNonEmptyString(raw.title) ?? `NYCHDC Property ${nid}`;
@@ -167,16 +166,14 @@ const runNychdcRerentals: PipelineHandler = async (ctx) => {
     const pdfUrl = resolveSafeUrl(raw.pdf, "https://www.nychdc.com");
     const ctaUrl = resolveSafeUrl(raw.cta, "https://www.nychdc.com");
 
-    let opening = storedOpening(storedById.get(pathwayId), pdfUrl);
-    if (!opening) {
-      try {
-        opening = await readNoticeOpening(ctx.fetchImpl, pdfUrl);
-      } catch (error) {
-        // The stored row, if any, stays as it is, so the next run tries this notice again.
-        unreadNotices.push(`${title} (${error instanceof Error ? error.message : String(error)})`);
-        recordsSkipped += 1;
-        continue;
-      }
+    let opening: NoticeOpening;
+    try {
+      opening = reusableOpening(storedById.get(pathwayId), pdfUrl) ?? (await readNoticeOpening(ctx.fetchImpl, pdfUrl));
+    } catch (error) {
+      // The stored row, if any, stays as it is, so the next run tries this notice again.
+      unreadNotices.push(`${title} (${error instanceof Error ? error.message : String(error)})`);
+      recordsSkipped += 1;
+      continue;
     }
 
     recordsUpserted += 1;

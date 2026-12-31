@@ -22,8 +22,8 @@ const withAgent = (agent: Partial<BuildingEntityItem>) => buildingDetail({ entit
 const home = (details: Partial<BuildingListingItem>): BuildingListingItem => ({ ...HOME, ...details });
 
 describe("programsOf", () => {
-  const labelsWith = (lottery: Partial<AffordableOpportunityItem>) => {
-    const pathway = { pathwayKind: "open-lottery", openNow: true, lotteryEndDate: null, ...lottery };
+  const labelsWith = (details: Partial<AffordableOpportunityItem>) => {
+    const pathway = { pathwayKind: "open-lottery", openNow: true, lotteryEndDate: null, ...details };
     const detail = buildingDetail({ affordablePathways: [pathway as AffordableOpportunityItem] });
     return programsOf(detail, "2026-12-31").map(({ label }) => label);
   };
@@ -33,6 +33,14 @@ describe("programsOf", () => {
     expect(labelsWith({ lotteryEndDate: "2026-12-31" })).toContain("Open lottery");
     expect(labelsWith({ lotteryEndDate: "2026-12-30" })).not.toContain("Open lottery");
     expect(labelsWith({ openNow: false })).not.toContain("Open lottery");
+  });
+
+  it("tags a city re-rental while homes or a waiting list are open", () => {
+    const labels = (openNow: boolean, waitingList: boolean) =>
+      labelsWith({ pathwayKind: "nychdc-rerental", nychdcRerental: true, openNow, waitingList });
+    expect(labels(true, false)).toContain("City re-rental");
+    expect(labels(false, true)).toContain("City re-rental");
+    expect(labels(false, false)).not.toContain("City re-rental");
   });
 });
 

@@ -13,7 +13,7 @@
 
 ## Goal
 
-The page of affordable homes shows a NYCHDC re-rental as open only while its notice offers vacant homes.
+The page of affordable homes shows a NYCHDC re-rental as open only while its notice offers vacant homes, and as a waiting list only while the notice offers one.
 
 ## Context
 
@@ -23,7 +23,7 @@ The page of affordable homes shows a NYCHDC re-rental as open only while its not
 ## Scope
 
 **In scope:**
-- Close each re-rental that is no longer on the list, and its waiting list.
+- When a re-rental leaves the list, mark it as neither open nor a waiting list.
 - Read the notice of a new or changed re-rental to tell vacant homes from a waiting list.
 
 **Out of scope:**
@@ -37,6 +37,7 @@ The page of affordable homes shows a NYCHDC re-rental as open only while its not
 | `src/worker/ingest/nychdc-notice.ts` | (new) reads what a notice offers |
 | `src/worker/ingest/pipelines.ts` | (edit) the re-rental pipeline |
 | `src/worker/ingest/pipeline-helpers.ts` | (edit) download a file |
+| `src/worker/api/search-buildings.ts`, `src/web/building/facts.ts` | (edit) a closed re-rental no longer marks its building |
 | `test/worker/city-pipelines.test.ts` | (edit) tests for each case |
 | `test/worker/create-pdf.ts` | (new) a small PDF for the tests |
 | `package.json` | (edit) add `unpdf`, a PDF reader that runs on Workers (MIT) |
@@ -50,12 +51,12 @@ The page of affordable homes shows a NYCHDC re-rental as open only while its not
 
 | Input | Expected |
 |---|---|
-| A re-rental that leaves the list | Neither open nor a waiting list |
-| One that comes back with the same notice | Its notice is read again |
+| A re-rental that leaves the list | Neither open nor a waiting list, also in the building search and on the building's page |
+| One that comes back with the same notice | It opens again as its notice says |
 | A notice that offers only a waiting list | `open_now = 0`, `waiting_list = 1` |
 | A notice whose small print mentions a waiting list | It does not count as one |
 | A notice that cannot be read, or offers neither | The stored row stays, no new row is added, and the run's summary names it |
-| A list shorter than the total that the site gives | The run fails, and nothing closes |
+| A list with fewer different re-rentals than the total that the site gives | The run fails, and nothing closes |
 
 ## Acceptance criteria
 
