@@ -10,7 +10,7 @@
 | Branch | `feat/r6-map-and-building-explorer` |
 | PR title | `feat(web): build the map and building explorer` |
 | Size | M |
-| PR | — |
+| PR | #16 |
 
 ## Goal
 
@@ -102,7 +102,7 @@ make test
 
 Renters can now search the city on a map or in a list, filter it, and see who to call.
 
-- **PR:** PRNUM (`feat/r6-map-and-building-explorer`)
+- **PR:** #16 (`feat/r6-map-and-building-explorer`)
 - **Layout comparison:** The owner compared three directions on the design canvas. They chose A, a list to the right of a map. They added the manager directory from B, and the graph and filters from C.
 - **Delivered:**
   - **Search page:** the map with groups, rents and transit lines, the list beside it, every filter in scope, and homes without a building in a second tab. The address bar holds the whole search. An opened building shows its manager with phone, email and leasing page.
