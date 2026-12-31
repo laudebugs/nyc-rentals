@@ -9,6 +9,7 @@ import {
   makeBbl,
   type PipelineHandler,
   runStatementChunks,
+  type StandaloneFetch,
   soqlText,
   stableId,
   toFiniteNumber,
@@ -89,17 +90,21 @@ interface RerentalPage {
 }
 
 /** Reads the list that https://www.nychdc.com/find-re-rentals shows. `recipes/nychdc-rerentals/` describes it. */
-async function fetchRerentals(fetchImpl: typeof fetch): Promise<Array<Record<string, unknown>>> {
+async function fetchRerentals(fetchImpl: StandaloneFetch): Promise<Array<Record<string, unknown>>> {
   const rerentals: Array<Record<string, unknown>> = [];
   let pageCount = 1;
   for (let page = 1; page <= pageCount; page += 1) {
     const url = `${NYCHDC_RERENTALS_API_URL}?current-page=${page}`;
-    const { json: items, pagination } = await fetchJson<RerentalPage>(fetchImpl, url);
+    const payload = await fetchJson<RerentalPage | null>(fetchImpl, url);
+    const items = payload && typeof payload === "object" ? payload.json : undefined;
+    const pagination = payload && typeof payload === "object" ? payload.pagination : undefined;
     if (!Array.isArray(items) || items.length === 0) {
       throw new Error(`No re-rentals on page ${page} of ${pageCount} from ${url}`);
     }
     if (typeof pagination?.["page-count"] !== "number") throw new Error(`No page count from ${url}`);
-    rerentals.push(...items);
+    rerentals.push(
+      ...items.filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object")),
+    );
     pageCount = pagination["page-count"];
   }
   return rerentals;

@@ -1,3 +1,5 @@
+import { bindSafeFetch, type StandaloneFetch } from "../ingest/pipeline-helpers";
+
 export interface AdminAccessEnv {
   CF_ACCESS_TEAM_DOMAIN?: string;
   CF_ACCESS_AUD?: string;
@@ -63,7 +65,7 @@ function extractAccessJwt(request: Request): string | null {
   return null;
 }
 
-async function loadJwks(teamDomain: string, fetchImpl: typeof fetch, forceRefresh = false): Promise<AccessJwk[]> {
+async function loadJwks(teamDomain: string, fetchImpl: StandaloneFetch, forceRefresh = false): Promise<AccessJwk[]> {
   const normalizedDomain = teamDomain.replace(/^https?:\/\//i, "").replace(/\/+$/, "");
   const now = Date.now();
   const cached = jwksCache.get(normalizedDomain);
@@ -145,7 +147,7 @@ export async function verifyAdminAccess(
     .replace(/\/+$/, "");
   const expectedAud = env.CF_ACCESS_AUD?.trim();
   const nowMs = options.nowMs ?? Date.now();
-  const fetchImpl = options.fetchImpl ?? fetch;
+  const fetchImpl = bindSafeFetch(options.fetchImpl);
 
   if (!teamDomain || !expectedAud) {
     if (isLocalhostRequest(request)) {
