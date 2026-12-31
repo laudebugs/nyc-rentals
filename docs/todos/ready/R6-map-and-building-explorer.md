@@ -14,7 +14,7 @@
 
 ## Goal
 
-Build the primary split-pane Map + Building Explorer interface where renters pan to any NYC neighborhood, toggle subway and ferry overlays, and filter buildings by rent, owner scale (small vs. large landlords), building size, rent stabilization, transit line, and move-in window.
+Build the split-pane Map and Building Explorer where renters pan to any NYC area, toggle transit layers, and filter apartment buildings by rent, owner scale, stabilization, transit line, and move-in window.
 
 ## Context
 
@@ -25,14 +25,14 @@ Build the primary split-pane Map + Building Explorer interface where renters pan
 
 **In scope:**
 - Responsive split layout (interactive MapLibre map + synchronized filterable building list; mobile map/list toggle).
-- Transit layer controls (toggle MTA subway lines, station bullets, NYC Ferry; filter buildings by subway line and walking minutes).
-- Filter bar: area/address search, rent range slider/inputs (with observed vs. benchmark indicator), owner/agent scale chips (`Small / Mom-and-Pop`, `Mid-size`, `Large / Institutional`), unit count, rent-stabilized toggle, "Has direct agent contact" toggle, and target move-in month (`Now`, `1–3 months`, `3–6 months`, `All buildings`).
-- Zero-rerender building pins and cluster markers colored/badged by availability state (active listing, forward-dated move-out, off-market building).
-- URL query-string state sync so filtered searches are shareable.
-- Accessible list view that works even if map tiles fail to load.
+- Transit layer controls (toggle Subway, Bus, Commuter Rail, Ferry, and Citi Bike overlays; filter buildings by line and walking minutes).
+- Filter bar: area/address search, rent range (with observed vs. benchmark indicator), owner/agent scale chips (`Small landlords`, `Mid-size`, `Large portfolios`), unit count, rent-stabilized toggle, "Has direct agent contact" toggle, and target move-in month (`Now`, `1–3 months`, `3–6 months`, `All buildings`).
+- Zero-rerender building pins and cluster markers badged by availability state (active listing, forward-dated move-out, off-market building).
+- Compact "Area Listings & Upcoming Move-Outs" tab/section in the list pane surfacing unmatched (`bbl: null`) listings from `/api/listings/area`.
+- URL query-string state sync and accessible list fallback if map tiles fail.
 
 **Out of scope:**
-- Building detail drawer, inquiry composer, and move-in shortlist (`R7`).
+- Building detail drawer and agent inquiry composer (`R7a`), move-in shortlist (`R7b`).
 
 ## Target files
 
@@ -41,14 +41,14 @@ Build the primary split-pane Map + Building Explorer interface where renters pan
 | `src/web/pages/ExplorerPage.tsx` | (new) split map + list explorer shell |
 | `src/web/components/FilterBar.tsx` | (new) rent, owner-scale, transit, and move-in filters |
 | `src/web/components/BuildingMap.tsx` | (new) MapLibre view, transit toggles, and clustered pins |
-| `src/web/components/BuildingList.tsx` | (new) virtualized/paginated accessible building list |
+| `src/web/components/BuildingList.tsx` | (new) accessible building list + unmatched area listings tab |
 | `e2e/explorer.spec.ts` | (new) browser E2E tests (≤3 per PR policy) |
 
 ## Steps
 
 - [ ] Compare 2–3 UI layout options with `make-design` and `make-design-review`; record the winning option here.
 - [ ] Build `FilterBar`, `BuildingMap` (with `usePinPositions` and cluster zoom), and `BuildingList`.
-- [ ] Wire URL search params to `/api/buildings` and `/api/transit` with debounced viewport fetches.
+- [ ] Wire URL search params to `/api/buildings`, `/api/listings/area`, and `/api/transit` with debounced viewport fetches.
 - [ ] Run real-browser verification and Playwright E2E + a11y checks.
 
 ## Edge cases (must be covered)
@@ -61,7 +61,7 @@ Build the primary split-pane Map + Building Explorer interface where renters pan
 
 ## Acceptance criteria
 
-- User can search an area, view subway lines and stations, filter by rent and small vs. large owners, and click any building pin or list card.
+- User can search an area, toggle all transit modes, filter by rent and small landlords vs. large portfolios, and click any building pin or list card.
 - Passes `make-design-review`, automated a11y checks, and real-browser verification.
 
 ## Tests

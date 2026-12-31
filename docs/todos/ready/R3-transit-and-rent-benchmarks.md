@@ -1,4 +1,4 @@
-# R3: Ingest NYC transit layers and neighborhood rent benchmarks
+# R3: Ingest NYC transit layers and rent payment benchmarks
 
 | Field | Value |
 |---|---|
@@ -8,43 +8,43 @@
 | Depends on | R2 |
 | ADRs | None |
 | Branch | `feat/r3-transit-and-rent-benchmarks` |
-| PR title | `feat(data): ingest mta transit layers and public rent benchmarks` |
+| PR title | `feat(data): ingest full nyc transit layers and rent benchmarks` |
 | Size | M |
 | PR | — |
 
 ## Goal
 
-Ingest NYC transit geometry (MTA subway lines, subway stations, and NYC Ferry terminals) for map overlays and proximity filtering, plus public rent benchmarks (StreetEasy aggregate market CSVs and HUD Fair Market Rents by ZIP) so every building shows transparent rent context even without an active listing.
+Ingest NYC transit geometry (Subway, Bus, commuter rail, Ferry, Citi Bike) for map overlays and proximity filters, plus public rent benchmarks (ACS rent paid, StreetEasy medians, HUD FMR) for off-market buildings.
 
 ## Context
 
-- [nyc-rentals-app.md](../../plans/nyc-rentals-app.md): D4 (transit layers in R2 + stations in D1) and D6 (two-tier observed vs. benchmark rents).
+- [nyc-rentals-app.md](../../plans/nyc-rentals-app.md): D4 (full transit layers in R2 + station/stop index in D1) and D6 (distinguishing ACS rent paid from asking-rent benchmarks).
 
 ## Scope
 
 **In scope:**
-- D1 migration `migrations/0002_transit_and_benchmarks.sql`: `transit_stations`, `building_nearest_transit` (precomputed nearest stations + walking distance + served lines per BBL), and `rent_benchmarks` (by ZIP/neighborhood, bedroom count, source, and period).
-- Scripts to download and build `transit/subway-lines.geojson`, `transit/subway-stations.geojson`, and `transit/ferry.geojson` for R2.
-- Script to parse StreetEasy public aggregate median asking rent CSVs (by neighborhood/bedroom) and HUD Fair Market Rents (by ZIP/bedroom) into `rent_benchmarks` with source provenance in `data_sources`.
-- Unit tests for nearest-station computation and CSV/FMR parsing.
+- D1 migration `migrations/0002_transit_and_benchmarks.sql`: `transit_stops` (mode: `subway`, `bus`, `rail`, `ferry`, `citibike`), `building_nearest_transit` (nearest subway/rail/ferry stops, walking minutes, and served lines per BBL), and `rent_benchmarks` (by geography, metric type `paid` vs `asking` vs `fmr`, bedroom count, source, and period).
+- Script `scripts/ingest/ingest_transit.mjs` building R2-ready GeoJSON files: `transit/subway-lines.geojson`, `transit/subway-stations.geojson`, `transit/bus-routes.geojson`, `transit/commuter-rail.geojson` (LIRR, Metro-North, PATH, SIR), `transit/ferry.geojson`, and `transit/citibike.geojson`, plus D1 nearest-stop rows.
+- Script `scripts/ingest/ingest_rent_benchmarks.mjs` parsing Census ACS median gross rent paid (tract/NTA), StreetEasy public aggregate median asking rent CSVs (neighborhood/bedroom), and HUD Fair Market Rents (ZIP/bedroom) with provenance in `data_sources`.
+- Unit tests for nearest-stop computation and benchmark parsers.
 
 **Out of scope:**
-- Real-time GTFS train arrival feeds, paid RentCast AVM estimates, map rendering (`R4`, `R6`).
+- Real-time GTFS train/bus arrival feeds, paid RentCast AVM estimates, map rendering (`R4`, `R6`).
 
 ## Target files
 
 | File | Change |
 |---|---|
-| `migrations/0002_transit_and_benchmarks.sql` | (new) transit and rent benchmark tables |
-| `scripts/ingest/ingest_transit.mjs` | (new) MTA/Ferry GeoJSON builder + nearest-station indexer |
-| `scripts/ingest/ingest_rent_benchmarks.mjs` | (new) StreetEasy CSV + HUD FMR parser |
+| `migrations/0002_transit_and_benchmarks.sql` | (new) transit stops and rent benchmark tables |
+| `scripts/ingest/ingest_transit.mjs` | (new) multi-mode NYC transit GeoJSON builder + nearest-stop indexer |
+| `scripts/ingest/ingest_rent_benchmarks.mjs` | (new) ACS rent-paid, StreetEasy CSV, and HUD FMR parser |
 | `test/ingest/transit_and_benchmarks.test.mjs` | (new) parser and proximity unit tests |
 
 ## Steps
 
 - [ ] Add `migrations/0002_transit_and_benchmarks.sql`.
-- [ ] Build `ingest_transit.mjs` to output R2-ready GeoJSON files and compute nearest subway/ferry stops per building BBL.
-- [ ] Build `ingest_rent_benchmarks.mjs` to ingest StreetEasy neighborhood medians and HUD ZIP FMRs with source dates.
+- [ ] Build `ingest_transit.mjs` to output R2-ready GeoJSON files for subway, bus, commuter rail, ferry, and Citi Bike, and compute nearest stops per BBL.
+- [ ] Build `ingest_rent_benchmarks.mjs` to ingest ACS median gross rent paid, StreetEasy medians, and HUD ZIP FMRs with source dates.
 - [ ] Add fixture-based unit tests and verify against local D1.
 
 ## Edge cases (must be covered)
@@ -52,17 +52,17 @@ Ingest NYC transit geometry (MTA subway lines, subway stations, and NYC Ferry te
 | Input | Expected |
 |---|---|
 | Station serving multiple lines (`A/C/E`, `1/2/3`) | Lines stored normalized so filtering by any single line matches |
-| Building with no active listings | Falls back to neighborhood/ZIP rent benchmark with explicit source label |
+| Building with no active listings | Returns ACS rent paid + StreetEasy/HUD benchmarks with explicit metric and source labels |
 | Missing bedroom tier in benchmark CSV | Stored as `null` rather than interpolated |
 
 ## Acceptance criteria
 
-- GeoJSON files validate as FeatureCollections with official MTA line color properties.
-- Every geocoded building in D1 has nearest-station metadata (or explicit distance > 1.5 km flag) and a matching ZIP/neighborhood benchmark where published.
+- All transit GeoJSON files validate as FeatureCollections with mode and line color properties.
+- Every geocoded building in D1 has nearest-transit metadata and matching rent benchmarks where published.
 
 ## Tests
 
-- Unit tests for Haversine/walking-time station matching, multi-line normalization, and rent CSV parsing.
+- Unit tests for Haversine/walking-time station matching, multi-line normalization, and ACS/StreetEasy/HUD parsing.
 
 ## Verification
 
@@ -77,7 +77,7 @@ make test
 
 ## Risks and open questions
 
-- Confirming current StreetEasy Data Dashboard public CSV URLs and licensing terms before bundling into the ingestion script.
+- Confirming current StreetEasy Data Dashboard public CSV URLs and MTA GTFS/Bus shapefile URLs before bundling into the ingestion script.
 
 ## Definition of done
 

@@ -1,0 +1,90 @@
+# R7a: Build Building Detail Drawer and Agent Inquiry Composer
+
+| Field | Value |
+|---|---|
+| ID | `R7a` |
+| Status | `ready` |
+| Plan | [nyc-rentals-app](../../plans/nyc-rentals-app.md), D6, D7, D8 |
+| Depends on | R5, R6 |
+| ADRs | None |
+| Branch | `feat/r7a-building-detail-and-inquiry` |
+| PR title | `feat(web): add building detail drawer and user-initiated agent inquiry helper` |
+| Size | M |
+| PR | — |
+
+## Goal
+
+Build the Building Detail Drawer and Agent Inquiry Composer so renters can inspect any listed or off-market apartment building, see its application type, owner scale, and rent context, and contact the managing agent directly.
+
+## Context
+
+- [nyc-rentals-app.md](../../plans/nyc-rentals-app.md): D6 (observed asking vs. ACS rent paid vs. StreetEasy/HUD benchmarks), D7 (business contacts only, `listerRole` badge, building application context), D8 (user-initiated `mailto:`/`tel:`/copy inquiry).
+
+## Scope
+
+**In scope:**
+- Building Detail Drawer (triggered from map pin or list card, deep-linkable via `/b/:bbl` or query param):
+  - Header: address, borough/neighborhood, unit count, year built, building type (`Rental`, `Condo`, `Co-op` from `isCondo`/`bldgClass`), rent-stabilized badge, and nearest transit lines with walk times.
+  - **Owner & Managing Agent Card:** portfolio size and tier badge (small landlord vs. large portfolio, count of NYC buildings/units), agent name, business mailing address, and resolved business phone, email, website, or contact page when available.
+  - **Contact Agent / Ask About Rent & Availability:** customizable inquiry composer (target move-in month, bedrooms, budget) with `mailto:`, `tel:`, Copy Message, and official Leasing Portal links. Never sends automated emails.
+  - **Rent, Fees & Listings Panel:** active listings and forward-dated move-out units (`availableDate`, `moveOutDate`, `feesAsStated`, `applyUrl`, `listerRole` badge), plus observed building rent summary and clearly labelled ACS rent-paid and StreetEasy/HUD benchmarks when off-market.
+
+**Out of scope:**
+- Move-In Shortlist (`R7b`), Phase 2 HPD/DOB building signals (`R8`), user accounts, server-side email sending.
+
+## Target files
+
+| File | Change |
+|---|---|
+| `src/web/components/BuildingDrawer.tsx` | (new) building/application profile, owner/agent card, listings, and rent context |
+| `src/web/components/InquiryComposer.tsx` | (new) user-initiated email/phone/copy inquiry helper |
+| `e2e/building-drawer.spec.ts` | (new) browser E2E tests (≤3 per PR policy) |
+
+## Steps
+
+- [ ] Build `BuildingDrawer` consuming `/api/buildings/:bbl` with clear off-market and application-context sections.
+- [ ] Build `InquiryComposer` generating clean `mailto:`, `tel:`, and clipboard text with a visible fallback textarea if clipboard access is denied.
+- [ ] Run `make-design-review`, unit tests, and Playwright E2E + a11y checks.
+
+## Edge cases (must be covered)
+
+| Input | Expected |
+|---|---|
+| Off-market building with HPD business mailing address only | Shows mailing address, explains no public phone/email is on file, and links to web search for the management firm |
+| Listing posted by a third-party broker | Clearly badged `Broker listing`, separate from the building's HPD managing agent |
+| Condo or co-op building | Clearly badged `Condo` or `Co-op` so renters know units lease via individual owners/boards |
+
+## Acceptance criteria
+
+- Clicking any building opens its detail drawer with application context, rent benchmarks, transit, owner scale, and user-initiated agent contact actions.
+- Passes `make-design-review`, unit tests, and real-browser verification.
+
+## Tests
+
+- Unit tests for `InquiryComposer` formatting and rent-benchmark label rendering.
+- ≤3 Playwright E2E tests covering off-market building inquiry, active listing `listerRole` badge, and keyboard drawer dismissal.
+
+## Verification
+
+```sh
+make check
+make test
+```
+
+## Docs to update
+
+- `docs/agents/layout.md`.
+
+## Risks and open questions
+
+- None beyond browser clipboard permissions (covered by fallback textarea).
+
+## Definition of done
+
+- [ ] Claimed: first commit moved this file `ready/` -> `ongoing/`
+- [ ] Follows the applicable guidelines
+- [ ] `/code-review` run per `AGENTS.md`; findings and fixes in commit messages
+- [ ] If code changed: `write-readable-code` readability review run; findings fixed or explained
+- [ ] `/writing-review` run on any prose
+- [ ] `make check` and `make test` green
+- [ ] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added

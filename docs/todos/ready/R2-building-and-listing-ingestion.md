@@ -1,4 +1,4 @@
-# R2: Build data ingestion pipeline and D1 schema for buildings, owners, agents, and listings
+# R2: Build data ingestion pipeline and D1 schema for buildings, portfolios, and listings
 
 | Field | Value |
 |---|---|
@@ -8,68 +8,71 @@
 | Depends on | R1 |
 | ADRs | None |
 | Branch | `feat/r2-building-and-listing-ingestion` |
-| PR title | `feat(data): add d1 schema and ingestion pipeline for buildings, portfolios, and listings` |
+| PR title | `feat(data): add d1 schema and modular ingestion pipeline for buildings and listings` |
 | Size | M |
 | PR | — |
 
 ## Goal
 
-Design the D1 SQLite schema and build repeatable offline ingestion scripts that transform `~/git/research/nyc-rentals` plus PLUTO coordinates into clean, indexed D1 tables for buildings, owner/agent portfolio tiers, resolved business contacts, and active or forward-dated listings.
+Design the D1 SQLite schema and build modular offline ingestion scripts that transform `~/git/research/nyc-rentals` plus PLUTO coordinates into indexed D1 tables for apartment buildings, portfolio tiers, business contacts, and listings.
 
 ## Context
 
-- [nyc-rentals-app.md](../../plans/nyc-rentals-app.md): D2 (multi-family + HPD-registered scope), D3 (PLUTO lat/lon join), D5 (owner and managing-agent portfolio tiers), D7 (published business contacts only, strict `listerRole` attribution).
+- [nyc-rentals-app.md](../../plans/nyc-rentals-app.md): D2 (172,630 apartment buildings with 3+ units, `COALESCE(billingBbl, bbl)` condo join, unmatched area listings), D3 (PLUTO lat/lon), D5 (owner and agent tiers), D7 (business contacts only, omit individual home addresses).
 
 ## Scope
 
 **In scope:**
-- D1 SQL migrations (`migrations/0001_initial.sql`): `buildings`, `entities` (owners/agents with portfolio counts & tiers + published business contacts), `building_entities`, `listings`, and `data_sources`.
-- Spatial grid index columns (`lat_bucket`, `lon_bucket`) on `buildings` for fast viewport queries.
-- Ingestion script (`scripts/ingest/build_seed.py` or `.mjs`) that:
-  - Filters `building-universe.jsonl` to `unitsRes >= 3` plus HPD-registered 1–2 family rentals (~207k buildings).
-  - Joins `latitude`, `longitude`, and `nta` from NYC Open Data PLUTO (`64uk-42ks`).
-  - Normalizes owner/head-officer/managing-agent names to compute portfolio building & unit counts and tiers.
-  - Merges published business contacts from `shards/c2b-pilot50.jsonl` and `data/platforms.jsonl` (excluding individual home addresses from public fields).
-  - Cleans `data/listings/current.jsonl` (excludes London-HQ `uhomes` geo errors, normalizes `"now"`/`"asap"` dates, preserves `listerRole`, `availableDate`, `moveOutDate`, `availabilityTier`).
-- Fixture-backed unit tests for normalization, tiering, and privacy filtering.
+- D1 SQL migration (`migrations/0001_initial.sql`): `buildings` (with `lat_bucket`, `lon_bucket`, `isCondo`, `bldgClass`, `rgbStabilized`), `entities` (normalized owners/agents, portfolio counts/tiers, published business contacts), `building_entities`, `listings` (nullable `bbl` for unmatched area listings, `feesAsStated`, `applyUrl`, `listerRole`, `availableDate`, `moveOutDate`), and `data_sources`.
+- Modular ingestion scripts under `scripts/ingest/`:
+  - `pluto_geo.mjs`: fetches/caches `bbl, latitude, longitude, nta` from PLUTO (`64uk-42ks`) and filters `building-universe.jsonl` to `unitsRes >= 3` (172,630 apartment buildings).
+  - `entities_portfolios.mjs`: computes normalized owner, head-officer, and managing-agent portfolio tiers; merges `shards/c2b-pilot50.jsonl` (`website`, `contactPageUrl`, `businessPhone`, `businessEmail`) and matching property-manager entries from `data/platforms.jsonl`; omits individual owners' HPD home mailing addresses from D1 entirely.
+  - `clean_listings.mjs`: joins `data/listings/current.jsonl` to buildings via `COALESCE(billingBbl, bbl)`, keeps `bbl: null` listings for the area feed, excludes London-HQ `uhomes` coordinates, normalizes `"now"`/`"asap"` dates, and aggregates observed building rent stats.
+  - `load_d1_local.sh`: chunked `--local` Wrangler D1 loader for development (remote D1 loads run through CI only per `project-policy.json`).
+- Add ADR (architecture decision record) `0002` in `docs/decisions/` documenting apartment-building scope and PII omission.
+- Fixture-backed unit tests.
 
 **Out of scope:**
-- Transit layers and neighborhood rent benchmarks (`R3`), API routes (`R5`), live HPD/DOB signals (`R8`).
+- Transit layers and rent benchmarks (`R3`), API routes (`R5`), live HPD/DOB signals (`R8`).
 
 ## Target files
 
 | File | Change |
 |---|---|
-| `migrations/0001_initial.sql` | (new) D1 schema and indexes |
-| `scripts/ingest/ingest_buildings.mjs` | (new) building, portfolio, contact, and listing ETL |
-| `scripts/ingest/load_d1.sh` | (new) chunked local/remote Wrangler D1 loader |
+| `migrations/0001_initial.sql` | (new) D1 schema and spatial/filter indexes |
+| `scripts/ingest/pluto_geo.mjs` | (new) PLUTO coordinate join and 3+ unit filter |
+| `scripts/ingest/entities_portfolios.mjs` | (new) portfolio tiering, business contact merge, and PII exclusion |
+| `scripts/ingest/clean_listings.mjs` | (new) `billingBbl` join, listing cleaning, and observed rent aggregation |
+| `scripts/ingest/load_d1_local.sh` | (new) local-only chunked Wrangler D1 loader |
 | `test/ingest/ingest_buildings.test.mjs` | (new) unit tests on sample fixtures |
+| `docs/decisions/0002-data-scope-and-privacy.md` | (new) ADR for D2 and D7 |
 
 ## Steps
 
 - [ ] Write `migrations/0001_initial.sql` with spatial bucket, borough, rent-stabilized, and tier indexes.
-- [ ] Implement PLUTO coordinate fetch/cache (`bbl -> lat, lon, nta`) and merge with `building-universe.jsonl`.
-- [ ] Implement entity normalization, portfolio tier classification, and `c2b-pilot50` + `platforms` contact merge.
-- [ ] Implement `current.jsonl` cleaner and per-building observed rent aggregation.
-- [ ] Validate against local D1 (`wrangler d1 execute --local`) and write unit tests.
+- [ ] Implement `pluto_geo.mjs`, `entities_portfolios.mjs`, and `clean_listings.mjs` with clean module boundaries.
+- [ ] Implement `load_d1_local.sh` (enforcing `--local` only) and record ADR `0002`.
+- [ ] Validate against local D1 and add fixture unit tests.
 
 ## Edge cases (must be covered)
 
 | Input | Expected |
 |---|---|
+| Condo listing with `billingBbl` differing from `bbl` | Joins building via `COALESCE(billingBbl, bbl)` (preserves all 180 condo listings) |
+| Listing with `bbl: null` (e.g., `listings-project`) | Stored in `listings` with `bbl = NULL` for neighborhood feed, never dropped |
 | Single-asset LLC with institutional managing agent | Raw owner tier `single-building`; agent tier `institutional` (both stored) |
-| `uhomes` listing with `"2 Dyott St, London"` | Flagged/excluded from NYC map coordinates (`bbl = null`) |
-| Individual owner HPD home address | Stored in private/unexported layer or omitted from public API columns |
+| `uhomes` listing with `"2 Dyott St, London"` | Excluded from NYC map pins (`bbl = NULL`, `geoValid = 0`) |
+| Individual owner HPD home address | Omitted from D1 completely |
 | Unparsed `availableDate` (`"now"`, `"asap"`) | Normalized to snapshot date with `availableImmediate = 1` |
 
 ## Acceptance criteria
 
-- Running the ETL on the fixture set passes all unit tests with 0 privacy leaks.
-- Local D1 loads cleanly and returns sub-50 ms bounding-box queries on indexed buildings.
+- Running the ETL on fixtures passes all unit tests with 0 individual-owner home addresses in D1.
+- Local D1 loads cleanly and returns sub-50 ms bounding-box queries on indexed apartment buildings.
 
 ## Tests
 
-- Unit tests covering normalization, portfolio tiering, contact attribution, and listing date/geo cleaning (≥10 cases).
+- Unit tests covering `billingBbl` joins, portfolio tiering, PII omission, and listing date/geo cleaning (≥12 cases).
 
 ## Verification
 
@@ -80,7 +83,7 @@ make test
 
 ## Docs to update
 
-- `docs/agents/layout.md`, `docs/plans/nyc-rentals-app.md` (status if needed).
+- `docs/decisions/README.md`, `docs/agents/layout.md`.
 
 ## Risks and open questions
 

@@ -8,7 +8,7 @@ This file holds what every session needs. Detail lives in `docs/agents/`, one fi
 
 ## What this project is
 
-NYC Rentals is an open, interactive NYC apartment building and transit explorer hosted on Cloudflare at `nyc-rentals.laudebugs.me`. It helps renters search neighborhoods by transit, compare small landlords against large portfolios, inspect rent benchmarks and active or forward-dated listings, and contact managing agents even when a building has no current listing. The repository holds the Cloudflare Workers web app, data ingestion pipelines for NYC housing and transit datasets, and architecture documentation.
+NYC Rentals is an open, interactive apartment-building and transit explorer hosted on Cloudflare at `nyc-rentals.laudebugs.me`. Renters use it to search neighborhoods by transit, compare small landlords against large portfolios, check rent benchmarks and upcoming listings, and contact managing agents directly. The repository holds the Cloudflare Workers web app, data ingestion pipelines for NYC housing and transit datasets, and architecture documentation.
 
 Decisions are recorded as ADRs (architecture decision records) in `docs/decisions/`. Do not assume a decision that is not written there.
 
