@@ -1,7 +1,12 @@
-import { type IngestedListing, syncIngestedListings } from "./listing-sync";
+import { boroughForZip, type IngestedListing } from "./listing-sync";
 import { parseMoney } from "./operator-utils";
-import type { PipelineExecutionContext, PipelineHandler } from "./pipeline-helpers";
-import { fetchTelegramPosts, type TelegramPost, telegramPreviewUrl } from "./telegram-utils";
+import type { PipelineExecutionContext, PipelineExecutionResult, PipelineHandler } from "./pipeline-helpers";
+import {
+  fetchTelegramPosts,
+  syncTelegramListings,
+  type TelegramListingSource,
+  type TelegramPost,
+} from "./telegram-utils";
 
 /** Neighbourhoods that @BrokerIrina names on their own, instead of a cross-street. */
 const IRINA_NEIGHBOURHOODS = new Set(["bensonhurst", "manhattan beach"]);
@@ -21,23 +26,12 @@ const STREET_WORDS: Record<string, string> = {
   rd: "Rd",
   dr: "Dr",
 };
-const BOROUGH_BY_ZIP3: Record<string, string> = {
-  "100": "Manhattan",
-  "101": "Manhattan",
-  "102": "Manhattan",
-  "103": "Staten Island",
-  "104": "Bronx",
-  "111": "Queens",
-  "112": "Brooklyn",
-  "113": "Queens",
-  "114": "Queens",
-  "116": "Queens",
-};
 
 function ordinal(n: number): string {
   const lastTwo = n % 100;
   if (lastTwo >= 10 && lastTwo <= 20) return `${n}th`;
-  return `${n}${{ 1: "st", 2: "nd", 3: "rd" }[n % 10] ?? "th"}`;
+  const suffixByLastDigit: Record<number, string> = { 1: "st", 2: "nd", 3: "rd" };
+  return `${n}${suffixByLastDigit[n % 10] ?? "th"}`;
 }
 
 function titleWord(word: string): string {
@@ -64,33 +58,36 @@ function normaliseIrinaLocation(location: string): string {
     .trim()
     .replace(/^,+|,+$/g, "")
     .trim();
-  if (IRINA_NEIGHBOURHOODS.has(cleaned.toLowerCase())) return cleaned.split(/\s+/).map(titleWord).join(" ");
+  const lower = cleaned.toLowerCase();
+  if (IRINA_NEIGHBOURHOODS.has(lower)) return lower.split(/\s+/).map(titleWord).join(" ");
   return cleaned
     .split(/\s+and\s+/i)
     .map(normaliseStreet)
     .join(" and ");
 }
 
-/** Amenity notes such as "With parking and terrace", which the research corpus files as stated fees. */
-function readIrinaNote(line: string): { note: string | null; rest: string } {
+/**
+ * What a post says comes with the rent, such as "Bills are included" or "With parking and terrace". `listings` has no
+ * amenity column, so this goes into `fees_as_stated`, the free-text "what the rent covers" field, as the research
+ * corpus does. Only "bills are included" is cut from the line, because it sits after the rent.
+ */
+function readIrinaRentNote(line: string): { note: string | null; lineWithoutNote: string } {
   if (/bills are included/i.test(line)) {
-    return { note: "Bills are included", rest: line.replace(/,?\s*bills are included\s*$/i, "") };
+    return { note: "Bills are included", lineWithoutNote: line.replace(/,?\s*bills are included\s*$/i, "") };
   }
   const withMatch = line.match(/\bwith\s+(.+?)(?=\s+on\s+|\s*$)/i);
-  if (withMatch?.[1]) {
-    const amenities = withMatch[1].trim().replace(/,+$/, "").replace(/,\s*/g, " and ");
-    return { note: `With ${amenities}`, rest: line };
-  }
-  return { note: /,\s*lower level\s*,/i.test(line) ? "Lower level" : null, rest: line };
+  const amenities = withMatch?.[1]?.trim().replace(/,+$/, "").replace(/,\s*/g, " and ");
+  const lowerLevel = /,\s*lower level\s*,/i.test(line) ? "Lower level" : null;
+  return { note: amenities ? `With ${amenities}` : lowerLevel, lineWithoutNote: line };
 }
 
 /**
- * Reads one post of @BrokerIrina, such as "3 bedroom, 1.5 bathroom on Emmons, $2500". Every post is in Brooklyn and
+ * Reads a post from @BrokerIrina, such as "3 bedroom, 1.5 bathroom on Emmons, $2500". Every post is in Brooklyn and
  * names a cross-street, never a house number. Returns null for a post without a location.
  */
 function parseBrokerIrinaPost(post: TelegramPost): IngestedListing | null {
   if (!post.text) return null;
-  const { note, rest } = readIrinaNote(post.text.replace(/\s+/g, " ").trim());
+  const { note, lineWithoutNote: rest } = readIrinaRentNote(post.text.replace(/\s+/g, " ").trim());
   const rentMatch = rest.match(/(?:,?\s*for)?\s*\$\s*([\d,]+)(?:\s*\/\s*month)?\s*\.?\s*$/);
   const body = rentMatch ? rest.slice(0, rentMatch.index).trim().replace(/,$/, "").trim() : rest;
   const bedsMatch = /^room\b/i.test(body) ? null : body.match(/(\d+)\s*bedroom/i);
@@ -147,24 +144,26 @@ function readAptRent(text: string): { rent: number | null; fees: string | null }
 }
 
 /**
- * Reads one bilingual post of @aptforrentNY, whose lines start with emoji: 🏠 size ("1 Бедрум"), 📍 cross-streets,
+ * Reads a bilingual post from @aptforrentNY, whose lines start with emoji: 🏠 size ("1 Бедрум"), 📍 cross-streets,
  * "район <neighbourhood> ZIP <zip>", 💸 rent, and the broker's phone. Returns null for a post without a 📍 line.
  */
 function parseAptForRentNyPost(post: TelegramPost): IngestedListing | null {
   const text = post.text;
-  const locationLine = text?.split("\n").find((line) => line.includes("📍"));
+  if (!text) return null;
+  const locationLine = text.split("\n").find((line) => line.includes("📍"));
   const street = locationLine
     ?.split("📍")[1]
     ?.trim()
     .replace(/^(адрес|address)\s*:?\s*/i, "")
     .trim();
-  if (!text || !street) return null;
+  if (!street) return null;
 
-  const beds = text.match(/(\d+)\s*(?:Бедрум|бедрум|Bedroom|bedroom|BR\b)/)?.[1];
+  const beds =
+    text.match(/(\d+)\s*(?:Бедрум|бедрум|Bedroom|bedroom|BR\b)/)?.[1] ?? text.match(/#\s*(\d+)\s*bedroom/i)?.[1];
   const baths = text.match(/(\d+(?:\.\d+)?)\s*bathroom/i)?.[1];
   const neighbourhood = text.match(/район\s+([A-Za-z][A-Za-z ]*?)(?:\s+ZIP|\s*$)/m)?.[1]?.trim();
   const zip = text.match(/ZIP\s*(\d{5})/i)?.[1] ?? null;
-  const borough = zip ? (BOROUGH_BY_ZIP3[zip.slice(0, 3)] ?? null) : null;
+  const borough = zip ? boroughForZip(zip) : null;
   const phone = text.match(/\+1[\d\s()-]{10,}/)?.[0];
   const brokerName = text.match(/Licensed RE\s+([A-Za-z]+)/)?.[1] ?? null;
   const { rent, fees } = readAptRent(text);
@@ -189,43 +188,43 @@ function parseAptForRentNyPost(post: TelegramPost): IngestedListing | null {
   };
 }
 
-interface BrokerChannel {
-  channel: string;
-  platformId: string;
-  sourceTitle: string;
-  parsePost: (post: TelegramPost) => IngestedListing | null;
-}
-
-/** The channels show only their newest posts, so a listing that is not shown may still be for rent. */
-async function syncBrokerChannel(ctx: PipelineExecutionContext, source: BrokerChannel) {
-  const posts = await fetchTelegramPosts(ctx.fetchImpl, source.channel);
-  const listings = posts.flatMap((post) => source.parsePost(post) ?? []);
-  if (listings.length === 0) throw new Error(`@${source.channel}: no post carried a listing`);
-  const result = await syncIngestedListings(ctx.db, listings, {
-    platformId: source.platformId,
-    sourceTitle: source.sourceTitle,
-    sourceUrl: telegramPreviewUrl(source.channel),
-    listerRole: "broker",
-    availabilityTier: "claimed",
-    closeMissing: false,
-    nowIso: ctx.nowIso,
-    dryRun: ctx.dryRun,
-  });
-  return { ...result, recordsFetched: posts.length, recordsSkipped: posts.length - result.recordsUpserted };
+/** Broker channels show only their newest posts, and an older post may still be for rent, so nothing is closed. */
+async function syncBrokerChannel(
+  source: TelegramListingSource,
+  parsePost: (post: TelegramPost) => IngestedListing | null,
+  ctx: PipelineExecutionContext,
+): Promise<PipelineExecutionResult> {
+  const read = await fetchTelegramPosts(ctx.fetchImpl, source.channel);
+  return syncTelegramListings(
+    ctx,
+    source,
+    read,
+    read.posts.flatMap((post) => parsePost(post) ?? []),
+  );
 }
 
 export const runTelegramBrokerIrina: PipelineHandler = (ctx) =>
-  syncBrokerChannel(ctx, {
-    channel: "brokeririna",
-    platformId: "telegram-brokeririna",
-    sourceTitle: "BrokerIrina (Telegram)",
-    parsePost: parseBrokerIrinaPost,
-  });
+  syncBrokerChannel(
+    {
+      channel: "brokeririna",
+      platformId: "telegram-brokeririna",
+      sourceTitle: "BrokerIrina (Telegram)",
+      listerRole: "broker",
+      closeMissing: false,
+    },
+    parseBrokerIrinaPost,
+    ctx,
+  );
 
 export const runTelegramAptForRentNy: PipelineHandler = (ctx) =>
-  syncBrokerChannel(ctx, {
-    channel: "aptforrentNY",
-    platformId: "telegram-aptforrentny",
-    sourceTitle: "aptforrentNY (Telegram)",
-    parsePost: parseAptForRentNyPost,
-  });
+  syncBrokerChannel(
+    {
+      channel: "aptforrentNY",
+      platformId: "telegram-aptforrentny",
+      sourceTitle: "aptforrentNY (Telegram)",
+      listerRole: "broker",
+      closeMissing: false,
+    },
+    parseAptForRentNyPost,
+    ctx,
+  );

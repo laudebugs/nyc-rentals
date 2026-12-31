@@ -1,4 +1,4 @@
--- Register three public Telegram channels and HPD's two official firm lists as Cloudflare Cron pipelines.
+-- Register three public Telegram channels and the HPD firm lists as Cloudflare Cron pipelines.
 
 INSERT OR IGNORE INTO ingestion_pipelines (
   pipeline_id, name, description, cadence, cadence_hours, enabled, source_url
@@ -6,7 +6,7 @@ INSERT OR IGNORE INTO ingestion_pipelines (
   (
     'telegram-rerentalalert',
     'ReRentalAlert (Telegram)',
-    'Syncs income-restricted re-rental alerts from the public channel daily.',
+    'Every day, syncs income-restricted re-rental alerts from the public channel.',
     'daily',
     24,
     1,
@@ -15,7 +15,7 @@ INSERT OR IGNORE INTO ingestion_pipelines (
   (
     'telegram-brokeririna',
     'BrokerIrina (Telegram)',
-    'Syncs a Brooklyn broker''s apartment posts from the public channel daily.',
+    'Every day, syncs a Brooklyn broker''s apartment posts from the public channel.',
     'daily',
     24,
     1,
@@ -24,7 +24,7 @@ INSERT OR IGNORE INTO ingestion_pipelines (
   (
     'telegram-aptforrentny',
     'aptforrentNY (Telegram)',
-    'Syncs apartment posts from the public channel daily.',
+    'Every day, syncs a bilingual Brooklyn broker channel''s apartment posts.',
     'daily',
     24,
     1,
@@ -32,8 +32,8 @@ INSERT OR IGNORE INTO ingestion_pipelines (
   ),
   (
     'hpd-official-lists',
-    'HPD Mitchell-Lama Managers and Marketing Agents',
-    'Syncs the contacts that HPD publishes for qualified firms monthly.',
+    'HPD Firm Lists (Mitchell-Lama and Marketing Agent PQL)',
+    'Every month, syncs the firm contacts on HPD''s Mitchell-Lama manager list and Marketing Agent Pre-Qualified List.',
     'monthly',
     720,
     1,

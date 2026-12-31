@@ -1,5 +1,6 @@
-import { decodeHtmlEntities } from "./html-text";
+import { htmlToSingleLineText } from "./html-text";
 import {
+  dateInNewYork,
   fetchHtml,
   type PipelineHandler,
   runStatementChunks,
@@ -7,16 +8,26 @@ import {
   stableId,
 } from "./pipeline-helpers";
 
-const HPD_LISTS = [
-  {
-    list: "mitchell-lama-managers",
-    url: "https://www.nyc.gov/site/hpd/services-and-information/qualified-mitchell-lama-property-managers.page",
-  },
-  {
-    list: "marketing-agent-pql",
-    url: "https://www.nyc.gov/site/hpd/services-and-information/marketing-agent-pql.page",
-  },
-] as const;
+/**
+ * HPD's Mitchell-Lama manager list and its Marketing Agent Pre-Qualified List (PQL). The ID prefix and the kind follow
+ * `transformAffordableManager` in the importer, so a run updates the rows it loaded instead of adding copies.
+ */
+const MITCHELL_LAMA_LIST = {
+  url: "https://www.nyc.gov/site/hpd/services-and-information/qualified-mitchell-lama-property-managers.page",
+  idPrefix: "mlm",
+  pathwayKind: "mitchell-lama-manager",
+  isMitchellLama: 1,
+  isHousingConnectPql: 0,
+} as const;
+const MARKETING_AGENT_PQL = {
+  url: "https://www.nyc.gov/site/hpd/services-and-information/marketing-agent-pql.page",
+  idPrefix: "pql",
+  pathwayKind: "housing-connect-pql",
+  isMitchellLama: 0,
+  isHousingConnectPql: 1,
+} as const;
+const HPD_FIRM_LISTS = [MITCHELL_LAMA_LIST, MARKETING_AGENT_PQL];
+type HpdFirmList = (typeof HPD_FIRM_LISTS)[number];
 
 /** A mailbox whose name holds one of these words belongs to a role, not to a person, so it may be shown. */
 const ROLE_WORDS = [
@@ -41,83 +52,95 @@ const ROLE_WORDS = [
 
 interface HpdListFirm {
   firmName: string;
-  list: (typeof HPD_LISTS)[number]["list"];
-  /** Null when the list gives none, or when every address it gives is a person's own mailbox. */
-  roleEmail: string | null;
+  list: HpdFirmList;
+  /** The role mailboxes the list gives, joined by "; ". A person's own mailbox is never kept. */
+  roleEmails: string | null;
   phone: string | null;
   address: string | null;
-  sourceUrl: string;
 }
 
-function cleanText(html: string): string {
-  const withoutTags = html.replace(/<\/?(sup|sub)\b[^>]*>/gi, "").replace(/<[^>]+>/g, " ");
-  return decodeHtmlEntities(withoutTags)
-    .replace(/\u00a0/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+function isRoleMailbox(email: string): boolean {
+  const mailbox = email.split("@")[0]?.toLowerCase() ?? "";
+  return ROLE_WORDS.some((word) => mailbox.includes(word));
 }
 
-function isRoleEmail(email: string): boolean {
-  return email.split(/; | \/ /).some((part) => {
-    const mailbox = part.split("@")[0]?.toLowerCase() ?? "";
-    return ROLE_WORDS.some((word) => mailbox.includes(word));
-  });
+interface FaqBlock {
+  kind: "question" | "answer";
+  key: string;
+  innerHtml: string;
 }
 
-/** Pairs each `faq-questions` block (the firm's name) with the `faq-answers` block that its `data-answer` names. */
-function readFaqBlocks(html: string): Array<{ firmName: string; answerHtml: string }> {
-  const answers = new Map<string, string>();
-  // Example: <div class="faq-answers" id="answer-12"> ... </div>, which holds <p> tags but no nested div.
-  for (const match of html.matchAll(
-    /<div\b[^>]*class="[^"]*faq-answers[^"]*"[^>]*id="([^"]+)"[^>]*>([\s\S]*?)<\/div>/gi,
-  )) {
-    if (match[1]) answers.set(match[1], match[2] ?? "");
-  }
-  const blocks: Array<{ firmName: string; answerHtml: string }> = [];
-  const questionRe = /<div\b[^>]*class="[^"]*faq-questions[^"]*"[^>]*data-answer="([^"]+)"[^>]*>([\s\S]*?)<\/div>/gi;
-  for (const match of html.matchAll(questionRe)) {
-    const firmName = cleanText(match[2]?.match(/<p>([\s\S]*?)<\/p>/)?.[1] ?? match[2] ?? "");
-    if (firmName && match[1]) blocks.push({ firmName, answerHtml: answers.get(match[1]) ?? "" });
+/**
+ * Finds the `faq-questions` and `faq-answers` divs with a stack of open divs, so an answer that holds its own divs is
+ * read whole. A question's `data-answer` names the `id` of its answer.
+ */
+function readFaqBlocks(html: string): FaqBlock[] {
+  const blocks: FaqBlock[] = [];
+  const open: Array<{ kind: FaqBlock["kind"] | null; key: string; contentStart: number }> = [];
+  for (const tag of html.matchAll(/<div\b[^>]*>|<\/div>/gi)) {
+    const tagEnd = (tag.index ?? 0) + tag[0].length;
+    if (tag[0].startsWith("</")) {
+      const closed = open.pop();
+      if (closed?.kind)
+        blocks.push({ kind: closed.kind, key: closed.key, innerHtml: html.slice(closed.contentStart, tag.index) });
+      continue;
+    }
+    const className = tag[0].match(/class="([^"]*)"/)?.[1] ?? "";
+    const questionKey = className.includes("faq-questions") ? tag[0].match(/data-answer="([^"]+)"/)?.[1] : undefined;
+    const answerKey = className.includes("faq-answers") ? tag[0].match(/id="([^"]+)"/)?.[1] : undefined;
+    const kind = questionKey ? "question" : answerKey ? "answer" : null;
+    open.push({ kind, key: questionKey ?? answerKey ?? "", contentStart: tagEnd });
   }
   return blocks;
 }
 
-/** Reads "<strong>Email:</strong> x" segments, split by line breaks, from the answer's labelled paragraph. */
+/**
+ * Reads "<strong>Email:</strong> x" segments, one per line break, from the answer's labelled paragraph. Some answers
+ * put "Website:" on the address's line, so it is moved to its own line first.
+ */
 function readLabelledFields(answerHtml: string): Map<string, string[]> {
   const paragraphs = [...answerHtml.matchAll(/<p>([\s\S]*?)<\/p>/g)].map((match) => match[1] ?? "");
   const labelled = paragraphs.find((paragraph) =>
     /<strong>\s*(Email|Phone|Address)\s*:?\s*<\/strong>/i.test(paragraph),
   );
   const fields = new Map<string, string[]>();
-  for (const segment of (labelled ?? answerHtml).split(/<br\s*\/?>/i)) {
+  const lines = (labelled ?? answerHtml).replace(/\s+Website\s*:/g, "<br/>Website:").split(/<br\s*\/?>/i);
+  for (const segment of lines) {
     const label = segment.match(/<strong>\s*([A-Za-z]+)\s*:?\s*<\/strong>/i);
     if (!label?.[1] || label.index === undefined) continue;
-    const value = cleanText(segment.slice(label.index + label[0].length)).replace(/^[:\s]+/, "");
+    const value = htmlToSingleLineText(segment.slice(label.index + label[0].length)).replace(/^[:\s]+/, "");
     const key = label[1].toLowerCase();
     if (value) fields.set(key, [...(fields.get(key) ?? []), value]);
   }
   return fields;
 }
 
-/** Reads one of the two official HPD lists. A page without any firm fails, because the page has changed. */
-function parseHpdListPage(html: string, list: HpdListFirm["list"], sourceUrl: string): HpdListFirm[] {
+/** Reads one HPD firm list. A page without any firm fails, because it means the page has changed. */
+function parseHpdListPage(html: string, list: HpdFirmList): HpdListFirm[] {
   const blocks = readFaqBlocks(html);
-  if (blocks.length === 0) throw new Error(`No firms found on ${sourceUrl}`);
-  return blocks.map(({ firmName, answerHtml }) => {
-    const fields = readLabelledFields(answerHtml);
-    const email = fields.get("email")?.join("; ").toLowerCase() ?? null;
-    return {
-      firmName,
-      list,
-      roleEmail: email && isRoleEmail(email) ? email : null,
-      phone: fields.get("phone")?.join("; ") ?? null,
-      address: fields.get("address")?.[0] ?? null,
-      sourceUrl,
-    };
-  });
+  const answers = new Map(
+    blocks.filter((block) => block.kind === "answer").map((block) => [block.key, block.innerHtml]),
+  );
+  const firms = blocks
+    .filter((block) => block.kind === "question")
+    .map((question) => {
+      const firmName = htmlToSingleLineText(question.innerHtml.match(/<p>([\s\S]*?)<\/p>/)?.[1] ?? question.innerHtml);
+      const fields = readLabelledFields(answers.get(question.key) ?? "");
+      const emails = (fields.get("email") ?? []).flatMap((value) => value.toLowerCase().split(/; | \/ /));
+      return {
+        firmName,
+        list,
+        roleEmails: emails.filter(isRoleMailbox).join("; ") || null,
+        phone: fields.get("phone")?.join("; ") ?? null,
+        address: fields.get("address")?.[0] ?? null,
+      };
+    })
+    .filter((firm) => firm.firmName);
+  if (firms.length === 0) throw new Error(`No firms found on ${list.url}`);
+  return firms;
 }
 
-/** nyc.gov drops connections now and then, so a failed read is tried once more on its www1 mirror. */
+/** nyc.gov sometimes drops connections, so a failed read is tried once more on its www1 mirror. */
 async function fetchHpdPage(fetchImpl: StandaloneFetch, url: string): Promise<string> {
   try {
     return await fetchHtml(fetchImpl, url);
@@ -134,9 +157,8 @@ async function fetchHpdPage(fetchImpl: StandaloneFetch, url: string): Promise<st
   }
 }
 
-/** Keys and columns follow `transformAffordableManager` in the importer, so a run updates the rows it loaded. */
 function buildFirmUpsert(db: D1Database, firm: HpdListFirm, retrievedOn: string): D1PreparedStatement {
-  const isMitchellLama = firm.list === "mitchell-lama-managers";
+  const { list } = firm;
   return db
     .prepare(
       `INSERT INTO affordable_pathways (
@@ -152,41 +174,42 @@ function buildFirmUpsert(db: D1Database, firm: HpdListFirm, retrievedOn: string)
          retrieved_on = excluded.retrieved_on`,
     )
     .bind(
-      stableId(isMitchellLama ? "mlm" : "pql", firm.firmName.toLowerCase()),
-      isMitchellLama ? "mitchell-lama-manager" : "housing-connect-pql",
+      stableId(list.idPrefix, firm.firmName.toLowerCase()),
+      list.pathwayKind,
       firm.firmName,
       firm.address,
-      isMitchellLama ? 1 : 0,
-      isMitchellLama ? 0 : 1,
-      firm.roleEmail,
+      list.isMitchellLama,
+      list.isHousingConnectPql,
+      firm.roleEmails,
       firm.phone,
-      firm.sourceUrl,
+      list.url,
       retrievedOn,
     );
 }
 
-/** Refreshes the firms on HPD's Mitchell-Lama manager list and Housing Connect marketing agent list. */
+/** Refreshes the firms and contacts on the HPD firm lists. */
 export const runHpdOfficialLists: PipelineHandler = async (ctx) => {
   const firms: HpdListFirm[] = [];
-  for (const { list, url } of HPD_LISTS) {
-    firms.push(...parseHpdListPage(await fetchHpdPage(ctx.fetchImpl, url), list, url));
+  for (const list of HPD_FIRM_LISTS) {
+    firms.push(...parseHpdListPage(await fetchHpdPage(ctx.fetchImpl, list.url), list));
   }
-  const retrievedOn = ctx.nowIso.slice(0, 10);
+  const retrievedOn = dateInNewYork(ctx.nowIso);
   if (!ctx.dryRun) {
     await runStatementChunks(
       ctx.db,
       firms.map((firm) => buildFirmUpsert(ctx.db, firm, retrievedOn)),
     );
   }
-  const mitchellLamaCount = firms.filter((firm) => firm.list === "mitchell-lama-managers").length;
+  const mitchellLamaCount = firms.filter((firm) => firm.list === MITCHELL_LAMA_LIST).length;
   return {
     recordsFetched: firms.length,
     recordsUpserted: firms.length,
     recordsSkipped: 0,
     nextCursor: { syncedOn: retrievedOn },
-    summary: `HPD lists ${mitchellLamaCount} Mitchell-Lama managers and ${firms.length - mitchellLamaCount} marketing agents.`,
+    summary: `HPD lists ${mitchellLamaCount} Mitchell-Lama managers and ${firms.length - mitchellLamaCount} PQL marketing agents.`,
     sourceTable: "affordable_pathways",
-    sourceTitle: "HPD Mitchell-Lama Managers and Marketing Agent PQL",
-    sourceUrl: HPD_LISTS[1].url,
+    sourceTitle: "HPD firm lists (Mitchell-Lama managers and Marketing Agent PQL)",
+    // The pipeline's registered source; the Mitchell-Lama list is read from its own page too.
+    sourceUrl: MARKETING_AGENT_PQL.url,
   };
 };

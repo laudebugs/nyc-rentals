@@ -5,7 +5,10 @@ import type { PipelineExecutionResult } from "./pipeline-helpers";
 const RECENT_PAST_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 const FAR_FUTURE_WRAP_MS = 335 * 24 * 60 * 60 * 1000;
 
-/** An operator's own unit page is also where a renter applies, so the sync stores it as the apply link. */
+/**
+ * What an operator's page publishes. Operators give no lister contact, listing date or move-out date, and their own
+ * unit page is also where a renter applies, so the sync stores it as the apply link.
+ */
 export type OperatorListing = Omit<IngestedListing, "applyUrl" | "listerContact" | "dateListed" | "moveOutDate">;
 
 export function extractBalancedJson(text: string, startIndex: number): unknown {

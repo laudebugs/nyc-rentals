@@ -7,9 +7,7 @@ import {
 } from "./listing-lifecycle";
 import { dateInNewYork, type PipelineExecutionResult, runStatementChunks } from "./pipeline-helpers";
 
-export const NYC_ZIP3_PREFIXES = new Set(["100", "101", "102", "103", "104", "110", "111", "112", "113", "114", "116"]);
-
-type ListerRole = "manager" | "broker" | "lister" | "owner" | "unknown";
+export type ListerRole = "manager" | "broker" | "lister" | "owner" | "unknown";
 
 /** One listing as a source publishes it, before the shared fields (keys, dates, lifecycle) are added. */
 export interface IngestedListing {
@@ -48,11 +46,31 @@ export interface ListingSourceOptions {
   dryRun: boolean;
 }
 
-function extractNycZip(addressRaw: string, zipHint?: string | null): string | null {
+/** The NYC ZIP code of an address: the hint when the source gives one, else the first NYC ZIP in the text. */
+export function extractNycZip(addressRaw: string, zipHint?: string | null): string | null {
   const trimmedHint = zipHint?.trim().slice(0, 5) || null;
   const candidate = trimmedHint ?? addressRaw.match(/\b(1[01]\d{3})\b/)?.[1] ?? null;
   if (!candidate || !/^\d{5}$/.test(candidate)) return null;
-  return NYC_ZIP3_PREFIXES.has(candidate.slice(0, 3)) ? candidate : null;
+  return boroughForZip(candidate) ? candidate : null;
+}
+
+const BOROUGH_BY_ZIP3: Record<string, string> = {
+  "100": "Manhattan",
+  "101": "Manhattan",
+  "102": "Manhattan",
+  "103": "Staten Island",
+  "104": "Bronx",
+  "110": "Queens",
+  "111": "Queens",
+  "112": "Brooklyn",
+  "113": "Queens",
+  "114": "Queens",
+  "116": "Queens",
+};
+
+/** The borough of an NYC ZIP code by its first three digits, or null outside the city. */
+export function boroughForZip(zip: string): string | null {
+  return BOROUGH_BY_ZIP3[zip.slice(0, 3)] ?? null;
 }
 
 function inferBorough(addressRaw: string, zip: string | null): string | null {
@@ -62,20 +80,12 @@ function inferBorough(addressRaw: string, zip: string | null): string | null {
   if (lower.includes("bronx")) return "Bronx";
   if (lower.includes("staten island")) return "Staten Island";
   if (lower.includes("manhattan") || lower.includes("new york")) return "Manhattan";
-  if (zip) {
-    const p3 = zip.slice(0, 3);
-    if (p3 === "100" || p3 === "101" || p3 === "102") return "Manhattan";
-    if (p3 === "103") return "Staten Island";
-    if (p3 === "104") return "Bronx";
-    if (p3 === "112") return "Brooklyn";
-    if (p3 === "110" || p3 === "111" || p3 === "113" || p3 === "114" || p3 === "116") return "Queens";
-  }
-  return null;
+  return zip ? boroughForZip(zip) : null;
 }
 
 /**
- * A forward move-out date makes a listing forward-dated whatever the source's usual tier, as in the research corpus.
- * A listing without a move-in date counts as open now, because sources leave the date out on vacant homes.
+ * A future move-out date marks a listing forward-dated, overriding the source's usual tier. A listing without a
+ * move-in date counts as open now, because sources leave the date out on vacant homes.
  */
 function buildListingUpsert(
   db: D1Database,
@@ -151,7 +161,7 @@ function buildListingUpsert(
     );
 }
 
-/** Upserts one source's listings into `listings` and follows each one on and off the market. */
+/** Upserts one source's listings into `listings`, recording when each listing appears and when it leaves. */
 export async function syncIngestedListings(
   db: D1Database,
   listings: readonly IngestedListing[],

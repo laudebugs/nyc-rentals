@@ -1,5 +1,12 @@
 import { htmlFragmentToText } from "./html-text";
-import { dateInNewYork, fetchHtml, type StandaloneFetch } from "./pipeline-helpers";
+import { type IngestedListing, type ListerRole, syncIngestedListings } from "./listing-sync";
+import {
+  dateInNewYork,
+  fetchHtml,
+  type PipelineExecutionContext,
+  type PipelineExecutionResult,
+  type StandaloneFetch,
+} from "./pipeline-helpers";
 
 /** The newest preview page plus two pages back, about 60 posts. */
 const TELEGRAM_MAX_PAGES = 3;
@@ -15,7 +22,7 @@ export interface TelegramPost {
   externalLinks: string[];
 }
 
-export function telegramPreviewUrl(channel: string): string {
+function telegramPreviewUrl(channel: string): string {
   return `https://t.me/s/${channel}`;
 }
 
@@ -51,21 +58,30 @@ function parseTelegramPreview(html: string): TelegramPost[] {
   return posts;
 }
 
+export interface TelegramChannelRead {
+  /** Oldest post first. */
+  posts: TelegramPost[];
+  /** False when a later page failed, so posts missing from `posts` may still be on the channel. */
+  complete: boolean;
+}
+
 /**
- * Reads the channel's preview from the newest page back, oldest post first. A failure on a later page keeps what the
- * earlier pages gave, but a failure on the first page fails the run.
+ * Reads from the newest preview page back and returns the posts oldest first. A failure on a later page keeps what
+ * the earlier pages gave and marks the read incomplete; a failure on the first page fails the run.
  */
-export async function fetchTelegramPosts(fetchImpl: StandaloneFetch, channel: string): Promise<TelegramPost[]> {
+export async function fetchTelegramPosts(fetchImpl: StandaloneFetch, channel: string): Promise<TelegramChannelRead> {
   const postsById = new Map<string, TelegramPost>();
   let before: number | null = null;
+  let complete = true;
   for (let page = 0; page < TELEGRAM_MAX_PAGES; page += 1) {
     const url = telegramPreviewUrl(channel) + (before === null ? "" : `?before=${before}`);
     let pagePosts: TelegramPost[];
     try {
       pagePosts = parseTelegramPreview(await fetchHtml(fetchImpl, url));
     } catch (error) {
-      if (postsById.size > 0) break;
-      throw error;
+      if (postsById.size === 0) throw error;
+      complete = false;
+      break;
     }
     const freshPosts = pagePosts.filter((post) => !postsById.has(post.id));
     if (freshPosts.length === 0) break;
@@ -73,5 +89,37 @@ export async function fetchTelegramPosts(fetchImpl: StandaloneFetch, channel: st
     before = Math.min(...pagePosts.map((post) => Number(post.id)));
   }
   if (postsById.size === 0) throw new Error(`@${channel}: no posts in the public preview`);
-  return [...postsById.values()].sort((a, b) => Number(a.id) - Number(b.id));
+  return { posts: [...postsById.values()].sort((a, b) => Number(a.id) - Number(b.id)), complete };
+}
+
+export interface TelegramListingSource {
+  channel: string;
+  platformId: string;
+  sourceTitle: string;
+  listerRole: ListerRole;
+  closeMissing: boolean;
+}
+
+/**
+ * Syncs the listings read from one channel. Posts that carry no listing, such as photo-only posts, count as skipped.
+ * Every Telegram listing is "claimed": the channel says the home is for rent, and nobody else confirms it.
+ */
+export async function syncTelegramListings(
+  ctx: PipelineExecutionContext,
+  source: TelegramListingSource,
+  read: TelegramChannelRead,
+  listings: readonly IngestedListing[],
+): Promise<PipelineExecutionResult> {
+  if (listings.length === 0) throw new Error(`@${source.channel}: no post carried a listing`);
+  const result = await syncIngestedListings(ctx.db, listings, {
+    platformId: source.platformId,
+    sourceTitle: source.sourceTitle,
+    sourceUrl: telegramPreviewUrl(source.channel),
+    listerRole: source.listerRole,
+    availabilityTier: "claimed",
+    closeMissing: source.closeMissing,
+    nowIso: ctx.nowIso,
+    dryRun: ctx.dryRun,
+  });
+  return { ...result, recordsFetched: read.posts.length, recordsSkipped: read.posts.length - result.recordsUpserted };
 }

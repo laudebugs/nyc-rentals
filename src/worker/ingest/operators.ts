@@ -1,4 +1,4 @@
-import { NYC_ZIP3_PREFIXES } from "./listing-sync";
+import { boroughForZip } from "./listing-sync";
 import {
   extractBalancedJson,
   extractJsonLdBlocks,
@@ -74,7 +74,7 @@ export const runAvalonBay: PipelineHandler = async (ctx) => {
 
     const addr = (node.address && typeof node.address === "object" ? node.address : {}) as Record<string, unknown>;
     const zip = String(addr.zip ?? "").slice(0, 5);
-    if (String(addr.state ?? "NY") !== "NY" || !NYC_ZIP3_PREFIXES.has(zip.slice(0, 3))) continue;
+    if (String(addr.state ?? "NY") !== "NY" || !boroughForZip(zip)) continue;
 
     const unitName = String(node.unitName ?? "").trim();
     const line1 = cleanAvalonStreet(String(addr.addressLine1 ?? ""), unitName);

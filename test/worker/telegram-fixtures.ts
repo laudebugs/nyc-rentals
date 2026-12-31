@@ -29,6 +29,10 @@ const RERENTAL_PAGE = [
     "🏠 1BR in the Bronx, $1,450/mo<br/>📍 J&amp;J Tower<br/>On hold at the source until January",
   ),
   telegramPost("rerentalalert", 519, "2026-12-24T15:00:00+00:00", "Photo of the lobby"),
+  // A photo-only post has no message text block at all.
+  `<div class="tgme_widget_message_wrap"><div class="tgme_widget_message" data-post="rerentalalert/520">
+    <a class="tgme_widget_message_photo_wrap" href="https://t.me/rerentalalert/520"></a>
+    <time datetime="2026-12-24T16:00:00+00:00"></time></div></div>`,
 ].join("");
 
 const IRINA_PAGE = [
@@ -56,7 +60,7 @@ const APT_PAGE = telegramPost(
 
 function hpdFirm(id: string, name: string, fieldsHtml: string): string {
   return `<div class="faq-questions" data-answer="${id}"><p>${name}</p></div>
-    <div class="faq-answers" id="${id}"><p>${fieldsHtml}</p></div>`;
+    <div class="faq-answers" id="${id}"><div class="intro"><p>Qualified firm.</p></div><p>${fieldsHtml}</p></div>`;
 }
 
 const MITCHELL_LAMA_PAGE = hpdFirm(
@@ -74,7 +78,7 @@ const PQL_PAGE = [
   hpdFirm(
     "pql-2",
     "Ibis Housing &amp; Co",
-    "<strong>Email:</strong> leasing@ibis.example<br/><strong>Phone:</strong> (718) 555-0199",
+    "<strong>Email:</strong> leasing@ibis.example; jane.doe@ibis.example<br/><strong>Phone:</strong> (718) 555-0199<br/><strong>Address:</strong> 9 Elm St, Bronx, NY 10451 Website: www.ibis.example",
   ),
 ].join("");
 

@@ -1,10 +1,12 @@
-import { type IngestedListing, syncIngestedListings } from "./listing-sync";
+import { extractNycZip, type IngestedListing } from "./listing-sync";
 import { parseMoney } from "./operator-utils";
-import { type PipelineHandler, runStatementChunks, stableId } from "./pipeline-helpers";
-import { fetchTelegramPosts, type TelegramPost, telegramPreviewUrl } from "./telegram-utils";
+import { dateInNewYork, type PipelineHandler, runStatementChunks, stableId } from "./pipeline-helpers";
+import { fetchTelegramPosts, syncTelegramListings, type TelegramPost } from "./telegram-utils";
 
 const RERENTAL_CHANNEL = "rerentalalert";
 const RERENTAL_PLATFORM_ID = "telegram-rerentalalert";
+/** Pathways read from the channel. They have no BBL, and the channel is not NYCHDC, so `nychdc_rerental` stays 0. */
+const RERENTAL_KIND = "telegram-rerental";
 const RERENTAL_TITLE = "ReRentalAlert (Telegram)";
 const BOROUGHS = "Manhattan|Brooklyn|Queens|Bronx|Staten Island";
 // Example headlines: "2BR in Queens, $3,282/mo", "Studio in the Bronx", "Apartment, $1,450/mo"
@@ -60,7 +62,7 @@ function splitBuildingName(location: string): { buildingName: string | null; add
     : { buildingName: location, address: location };
 }
 
-/** Reads one post of @ReRentalAlert. Returns null for a post without a 🏠 headline or a 📍 location. */
+/** Reads a post from @ReRentalAlert. Returns null for a post without a 🏠 headline or a 📍 location. */
 function parseRerentalAlert(post: TelegramPost): RerentalAlert | null {
   const lines = (post.text ?? "")
     .split("\n")
@@ -76,13 +78,15 @@ function parseRerentalAlert(post: TelegramPost): RerentalAlert | null {
   const borough = headlineMatch?.[2] ?? null;
   const headlineRent = headlineMatch?.[3] ? parseMoney(headlineMatch[3]) : null;
   const { buildingName, address } = splitBuildingName(locationLine.replace(/,\s*\d+(?:\.\d+)?%\s*AMI\s*$/i, ""));
-  const needsBorough = borough && !address.includes(borough) && !/\bNY\s+\d{5}\b/.test(address);
+  const needsBorough = Boolean(borough && !address.includes(borough) && !/\bNY\s+\d{5}\b/.test(address));
   const addressRaw = needsBorough ? `${address}, ${borough}` : address;
 
   const mix = readUnitBullets(lines);
   const isMultiUnit = mix.bedSizes.length > 0;
   const singleBeds = isMultiUnit ? null : bedsFromLabel(unitType);
-  const rents = isMultiUnit ? mix.rents : headlineRent === null ? [] : [headlineRent];
+  const singleBedSizes = singleBeds === null ? [] : [singleBeds];
+  const headlineRents = headlineRent === null ? [] : [headlineRent];
+  const rents = isMultiUnit ? mix.rents : headlineRents;
 
   return {
     listing: {
@@ -101,7 +105,7 @@ function parseRerentalAlert(post: TelegramPost): RerentalAlert | null {
     onHold,
     rentMin: rents.length > 0 ? Math.min(...rents) : null,
     rentMax: rents.length > 0 ? Math.max(...rents) : null,
-    bedSizes: isMultiUnit ? mix.bedSizes : singleBeds === null ? [] : [singleBeds],
+    bedSizes: isMultiUnit ? mix.bedSizes : singleBedSizes,
   };
 }
 
@@ -111,14 +115,15 @@ function alertPathwayId(alert: RerentalAlert): string {
 
 function buildPathwayUpsert(db: D1Database, alert: RerentalAlert, retrievedOn: string): D1PreparedStatement {
   const { listing } = alert;
-  const zip = listing.addressRaw.match(/\b(1[01]\d{3})\b/)?.[1] ?? null;
+  const zip = extractNycZip(listing.addressRaw);
+  // The pipe-delimited form that `affordable_pathways.bed_sizes` uses for LIKE '%|1|%' filtering.
   const bedSizes = alert.bedSizes.length > 0 ? `|${alert.bedSizes.join("|")}|` : null;
   return db
     .prepare(
       `INSERT INTO affordable_pathways (
          pathway_id, bbl, pathway_kind, project_name, address_raw, borough, zip,
          open_now, waiting_list, rent_min, rent_max, bed_sizes, lottery_url, source_url, retrieved_on
-       ) VALUES (?, NULL, 'telegram-rerental', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ) VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(pathway_id) DO UPDATE SET
          project_name = excluded.project_name,
          address_raw = excluded.address_raw,
@@ -135,10 +140,12 @@ function buildPathwayUpsert(db: D1Database, alert: RerentalAlert, retrievedOn: s
     )
     .bind(
       alertPathwayId(alert),
+      RERENTAL_KIND,
       alert.buildingName ?? listing.addressRaw,
       listing.addressRaw,
       alert.borough,
       zip,
+      // A home on hold takes no applications now but may again, so it is stored as waiting-list only.
       alert.onHold ? 0 : 1,
       alert.onHold ? 1 : 0,
       alert.rentMin,
@@ -150,53 +157,48 @@ function buildPathwayUpsert(db: D1Database, alert: RerentalAlert, retrievedOn: s
     );
 }
 
-/**
- * Re-rental alerts that left the channel's recent pages are closed, because the channel posts each home once and the
- * preview shows only the newest posts.
- */
+/** Closes every re-rental alert that is not among `listedIds`. */
 function buildCloseOldAlerts(db: D1Database, listedIds: readonly string[]): D1PreparedStatement {
   return db
     .prepare(
       `UPDATE affordable_pathways SET open_now = 0, waiting_list = 0
-       WHERE pathway_kind = 'telegram-rerental' AND (open_now = 1 OR waiting_list = 1)
+       WHERE pathway_kind = ? AND (open_now = 1 OR waiting_list = 1)
          AND pathway_id NOT IN (SELECT value FROM json_each(?))`,
     )
-    .bind(JSON.stringify(listedIds));
+    .bind(RERENTAL_KIND, JSON.stringify(listedIds));
 }
 
-/** Syncs @ReRentalAlert into `listings`, and into `affordable_pathways` so the alerts can show beside the lotteries. */
+/**
+ * Syncs @ReRentalAlert into `listings`, and into `affordable_pathways` so the alerts can show beside the lotteries.
+ * The channel posts each home once and its preview shows only the newest posts, so an alert that left those pages is
+ * closed in both tables. That happens only after a complete read, because a failed page would hide open alerts.
+ */
 export const runTelegramRerentalAlert: PipelineHandler = async (ctx) => {
-  const posts = await fetchTelegramPosts(ctx.fetchImpl, RERENTAL_CHANNEL);
-  const alerts = posts.flatMap((post) => parseRerentalAlert(post) ?? []);
-  if (alerts.length === 0) throw new Error(`@${RERENTAL_CHANNEL}: no post carried a re-rental alert`);
-
-  const result = await syncIngestedListings(
-    ctx.db,
-    alerts.map((alert) => alert.listing),
+  const read = await fetchTelegramPosts(ctx.fetchImpl, RERENTAL_CHANNEL);
+  const alerts = read.posts.flatMap((post) => parseRerentalAlert(post) ?? []);
+  const result = await syncTelegramListings(
+    ctx,
     {
+      channel: RERENTAL_CHANNEL,
       platformId: RERENTAL_PLATFORM_ID,
       sourceTitle: RERENTAL_TITLE,
-      sourceUrl: telegramPreviewUrl(RERENTAL_CHANNEL),
       listerRole: "lister",
-      availabilityTier: "claimed",
-      closeMissing: false,
-      nowIso: ctx.nowIso,
-      dryRun: ctx.dryRun,
+      closeMissing: read.complete,
     },
+    read,
+    alerts.map((alert) => alert.listing),
   );
 
   if (!ctx.dryRun) {
-    const retrievedOn = ctx.nowIso.slice(0, 10);
+    const retrievedOn = dateInNewYork(ctx.nowIso);
     const statements = alerts.map((alert) => buildPathwayUpsert(ctx.db, alert, retrievedOn));
-    statements.push(buildCloseOldAlerts(ctx.db, alerts.map(alertPathwayId)));
+    if (read.complete) statements.push(buildCloseOldAlerts(ctx.db, alerts.map(alertPathwayId)));
     await runStatementChunks(ctx.db, statements);
   }
 
   const onHoldCount = alerts.filter((alert) => alert.onHold).length;
   return {
     ...result,
-    recordsFetched: posts.length,
-    recordsSkipped: posts.length - result.recordsUpserted,
     summary: `${result.summary} ${alerts.length - onHoldCount} re-rental alerts are open and ${onHoldCount} are on hold.`,
   };
 };

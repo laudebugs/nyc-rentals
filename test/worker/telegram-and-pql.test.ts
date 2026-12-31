@@ -57,6 +57,8 @@ describe("Telegram channel and HPD list pipelines", () => {
     // A post at 02:30 UTC on 22 December was made on 21 December in New York.
     expect(listing("telegram-rerentalalert:517")).toMatchObject({ date_listed: "2026-12-21", rent: null, beds: null });
     expect(listing("telegram-rerentalalert:519")).toBeUndefined();
+    expect(listing("telegram-rerentalalert:520")).toBeUndefined();
+    expect(run?.recordsFetched).toBe(5);
 
     expect(pathway(stableId("tgr", "telegram-rerentalalert:517"))).toMatchObject({
       pathway_kind: "telegram-rerental",
@@ -79,13 +81,23 @@ describe("Telegram channel and HPD list pipelines", () => {
     });
   });
 
-  it("closes re-rental alerts that have left the channel's recent pages", async () => {
+  it("closes re-rental alerts that left the channel's recent pages only after a complete read", async () => {
     database.db.exec(`
       INSERT INTO affordable_pathways (pathway_id, pathway_kind, project_name, open_now, waiting_list, retrieved_on)
       VALUES ('tgr_old', 'telegram-rerental', 'Old alert', 1, 0, '2026-11-01');
     `);
+    const partial = createStrictFetch({
+      "https://t.me/s/rerentalalert?before=516": () => new Response("Bad gateway", { status: 502 }),
+    });
     await runPipelineById(database.d1, "telegram-rerentalalert", {
       trigger: "cron",
+      fetchImpl: partial,
+      nowMs: NOW_MS,
+    });
+    expect(pathway("tgr_old")).toMatchObject({ open_now: 1 });
+
+    await runPipelineById(database.d1, "telegram-rerentalalert", {
+      trigger: "manual",
       fetchImpl: createStrictFetch(),
       nowMs: NOW_MS,
     });
@@ -163,7 +175,11 @@ describe("Telegram channel and HPD list pipelines", () => {
       apply_email: null,
       apply_phone: "347-486-0293",
     });
-    expect(pathway(stableId("pql", "ibis housing & co"))).toMatchObject({ apply_email: "leasing@ibis.example" });
+    // Only the role mailbox of a mixed list is kept, and an inline "Website:" stays out of the address.
+    expect(pathway(stableId("pql", "ibis housing & co"))).toMatchObject({
+      apply_email: "leasing@ibis.example",
+      address_raw: "9 Elm St, Bronx, NY 10451",
+    });
   });
 
   it("tries the www1 mirror when nyc.gov fails, and writes nothing on a dry run", async () => {
