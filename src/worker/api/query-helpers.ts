@@ -104,6 +104,15 @@ export function mapApplicationPolicyRow(row: Record<string, unknown>): Applicati
   };
 }
 
+const BED_UNIT_COLUMNS = ["studio_units", "br1_units", "br2_units", "br3_units", "br4plus_units"];
+
+/** The sizes a notice names, or else the sizes a lottery counts homes for. */
+function readBedSizes(row: Record<string, unknown>): number[] {
+  const named = (nullableString(row.bed_sizes) ?? "").split("|").filter(Boolean).map(Number);
+  if (named.length > 0) return named;
+  return BED_UNIT_COLUMNS.flatMap((column, beds) => (Number(row[column]) > 0 ? beds : []));
+}
+
 export function mapAffordablePathwayRow(row: Record<string, unknown>): AffordableOpportunityItem {
   return {
     pathwayId: String(row.pathway_id),
@@ -142,7 +151,7 @@ export function mapAffordablePathwayRow(row: Record<string, unknown>): Affordabl
     incomeMax: nullableNumber(row.income_max),
     rentMin: nullableNumber(row.rent_min),
     rentMax: nullableNumber(row.rent_max),
-    bedSizes: (nullableString(row.bed_sizes) ?? "").split("|").filter(Boolean).map(Number),
+    bedSizes: readBedSizes(row),
     minAge: nullableNumber(row.min_age),
     adaptedFor: nullableString(row.adapted_for),
     latitude: nullableNumber(row.latitude),

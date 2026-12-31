@@ -46,6 +46,8 @@ export interface BuildingSearchSummary {
   rentStabilized: number;
   withListings: number;
   withContact: number;
+  /** The year of the federal rent limits, when the voucher filter is on. */
+  voucherFiscalYear: number | null;
 }
 
 export type BuildingSearchResponse =
@@ -285,7 +287,10 @@ export interface BuildingDetailResponse {
 }
 
 export interface ManagerSummary extends ApplicationPolicyItem {
+  /** Buildings with a leasing page of their own. */
   portalCount: number;
+  /** Buildings that city records name the firm for. */
+  buildingsCount: number;
 }
 
 export interface ManagerDetailResponse {

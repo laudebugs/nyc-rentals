@@ -1,5 +1,11 @@
 import type { AreaListingItem, AreaListingsResponse } from "../../shared/types";
-import { badRequest, jsonResponse, parseOptionalEnumParam, parseOptionalIntParam, parseOptionalMonthParam } from "./http";
+import {
+  badRequest,
+  jsonResponse,
+  parseOptionalEnumParam,
+  parseOptionalIntParam,
+  parseOptionalMonthParam,
+} from "./http";
 import { nullableNumber, nullableString, OPENING_WINDOW_KEYS, openingClause } from "./query-helpers";
 
 const DEFAULT_LIMIT = 50;

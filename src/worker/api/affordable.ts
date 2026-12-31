@@ -33,6 +33,8 @@ export async function handleAffordable(request: Request, db: D1Database, omitBod
   if (!adaptedOnly.ok) return badRequest(adaptedOnly.error, omitBody);
   const includeWaitingList = parseOptionalBoolParam(params, "includeWaitingList");
   if (!includeWaitingList.ok) return badRequest(includeWaitingList.error, omitBody);
+  const income = parseOptionalIntParam(params, "income", { min: 0 });
+  if (!income.ok) return badRequest(income.error, omitBody);
   const limit = parseOptionalIntParam(params, "limit", { min: 1, max: MAX_LIMIT });
   if (!limit.ok) return badRequest(limit.error, omitBody);
   const offset = parseOptionalIntParam(params, "offset", { min: 0 });
@@ -65,6 +67,11 @@ export async function handleAffordable(request: Request, db: D1Database, omitBod
     // A notice names its sizes without counting the homes of each.
     clauses.push(`(${BED_COLUMNS[beds.value]} > 0 OR bed_sizes LIKE ?)`);
     binds.push(`%|${beds.value}|%`);
+  }
+  if (income.value !== null) {
+    // A building that does not state its limits may still take this income.
+    clauses.push("COALESCE(income_min, 0) <= ? AND (income_max IS NULL OR income_max >= ?)");
+    binds.push(income.value, income.value);
   }
   if (adaptedOnly.value === true) {
     clauses.push("(reserved_for IS NOT NULL OR adapted_for IS NOT NULL)");

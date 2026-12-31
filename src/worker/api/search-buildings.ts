@@ -5,6 +5,7 @@ import type {
   BuildingSearchResponse,
   BuildingSearchSummary,
 } from "../../shared/types";
+import { findDirectLeasingAgentIds } from "./agents";
 import {
   badRequest,
   jsonResponse,
@@ -39,6 +40,7 @@ const AFFORDABLE_TYPES = new Set([
   "nychdc",
   "nycha",
   "nycha-private",
+  "production",
 ]);
 
 interface BuildingQueryFilters {
@@ -208,24 +210,26 @@ function appendAffordabilityClauses(filters: BuildingQueryFilters, clauses: stri
   if (filters.affordableType === "stabilized") {
     clauses.push("b.rgb_stabilized = 1");
   } else if (filters.affordableType === "mitchell-lama") {
-    clauses.push("EXISTS (SELECT 1 FROM affordable_pathways ap WHERE ap.bbl = b.bbl AND ap.is_mitchell_lama = 1)");
+    clauses.push("b.bbl IN (SELECT ap.bbl FROM affordable_pathways ap WHERE ap.is_mitchell_lama = 1)");
   } else if (filters.affordableType === "housing-connect") {
     clauses.push(
-      "EXISTS (SELECT 1 FROM affordable_pathways ap WHERE ap.bbl = b.bbl AND ap.pathway_kind = 'open-lottery' AND ap.open_now = 1 AND (ap.lottery_end_date IS NULL OR ap.lottery_end_date >= date('now')))",
+      "b.bbl IN (SELECT ap.bbl FROM affordable_pathways ap WHERE ap.pathway_kind = 'open-lottery' AND ap.open_now = 1 AND (ap.lottery_end_date IS NULL OR ap.lottery_end_date >= date('now')))",
     );
   } else if (filters.affordableType === "nychdc") {
-    clauses.push("EXISTS (SELECT 1 FROM affordable_pathways ap WHERE ap.bbl = b.bbl AND ap.nychdc_rerental = 1)");
+    clauses.push("b.bbl IN (SELECT ap.bbl FROM affordable_pathways ap WHERE ap.nychdc_rerental = 1)");
   } else if (filters.affordableType === "nycha") {
-    clauses.push("EXISTS (SELECT 1 FROM affordable_pathways ap WHERE ap.bbl = b.bbl AND ap.is_nycha = 1)");
+    clauses.push("b.bbl IN (SELECT ap.bbl FROM affordable_pathways ap WHERE ap.is_nycha = 1)");
   } else if (filters.affordableType === "nycha-private") {
     clauses.push(
-      "EXISTS (SELECT 1 FROM affordable_pathways ap WHERE ap.bbl = b.bbl AND ap.is_nycha = 1 AND ap.nycha_privately_managed = 1)",
+      "b.bbl IN (SELECT ap.bbl FROM affordable_pathways ap WHERE ap.is_nycha = 1 AND ap.nycha_privately_managed = 1)",
     );
+  } else if (filters.affordableType === "production") {
+    clauses.push("b.bbl IN (SELECT ap.bbl FROM affordable_pathways ap WHERE ap.pathway_kind = 'production')");
   }
 
   if (filters.amiTier) {
     const col = AMI_COLUMNS[filters.amiTier];
-    clauses.push(`EXISTS (SELECT 1 FROM affordable_pathways ap WHERE ap.bbl = b.bbl AND ap.${col} > 0)`);
+    clauses.push(`b.bbl IN (SELECT ap.bbl FROM affordable_pathways ap WHERE ap.${col} > 0)`);
   }
 }
 
@@ -253,6 +257,14 @@ function appendTransitClauses(filters: BuildingQueryFilters, clauses: string[], 
   );
 }
 
+/**
+ * Keeps the buildings with an active listing that passes `condition`. The subquery runs once and names a few hundred
+ * buildings, where EXISTS would read every listing again for each building on the map.
+ */
+function hasActiveListingWhere(condition: string): string {
+  return `b.bbl IN (SELECT COALESCE(l.billing_bbl, l.bbl) FROM listings l WHERE l.status = 'active' AND l.geo_valid = 1 AND ${condition})`;
+}
+
 function appendRentAndListingClauses(filters: BuildingQueryFilters, clauses: string[], binds: unknown[]) {
   // Interval overlap: keep buildings whose [min, max] observed rent intersects [minRent, maxRent].
   if (filters.minRent !== null) {
@@ -264,9 +276,7 @@ function appendRentAndListingClauses(filters: BuildingQueryFilters, clauses: str
     binds.push(filters.maxRent);
   }
   if (filters.beds !== null) {
-    clauses.push(
-      "EXISTS (SELECT 1 FROM listings l WHERE COALESCE(l.billing_bbl, l.bbl) = b.bbl AND l.status = 'active' AND l.geo_valid = 1 AND ROUND(l.beds) = ?)",
-    );
+    clauses.push(hasActiveListingWhere("ROUND(l.beds) = ?"));
     binds.push(filters.beds);
   }
   if (filters.underVoucherLimit === true) {
@@ -278,19 +288,18 @@ function appendRentAndListingClauses(filters: BuildingQueryFilters, clauses: str
   if (filters.hasListings === true) clauses.push("b.active_listing_count > 0");
   if (filters.hasListings === false) clauses.push("b.active_listing_count = 0");
   if (filters.moveInMonth) {
-    clauses.push(
-      "EXISTS (SELECT 1 FROM listings l WHERE COALESCE(l.billing_bbl, l.bbl) = b.bbl AND l.status = 'active' AND l.geo_valid = 1 AND (substr(l.available_date, 1, 7) = ? OR substr(l.move_out_date, 1, 7) = ?))",
-    );
+    clauses.push(hasActiveListingWhere("(substr(l.available_date, 1, 7) = ? OR substr(l.move_out_date, 1, 7) = ?)"));
     binds.push(filters.moveInMonth, filters.moveInMonth);
   }
   if (filters.opens) {
-    clauses.push(
-      `EXISTS (SELECT 1 FROM listings l WHERE COALESCE(l.billing_bbl, l.bbl) = b.bbl AND l.status = 'active' AND l.geo_valid = 1 AND ${openingClause("l", filters.opens)})`,
-    );
+    clauses.push(hasActiveListingWhere(openingClause("l", filters.opens)));
   }
 }
 
-function buildWhereClause(filters: BuildingQueryFilters): { whereSql: string; binds: unknown[] } {
+function buildWhereClause(
+  filters: BuildingQueryFilters,
+  directLeasingAgentIds: readonly string[],
+): { whereSql: string; binds: unknown[] } {
   const clauses: string[] = [];
   const binds: unknown[] = [];
 
@@ -314,8 +323,10 @@ function buildWhereClause(filters: BuildingQueryFilters): { whereSql: string; bi
   }
   if (filters.directLeasing === true) {
     clauses.push(
-      "(EXISTS (SELECT 1 FROM building_leasing_portals p WHERE p.bbl = b.bbl) OR EXISTS (SELECT 1 FROM building_entities be JOIN entities e ON e.entity_id = be.entity_id JOIN entity_application_policies ep ON LOWER(ep.entity_name) = LOWER(e.display_name) WHERE be.bbl = b.bbl AND ep.direct_leasing = 1))",
+      `(b.bbl IN (SELECT p.bbl FROM building_leasing_portals p)
+        OR b.bbl IN (SELECT be.bbl FROM json_each(?) agent JOIN building_entities be ON be.entity_id = agent.value))`,
     );
+    binds.push(JSON.stringify(directLeasingAgentIds));
   }
   if (filters.elevator === true) clauses.push("b.building_category = 'elevator'");
   if (filters.elevator === false) clauses.push("b.building_category = 'walk-up'");
@@ -407,14 +418,16 @@ export async function handleSearchBuildings(request: Request, db: D1Database, om
   if (!parsed.ok) return badRequest(parsed.error, omitBody);
 
   const filters = parsed.filters;
-  const { whereSql, binds } = buildWhereClause(filters);
+  const directLeasingAgentIds = filters.directLeasing ? await findDirectLeasingAgentIds(db) : [];
+  const { whereSql, binds } = buildWhereClause(filters, directLeasingAgentIds);
 
   const countRow = await db
     .prepare(
       `SELECT COUNT(*) AS total,
          SUM(b.rgb_stabilized) AS rent_stabilized,
          SUM(b.active_listing_count > 0) AS with_listings,
-         SUM(b.has_direct_contact) AS with_contact
+         SUM(b.has_direct_contact) AS with_contact,
+         (SELECT MAX(fiscal_year) FROM rent_benchmarks WHERE source_kind = 'hud_safmr' AND geo_level = 'zip') AS limits_year
        FROM buildings b ${whereSql}`,
     )
     .bind(...binds)
@@ -424,12 +437,14 @@ export async function handleSearchBuildings(request: Request, db: D1Database, om
       rent_stabilized: number | null;
       with_listings: number | null;
       with_contact: number | null;
+      limits_year: number | null;
     }>();
   const total = countRow?.total ?? 0;
   const summary: BuildingSearchSummary = {
     rentStabilized: countRow?.rent_stabilized ?? 0,
     withListings: countRow?.with_listings ?? 0,
     withContact: countRow?.with_contact ?? 0,
+    voucherFiscalYear: filters.underVoucherLimit ? (countRow?.limits_year ?? null) : null,
   };
 
   if (filters.zoom !== null && filters.zoom < CLUSTER_ZOOM_THRESHOLD) {

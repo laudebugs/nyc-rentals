@@ -1,5 +1,6 @@
 import type { ManagerDetailResponse, ManagerSummary } from "../../shared/types";
-import { jsonResponse, notFound, parseJsonStringArray } from "./http";
+import { findAgents, normalizedNamesOf } from "./agents";
+import { jsonResponse, notFound } from "./http";
 import {
   mapApplicationPolicyRow,
   normalizeCompareName,
@@ -26,15 +27,22 @@ export async function handleListManagers(db: D1Database, omitBody = false): Prom
     if (key) countsByNorm.set(key, (countsByNorm.get(key) ?? 0) + row.portal_count);
   }
 
-  const managers: ManagerSummary[] = (policyRows.results ?? []).map((row) => {
-    const policy = mapApplicationPolicyRow(row);
-    const aliases = parseJsonStringArray(nullableString(row.aliases_json));
-    const distinctNormNames = new Set([policy.entityName, ...aliases].map(normalizeCompareName).filter(Boolean));
+  const policies = policyRows.results ?? [];
+  const agents = await findAgents(db, new Set(policies.flatMap((row) => [...normalizedNamesOf(row)])));
+  const buildingsByNorm = new Map<string, number>();
+  for (const agent of agents) {
+    const key = normalizeCompareName(agent.display_name);
+    buildingsByNorm.set(key, (buildingsByNorm.get(key) ?? 0) + agent.buildings_count);
+  }
+
+  const managers: ManagerSummary[] = policies.map((row) => {
     let portalCount = 0;
-    for (const norm of distinctNormNames) {
+    let buildingsCount = 0;
+    for (const norm of normalizedNamesOf(row)) {
       portalCount += countsByNorm.get(norm) ?? 0;
+      buildingsCount += buildingsByNorm.get(norm) ?? 0;
     }
-    return { ...policy, portalCount };
+    return { ...mapApplicationPolicyRow(row), portalCount, buildingsCount };
   });
 
   return jsonResponse({ total: managers.length, managers }, { omitBody });
@@ -51,10 +59,9 @@ export async function handleManagerDetail(slug: string, db: D1Database, omitBody
   }
 
   const manager = mapApplicationPolicyRow(matchedPolicy);
-  const aliases = parseJsonStringArray(nullableString(matchedPolicy.aliases_json));
-  const targetNormNames = new Set([manager.entityName, ...aliases].map(normalizeCompareName).filter(Boolean));
+  const targetNormNames = normalizedNamesOf(matchedPolicy);
 
-  const [portalRows, agentRows] = await Promise.all([
+  const [portalRows, agents] = await Promise.all([
     db
       .prepare(
         `SELECT b.bbl, b.borough, b.address, b.latitude, b.longitude, b.units_res, p.portal_url, p.firm_name
@@ -64,17 +71,11 @@ export async function handleManagerDetail(slug: string, db: D1Database, omitBody
          ORDER BY b.units_res DESC`,
       )
       .all<Record<string, unknown>>(),
-    db
-      .prepare("SELECT entity_id, display_name FROM entities WHERE entity_kind = 'agent'")
-      .all<{ entity_id: string; display_name: string }>(),
+    findAgents(db, targetNormNames),
   ]);
   const matchingPortals = (portalRows.results ?? []).filter((row) =>
     targetNormNames.has(normalizeCompareName(nullableString(row.firm_name))),
   );
-  // One firm is registered under a few spellings. Their ids go in as JSON because D1 allows only 100 bound values.
-  const agentIds = (agentRows.results ?? [])
-    .filter((row) => targetNormNames.has(normalizeCompareName(row.display_name)))
-    .map((row) => row.entity_id);
   const entityRows = await db
     .prepare(
       `SELECT DISTINCT b.bbl, b.borough, b.address, b.latitude, b.longitude, b.units_res, NULL AS portal_url
@@ -83,7 +84,7 @@ export async function handleManagerDetail(slug: string, db: D1Database, omitBody
        WHERE be.entity_id IN (SELECT value FROM json_each(?))
        ORDER BY b.units_res DESC`,
     )
-    .bind(JSON.stringify(agentIds))
+    .bind(JSON.stringify(agents.map((agent) => agent.entity_id)))
     .all<Record<string, unknown>>();
 
   // Portal rows must precede entity rows so a known portalUrl takes precedence over NULL.

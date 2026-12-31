@@ -242,6 +242,7 @@ describe("D1 REST API endpoints (/api/*)", () => {
     if (data.mode === "buildings") {
       expect(data.buildings.map((b) => b.bbl)).toEqual(["1010007501"]);
     }
+    expect(data.summary.voucherFiscalYear).toBe(2026);
 
     const byLine = await fetchJson<BuildingSearchResponse>("/api/buildings?transitLine=C&maxWalkMin=10&zoom=15");
     if (byLine.data.mode === "buildings") {
@@ -301,7 +302,10 @@ describe("D1 REST API endpoints (/api/*)", () => {
   });
 
   it("returns only direct-leasing managers on /api/managers and portfolio buildings on /api/managers/:slug", async () => {
-    const list = await fetchJson<{ total: number; managers: Array<{ slug: string }> }>("/api/managers");
+    type ManagerList = { total: number; managers: Array<{ slug: string; buildingsCount: number }> };
+    const list = await fetchJson<ManagerList>("/api/managers");
+    // City records spell the firm "TF Cornerstone Inc."
+    expect(list.data.managers[0]?.buildingsCount).toBe(18);
     expect(list.status).toBe(200);
     expect(list.data.managers.map((m) => m.slug)).toEqual(["tf-cornerstone"]);
 
@@ -309,6 +313,14 @@ describe("D1 REST API endpoints (/api/*)", () => {
     expect(detail.status).toBe(200);
     expect(detail.data.manager.accessibilityUrl).toBe("https://tfc.com/accessibility");
     expect(detail.data.buildings.map((b) => b.bbl)).toEqual(["1010007501"]);
+  });
+
+  it("finds a direct-leasing firm's buildings under the spelling of city records", async () => {
+    // Without its own leasing page, the building is known only by its agent, "TF Cornerstone Inc."
+    sqlite.exec("UPDATE building_leasing_portals SET bbl = '9999999999' WHERE bbl = '1010007501'");
+    const { data } = await fetchJson<BuildingSearchResponse>("/api/buildings?directLeasing=true");
+    sqlite.exec("UPDATE building_leasing_portals SET bbl = '1010007501' WHERE bbl = '9999999999'");
+    expect(data.mode === "buildings" && data.buildings.map((b) => b.bbl)).toEqual(["1010007501"]);
   });
 
   it("returns only open lotteries/re-rentals (including null BBL) on /api/affordable and excludes HPD production", async () => {
@@ -324,13 +336,13 @@ describe("D1 REST API endpoints (/api/*)", () => {
     const { data } = await fetchJson<BuildingSearchResponse>("/api/buildings?ownerTier=single-building,small&zoom=15");
     if (data.mode !== "buildings") throw new Error("Expected buildings at zoom 15");
     expect(data.buildings.map((building) => building.bbl).sort()).toEqual(["3020000010", "5040000099"]);
-    expect(data.summary).toEqual({ rentStabilized: 1, withListings: 0, withContact: 0 });
+    expect(data.summary).toEqual({ rentStabilized: 1, withListings: 0, withContact: 0, voucherFiscalYear: null });
   });
 
   it("counts zero, not null, when no building passes", async () => {
     const { data } = await fetchJson<BuildingSearchResponse>("/api/buildings?minFloors=900");
     expect(data.total).toBe(0);
-    expect(data.summary).toEqual({ rentStabilized: 0, withListings: 0, withContact: 0 });
+    expect(data.summary).toEqual({ rentStabilized: 0, withListings: 0, withContact: 0, voucherFiscalYear: null });
   });
 
   it("puts each home in one opening window, counted from today", async () => {
@@ -373,6 +385,10 @@ describe("D1 REST API endpoints (/api/*)", () => {
       latitude: 40.7185,
     });
     expect((await fetchJson<AffordableResponse>("/api/affordable?beds=3&borough=Brooklyn")).data.total).toBe(0);
+    sqlite.exec("UPDATE affordable_pathways SET income_min = 40000, income_max = 90000 WHERE pathway_id = 'hdc_facts'");
+    const totalFor = async (income: number) =>
+      (await fetchJson<AffordableResponse>(`/api/affordable?borough=Brooklyn&income=${income}`)).data.total;
+    expect([await totalFor(39_999), await totalFor(40_000), await totalFor(90_001)]).toEqual([0, 1, 0]);
     sqlite.exec("DELETE FROM affordable_pathways WHERE pathway_id = 'hdc_facts'");
   });
 
