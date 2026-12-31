@@ -1,9 +1,11 @@
 /**
  * Refreshes `building_record` for every building: open HPD violations, heat complaints and bedbug reports.
+ * The violation rates of the managing agents follow from these counts, so the run refreshes them too.
  * It must write the same values as `scripts/ingest/ingest_building_record.mjs`, which filled the table.
  *
  * A run reads the whole city with one request per dataset, and handles the rows while they arrive.
  */
+import { refreshManagerViolationRates } from "./manager-violation-rates";
 import {
   BOROUGH_BY_CODE,
   buildSocrataUrl,
@@ -394,7 +396,10 @@ export const runHpdBuildingRecord: PipelineHandler = async (ctx) => {
   if (buildings.length === 0) throw new Error("The buildings table is empty");
   const findings = await fetchCityFindings(ctx.fetchImpl, createBblFinder(buildings), checkedOn);
   await assertNoSharpDrop(ctx.db, findings);
-  if (!ctx.dryRun) await writeRecords(ctx.db, buildings, findings, checkedOn);
+  if (!ctx.dryRun) {
+    await writeRecords(ctx.db, buildings, findings, checkedOn);
+    await refreshManagerViolationRates(ctx.db, checkedOn);
+  }
 
   const registeredCount = buildings.filter((building) => building.isRegistered).length;
   return {

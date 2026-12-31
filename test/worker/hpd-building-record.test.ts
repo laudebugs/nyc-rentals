@@ -1,7 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
 // @ts-expect-error The importer is plain JavaScript without type declarations.
-import { aggregateBuildingRecords } from "../../scripts/ingest/ingest_building_record.mjs";
+import * as importer from "../../scripts/ingest/ingest_building_record.mjs";
 import { runPipelineById } from "../../src/worker/ingest/runner";
 import { type CityDatasetId, type CityRow, createFakeCityFetch } from "./fake-city-data";
 import { createMigratedDb, createSqliteD1Adapter } from "./sqlite-d1";
@@ -98,6 +98,18 @@ function runPipeline(
   });
 }
 
+function addEntities(links: { entity_id: string; bbl: string; role: string }[]) {
+  const insertEntity = db.prepare(
+    `INSERT OR IGNORE INTO entities (entity_id, entity_kind, display_name, portfolio_tier, retrieved_on)
+     VALUES (?1, ?2, ?1, 'small', '${TODAY}')`,
+  );
+  const insertLink = db.prepare("INSERT INTO building_entities (entity_id, bbl, role) VALUES (?, ?, ?)");
+  for (const { entity_id, bbl, role } of links) {
+    insertEntity.run(entity_id, role);
+    insertLink.run(entity_id, bbl, role);
+  }
+}
+
 /** The same answer, seven bytes at a time. */
 async function inPieces(response: Response): Promise<Response> {
   const bytes = new Uint8Array(await response.arrayBuffer());
@@ -165,7 +177,7 @@ describe("daily HPD building record", () => {
 
     expect(run).toMatchObject({ status: "succeeded", errorMessage: null });
     expect(readRecords()).toEqual(
-      aggregateBuildingRecords(buildings, { violations, complaints, bedbugs, checkedAt: TODAY }),
+      importer.aggregateBuildingRecords(buildings, { violations, complaints, bedbugs, checkedAt: TODAY }),
     );
     expect(readRecord(BBL)).toMatchObject({
       open_violations_total: 4,
@@ -174,6 +186,58 @@ describe("daily HPD building record", () => {
       bedbug_filing_year: 2026,
     });
     expect(readRecord("3011770007")).toMatchObject({ open_violations_total: 1, heat_complaints_12m: 1 });
+  });
+
+  it("gives each managing agent the same violation rate as the importer", async () => {
+    const buildings = [
+      { ...registered("1000010001", "100"), units_res: 7 },
+      { ...registered("1000010002", "101"), units_res: 4 },
+      { ...registered("1000010003", "102"), units_res: 0 },
+      { ...unregistered("5000010001"), units_res: 50 },
+    ];
+    addBuildings(buildings);
+    for (const { bbl, units_res } of buildings) {
+      db.prepare("UPDATE buildings SET units_res = ? WHERE bbl = ?").run(units_res, bbl);
+    }
+    const links = [
+      { entity_id: "two-buildings", bbl: "1000010001", role: "agent" },
+      { entity_id: "two-buildings", bbl: "1000010002", role: "agent" },
+      { entity_id: "part-unregistered", bbl: "1000010001", role: "agent" },
+      { entity_id: "part-unregistered", bbl: "5000010001", role: "agent" },
+      { entity_id: "no-known-homes", bbl: "1000010003", role: "agent" },
+      { entity_id: "only-unregistered", bbl: "5000010001", role: "agent" },
+      { entity_id: "owner", bbl: "1000010001", role: "owner" },
+    ];
+    addEntities(links);
+    // Rows of an earlier run: one to update, and one of a manager who has no registered building any more.
+    db.exec(`INSERT INTO entity_violation_rates (entity_id, open_violations_total, computed_at)
+             VALUES ('two-buildings', 99, '2026-12-01'), ('only-unregistered', 99, '2026-12-01')`);
+    const violations = [
+      violation({ buildingid: "100", class: "C" }),
+      violation({ buildingid: "100", class: "A" }),
+      violation({ buildingid: "101", class: "B" }),
+      violation({ buildingid: "102", class: "C" }),
+    ];
+
+    await runPipeline({ "wvxf-dwi5": violations });
+
+    const recordsByBbl = new Map(readRecords().map((record) => [record.bbl, record]));
+    const expected: { entity_id: string }[] = importer.computeManagerViolationRates(
+      links,
+      new Map(buildings.map((building) => [building.bbl, building])),
+      recordsByBbl,
+      TODAY,
+    );
+    const rates = db
+      .prepare("SELECT * FROM entity_violation_rates ORDER BY entity_id")
+      .all()
+      .map((row) => ({ ...row }));
+    expect(rates).toEqual(expected.sort((a, b) => a.entity_id.localeCompare(b.entity_id)));
+    expect(rates.map((rate) => [rate.entity_id, rate.open_violations_per_100_units])).toEqual([
+      ["no-known-homes", null],
+      ["part-unregistered", 28.57],
+      ["two-buildings", 27.27],
+    ]);
   });
 
   it("counts a heat complaint once, and leaves out other kinds of complaint", async () => {
@@ -354,9 +418,11 @@ describe("daily HPD building record", () => {
 
   it("writes nothing in a dry run", async () => {
     addBuildings([registered(BBL, HPD_ID), unregistered("5000010001")]);
+    addEntities([{ entity_id: "manager", bbl: BBL, role: "agent" }]);
     const run = await runPipeline({ "wvxf-dwi5": [violation({})] }, { dryRun: true });
     expect(run).toMatchObject({ status: "dry_run", recordsFetched: 1 + ROWS_OF_OTHERS, recordsUpserted: 2 });
     expect(readRecords()).toEqual([]);
+    expect(db.prepare("SELECT COUNT(*) AS count FROM entity_violation_rates").get()).toEqual({ count: 0 });
   });
 
   it("covers every building in one run, across several writes", async () => {
