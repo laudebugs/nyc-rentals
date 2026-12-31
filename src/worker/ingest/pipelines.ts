@@ -2,6 +2,7 @@ import { SPATIAL_BUCKET_SCALE } from "../api/query-helpers";
 import { runBuildingSignals } from "./building-signals";
 import { runHousingAnywhereNyc } from "./housinganywhere";
 import { runHpdBuildingRecord } from "./hpd-building-record";
+import { runHpdOfficialLists } from "./hpd-official-lists";
 import { type NoticeOpening, readNoticeOpening } from "./nychdc-notice";
 import { runAvalonBay, runRelatedRentals, runRockrose, runStonehengeNyc, runUdr } from "./operators";
 import {
@@ -17,6 +18,8 @@ import {
   stableId,
   toFiniteNumber,
 } from "./pipeline-helpers";
+import { runTelegramRerentalAlert } from "./telegram";
+import { runTelegramAptForRentNy, runTelegramBrokerIrina } from "./telegram-brokers";
 
 const NYCHDC_RERENTALS_URL = "https://www.nychdc.com/find-re-rentals";
 const NYCHDC_RERENTALS_API_URL = "https://www.nychdc.com/api/re-rentals";
@@ -610,4 +613,8 @@ export const PIPELINE_HANDLERS: Record<string, PipelineHandler> = {
   "related-rentals": runRelatedRentals,
   "stonehenge-nyc": runStonehengeNyc,
   udr: runUdr,
+  "telegram-rerentalalert": runTelegramRerentalAlert,
+  "telegram-brokeririna": runTelegramBrokerIrina,
+  "telegram-aptforrentny": runTelegramAptForRentNy,
+  "hpd-official-lists": runHpdOfficialLists,
 };
