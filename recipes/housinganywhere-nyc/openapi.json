@@ -1,0 +1,92 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "HousingAnywhere NYC Typesense Search API (Observed)",
+    "version": "1.0.0",
+    "description": "Public read-only Typesense multi_search endpoint backing https://housinganywhere.com/s/New-York--United-States (via __PRELOADED_CONFIG__.typesense)."
+  },
+  "servers": [
+    {
+      "url": "https://typesense.hainternal.dev"
+    }
+  ],
+  "paths": {
+    "/multi_search": {
+      "post": {
+        "operationId": "searchHousingAnywhereNyc",
+        "summary": "Query grouped NYC rental listings from HousingAnywhere's Typesense index",
+        "parameters": [
+          {
+            "name": "use_cache",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "boolean", "default": true }
+          },
+          {
+            "name": "X-TYPESENSE-API-KEY",
+            "in": "header",
+            "required": true,
+            "description": "Public read-only search key extracted at runtime from window.__PRELOADED_CONFIG__.typesense.apiKey",
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "text/plain": {
+              "schema": {
+                "type": "object",
+                "required": ["searches"],
+                "properties": {
+                  "searches": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": ["collection", "q", "page", "per_page"],
+                      "properties": {
+                        "collection": { "type": "string" },
+                        "q": { "type": "string" },
+                        "page": { "type": "integer", "minimum": 1 },
+                        "per_page": { "type": "integer", "minimum": 1, "maximum": 250 },
+                        "filter_by": { "type": "string" },
+                        "group_by": { "type": "string" },
+                        "group_limit": { "type": "integer" },
+                        "sort_by": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Typesense multi_search results array with grouped_hits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "found": { "type": "integer" },
+                          "found_docs": { "type": "integer" },
+                          "page": { "type": "integer" },
+                          "grouped_hits": { "type": "array", "items": { "type": "object" } }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

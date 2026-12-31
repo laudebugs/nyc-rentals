@@ -1,4 +1,5 @@
 import { SPATIAL_BUCKET_SCALE } from "../api/query-helpers";
+import { runHousingAnywhereNyc } from "./housinganywhere";
 import { runHpdBuildingRecord } from "./hpd-building-record";
 import {
   BOROUGH_BY_CODE,
@@ -448,4 +449,5 @@ export const PIPELINE_HANDLERS: Record<string, PipelineHandler> = {
   "citibike-stations": runCitibikeStations,
   "hpd-building-record": runHpdBuildingRecord,
   "acris-recent-deeds": runAcrisRecentDeeds,
+  "housinganywhere-nyc": runHousingAnywhereNyc,
 };

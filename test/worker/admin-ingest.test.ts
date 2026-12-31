@@ -257,6 +257,71 @@ function createMockUpstreamFetch(options: { failAcris?: boolean } = {}): typeof 
     }
     if (options.failAcris && url.includes("bnx9-e6tj.json")) return new Response("Upstream 503", { status: 503 });
     if (url.startsWith("https://data.cityofnewyork.us/")) return cityFetch(input);
+    if (url.includes("housinganywhere.com/s/New-York--United-States")) {
+      const html = `<html><script>window.__PRELOADED_CONFIG__ = {"typesense":{"host":"https://typesense.hainternal.dev","collection":"prod_listings","apiKey":"mock-public-key"}};</script></html>`;
+      return new Response(html, { status: 200, headers: { "content-type": "text/html" } });
+    }
+    if (url.includes("typesense.hainternal.dev/multi_search")) {
+      return new Response(
+        JSON.stringify({
+          results: [
+            {
+              found: 2,
+              page: 1,
+              grouped_hits: [
+                {
+                  hits: [
+                    {
+                      document: {
+                        internalID: 2123643,
+                        propertyType: "APARTMENT",
+                        unitTypePath: "/room/ut1457726/us/Brooklyn/central-ave",
+                        street: "Central Ave",
+                        neighborhood: "Bushwick",
+                        city: "Brooklyn",
+                        utilities: "I",
+                        pricingValues: { flat: 1569, monthly: { "m-01": 1595 } },
+                        bookableDateFromStart: "0001-01-01T00:00:00Z",
+                        minimumStayMonths: 3,
+                        facility_bedroom_count: "1",
+                        facility_total_size: "650",
+                        advertiserFirstName: "Leo",
+                        landlordType: "rental-company",
+                        successfulMoveInsCount: 2,
+                      },
+                    },
+                  ],
+                },
+                {
+                  hits: [
+                    {
+                      document: {
+                        internalID: 2459619,
+                        propertyType: "STUDIO",
+                        unitTypePath: "/room/ut1760569/us/New-York-City/gold-street",
+                        street: "Gold Street",
+                        neighborhood: "Financial District",
+                        city: "New York City",
+                        utilities: "E",
+                        pricingValues: { flat: null, monthly: { "m-02": 2650, "m-03": 2790 } },
+                        bookableDateFromStart: "2027-02-01T00:00:00Z",
+                        minimumStayMonths: 6,
+                        facility_bedroom_count: "0",
+                        facility_total_size: "89825",
+                        advertiserFirstName: "Maya",
+                        landlordType: "private-landlord",
+                        successfulMoveInsCount: 0,
+                      },
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }
     return new Response("Not mocked", { status: 404 });
   };
 }
@@ -310,7 +375,7 @@ describe("Ingestion runner & /api/admin endpoints", () => {
       fetchImpl: createMockUpstreamFetch(),
       nowMs,
     });
-    expect(runs).toHaveLength(5);
+    expect(runs).toHaveLength(6);
     expect(runs.every((r) => r.status === "succeeded")).toBe(true);
 
     // 1. NYCHDC re-rentals (must set open_now = 1 so /api/affordable surfaces them)
@@ -373,7 +438,47 @@ describe("Ingestion runner & /api/admin endpoints", () => {
       .get() as { cursor_json: string };
     expect(JSON.parse(acrisCursor.cursor_json)).toEqual({ sinceTimestamp: "2026-12-15T10:30:00.000" });
 
-    // Running Cron 1 hour later must skip all 5 pipelines (next_due_at > now)
+    // 6. HousingAnywhere NYC (USD pricing, forward-dated availability, bogus sqft dropped)
+    const haImmediate = db
+      .prepare(
+        "SELECT borough, rent, beds, sqft, available_date, available_immediate, lister_role, availability_tier FROM listings WHERE listing_key = 'housinganywhere:2123643'",
+      )
+      .get() as Record<string, unknown>;
+    expect(haImmediate).toEqual({
+      borough: "Brooklyn",
+      rent: 1569,
+      beds: 1,
+      sqft: 650,
+      available_date: null,
+      available_immediate: 1,
+      lister_role: "manager",
+      availability_tier: "verified",
+    });
+    const haFuture = db
+      .prepare(
+        "SELECT borough, rent, beds, sqft, available_date, available_immediate, lister_role, availability_tier FROM listings WHERE listing_key = 'housinganywhere:2459619'",
+      )
+      .get() as Record<string, unknown>;
+    expect(haFuture).toEqual({
+      borough: "Manhattan",
+      rent: 2650,
+      beds: 0,
+      sqft: null,
+      available_date: "2027-02-01",
+      available_immediate: 0,
+      lister_role: "owner",
+      availability_tier: "claimed",
+    });
+    const haCursor = db
+      .prepare("SELECT cursor_json FROM ingestion_pipelines WHERE pipeline_id = 'housinganywhere-nyc'")
+      .get() as { cursor_json: string };
+    expect(JSON.parse(haCursor.cursor_json)).toEqual({ page: 1, totalFound: 2, totalPages: 1 });
+    const haSource = db
+      .prepare("SELECT record_count FROM data_sources WHERE source_id = 'pipeline:housinganywhere-nyc'")
+      .get() as { record_count: number };
+    expect(haSource.record_count).toBe(2);
+
+    // Running Cron 1 hour later must skip all 6 pipelines (next_due_at > now)
     const secondTick = await runDuePipelines(env.DB as D1Database, {
       fetchImpl: createMockUpstreamFetch(),
       nowMs: nowMs + 60 * 60 * 1000,
@@ -386,27 +491,27 @@ describe("Ingestion runner & /api/admin endpoints", () => {
       fetchImpl: createMockUpstreamFetch({ failAcris: true }),
       nowMs: Date.parse("2026-12-31T07:00:00Z"),
     });
-    expect(runs).toHaveLength(5);
+    expect(runs).toHaveLength(6);
     const failed = runs.filter((r) => r.status === "failed");
     const succeeded = runs.filter((r) => r.status === "succeeded");
     expect(failed.map((r) => r.pipelineId)).toEqual(["acris-recent-deeds"]);
-    expect(succeeded).toHaveLength(4);
+    expect(succeeded).toHaveLength(5);
 
     // GET /api/admin/overview
     const overviewReq = new Request("http://localhost:3000/api/admin/overview");
     const overviewRes = await handleAdminRoute(overviewReq, env);
     expect(overviewRes.status).toBe(200);
     const overview = (await overviewRes.json()) as AdminOverviewResponse;
-    expect(overview.summary.totalPipelines).toBe(5);
+    expect(overview.summary.totalPipelines).toBe(6);
     expect(overview.summary.failingPipelines).toBe(1);
-    expect(overview.sources.length).toBeGreaterThanOrEqual(4);
+    expect(overview.sources.length).toBeGreaterThanOrEqual(5);
 
     // GET /api/admin/pipelines
     const pipelinesReq = new Request("http://localhost:3000/api/admin/pipelines");
     const pipelinesRes = await handleAdminRoute(pipelinesReq, env);
     expect(pipelinesRes.status).toBe(200);
     const pipelinesBody = (await pipelinesRes.json()) as { pipelines: IngestionPipelineItem[] };
-    expect(pipelinesBody.pipelines).toHaveLength(5);
+    expect(pipelinesBody.pipelines).toHaveLength(6);
 
     // GET /api/admin/runs?pipeline_id=acris-recent-deeds&status=failed
     const runsReq = new Request(
@@ -436,5 +541,19 @@ describe("Ingestion runner & /api/admin endpoints", () => {
     expect(toggleRes.status).toBe(200);
     const toggled = (await toggleRes.json()) as { pipeline: IngestionPipelineItem };
     expect(toggled.pipeline.enabled).toBe(false);
+
+    // Missing __PRELOADED_CONFIG__ in HousingAnywhere bootstrap fails cleanly with 502 and stores error_message
+    const badHaReq = new Request("http://localhost:3000/api/admin/pipelines/housinganywhere-nyc/run", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ dryRun: false }),
+    });
+    const badHaRes = await handleAdminRoute(badHaReq, env, {
+      fetchImpl: async () => new Response("<html>No config</html>", { status: 200 }),
+    });
+    expect(badHaRes.status).toBe(502);
+    const badHaBody = (await badHaRes.json()) as { run: IngestionRunItem };
+    expect(badHaBody.run.status).toBe("failed");
+    expect(badHaBody.run.errorMessage).toContain("__PRELOADED_CONFIG__");
   });
 });
