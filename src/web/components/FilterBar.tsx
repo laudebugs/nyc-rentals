@@ -87,12 +87,15 @@ function MainFields({ search, onChange }: FieldsProps) {
     <>
       <BoroughFilter value={search.borough} onChange={(borough) => onChange({ borough })} />
       <BedsFilter value={search.beds} onChange={(beds) => onChange({ beds })} />
-      <Chips
-        label="Who owns it"
-        choices={OWNER_CHOICES}
-        values={readList(search.owners)}
-        onChange={(owners) => onChange({ owners: writeList(owners) })}
-      />
+      <div className="explained-chips">
+        <Chips
+          label="Who owns it"
+          choices={OWNER_CHOICES}
+          values={readList(search.owners)}
+          onChange={(owners) => onChange({ owners: writeList(owners) })}
+        />
+        <TermNote about="Who owns it" terms={Object.values(SIZE_TERMS)} />
+      </div>
     </>
   );
 }

@@ -9,6 +9,8 @@ export function useKeepOnScreen(ref: RefObject<HTMLElement | null>) {
     if (!panel) return;
     const { left, right } = panel.getBoundingClientRect();
     const past = right - (document.documentElement.clientWidth - SPACE_AT_EDGE_PX);
-    if (past > 0) panel.style.translate = `${-Math.min(past, left - SPACE_AT_EDGE_PX)}px`;
+    // On a phone a panel fills the width, so there is no room to move it.
+    const move = Math.min(past, left - SPACE_AT_EDGE_PX);
+    if (move > 0) panel.style.translate = `${-move}px`;
   }, [ref]);
 }

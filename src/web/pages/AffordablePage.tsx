@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "../../components/Button";
 import { Chips } from "../../components/Chips";
 import { Link } from "../../components/Link";
@@ -231,12 +231,17 @@ export function AffordablePage({ search, onChange, onClear }: AffordablePageProp
   const { here } = hereState;
   const [isMapLarge, setIsMapLarge] = useState(false);
   const rows = useMemo(() => sortByDistance(data?.opportunities ?? [], here), [data, here]);
+  const listRef = useRef<HTMLDivElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new place puts other buildings first.
+  useEffect(() => {
+    listRef.current?.scrollTo({ top: 0 });
+  }, [here]);
   const [chosenId, setChosenId] = useState<string>();
   const pins = useMemo(
     () =>
       placePins(data?.opportunities ?? [], hasRoomForRents, (id) => {
         setChosenId(id);
-        document.getElementById(id)?.scrollIntoView({ block: "center" });
+        document.getElementById(id)?.scrollIntoView({ block: "start" });
       }),
     [data, hasRoomForRents],
   );
@@ -259,7 +264,7 @@ export function AffordablePage({ search, onChange, onClear }: AffordablePageProp
       </p>
       <AffordableFilters key={clearCount} search={search} onChange={change} hereState={hereState} />
       <div className="page-split" data-map={isMapLarge ? "large" : undefined}>
-        <div className="affordable-list">
+        <div className="affordable-list" ref={listRef}>
           <ResultState
             isLoading={isLoading}
             hasFailed={hasFailed}
@@ -301,6 +306,9 @@ export function AffordablePage({ search, onChange, onClear }: AffordablePageProp
           <div className="map-foot">
             <Button icon={isMapLarge ? "shrink" : "expand"} onClick={() => setIsMapLarge(!isMapLarge)}>
               {isMapLarge ? "Smaller map" : "Larger map"}
+            </Button>
+            <Button className="to-filters" icon="filter" onClick={() => window.scrollTo({ top: 0 })}>
+              Filters
             </Button>
             <PinKey entries={hasRoomForRents ? RENT_PINS : DOT_PINS} />
             {unplaced > 0 && (

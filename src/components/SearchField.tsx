@@ -20,6 +20,7 @@ interface SearchFieldProps<Value> {
   /** Leaves the label to screen readers, where the placeholder says the same. */
   isLabelHidden?: boolean;
   frameClass?: string;
+  onBlur?: () => void;
 }
 
 /** Finds an address or a manager by typing part of it. */
@@ -35,6 +36,7 @@ export function SearchField<Value>({
   icon,
   isLabelHidden = false,
   frameClass,
+  onBlur,
 }: SearchFieldProps<Value>) {
   const id = useId();
   const hasEnoughLetters = words.trim().length >= fewestLetters;
@@ -72,7 +74,10 @@ export function SearchField<Value>({
           onKeyDown={(event) => {
             if (isSearching || event.key !== "Escape") listbox.handleListKey(event);
           }}
-          onBlur={listbox.close}
+          onBlur={() => {
+            listbox.close();
+            onBlur?.();
+          }}
         />
         <span className="sr" role="status">
           {announcement}

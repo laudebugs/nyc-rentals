@@ -218,7 +218,7 @@ export const RENTING_TERMS = define({
   },
   owner: {
     label: "Listed by the owner",
-    icon: "key",
+    icon: "home-owner",
     brief: "From the owner of the home",
     definition: "The owner of the home or of the building listed it.",
   },
@@ -254,7 +254,7 @@ export const SIZE_TERMS = define({
   },
   mid: {
     label: "Mid-size owners",
-    icon: "building",
+    icon: "row-homes",
     brief: "6 to 20 buildings",
     definition: "The owner’s name is on 6 to 20 buildings in the city’s records.",
   },

@@ -24,10 +24,11 @@ import {
 import { otherStreets } from "../building/inquiry";
 import { formatAddress, formatCapitals } from "../lib/address";
 import { countOf } from "../lib/count";
+import { todayInNewYork } from "../lib/today";
 import { useJson } from "../lib/useJson";
 import { TermNote } from "../terms/TermNote";
 import { TermTag } from "../terms/TermTag";
-import { OWNERSHIP_TERMS, type Term } from "../terms/terms";
+import { OWNERSHIP_TERMS, RENTING_TERMS, type Term } from "../terms/terms";
 import { BuildingContact } from "./BuildingContact";
 import { BuildingHomes } from "./BuildingHomes";
 import { BuildingRents } from "./BuildingRents";
@@ -44,7 +45,7 @@ type DetailProps = { detail: BuildingDetailResponse };
 function BuildingHead({ detail }: DetailProps) {
   const { building, freshness, applicationPolicy } = detail;
   const ownership = ownershipOf(building);
-  const terms: Term[] = [OWNERSHIP_TERMS[ownership], ...programsOf(detail)];
+  const terms: Term[] = [OWNERSHIP_TERMS[ownership], ...programsOf(detail, todayInNewYork())];
   const amenities = freshness?.amenities ?? [];
   const alsoListedAs = otherStreets(formatAddress(building.address), detail.listings);
   return (
@@ -104,7 +105,9 @@ function BeforeApplying({ detail }: DetailProps) {
     <>
       {!isPublicHousing(detail) && (
         <section className="policy-facts">
-          <SectionHead title="What they ask for" />
+          <SectionHead title="What they ask for">
+            <TermNote about="Guarantor" terms={[RENTING_TERMS.guarantor]} />
+          </SectionHead>
           <FactList facts={applicationFacts(detail)} />
           {policySource && (
             <p className="note">

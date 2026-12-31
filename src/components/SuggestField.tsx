@@ -50,7 +50,24 @@ export function SuggestField({ suggestions, onChange, onBlur, after, ...rest }: 
         after={
           <>
             {after}
-            <Icon name="down" className={isShown ? "up" : ""} />
+            {/* The keyboard opens the list from the field itself. */}
+            <button
+              type="button"
+              className="clear"
+              tabIndex={-1}
+              aria-label={`Suggestions for ${rest.label}`}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => {
+                if (isShown) {
+                  listbox.close();
+                  return;
+                }
+                boxRef.current?.querySelector("input")?.focus();
+                openWithoutHighlight();
+              }}
+            >
+              <Icon name="down" className={isShown ? "up" : ""} />
+            </button>
           </>
         }
       />

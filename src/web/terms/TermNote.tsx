@@ -35,7 +35,8 @@ function TermPanel({ about, terms }: TermNoteProps) {
   useKeepOnScreen(ref);
   const [first, ...others] = terms;
   return (
-    <div ref={ref} className="float term-panel" role="dialog" aria-label={about}>
+    // A press on the words must keep the focus in here, where Escape closes the note.
+    <div ref={ref} className="float term-panel" role="dialog" aria-label={about} tabIndex={-1}>
       <dl>
         {terms.map((term) => (
           <div key={term.label}>

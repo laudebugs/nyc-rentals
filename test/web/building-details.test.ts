@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
-import type { BuildingDetailResponse, BuildingEntityItem, BuildingListingItem } from "../../src/shared/types";
+import type {
+  AffordableOpportunityItem,
+  BuildingDetailResponse,
+  BuildingEntityItem,
+  BuildingListingItem,
+} from "../../src/shared/types";
 import { checksBeforeApplying, cityPages, recordFacts } from "../../src/web/building/checks";
 import { canBeReached, findManager, findRecipient } from "../../src/web/building/contact";
-import { applicationFacts, describeAccess, ownershipOf } from "../../src/web/building/facts";
+import { applicationFacts, describeAccess, ownershipOf, programsOf } from "../../src/web/building/facts";
 import { mailtoHref, moveInMonths, otherStreets, smsHref, writeMessage } from "../../src/web/building/inquiry";
 import {
   benchmarkSources,
@@ -15,6 +20,21 @@ import { AGENT, BENCHMARK, buildingDetail, HOME } from "./building-detail-fixtur
 
 const withAgent = (agent: Partial<BuildingEntityItem>) => buildingDetail({ entities: [{ ...AGENT, ...agent }] });
 const home = (details: Partial<BuildingListingItem>): BuildingListingItem => ({ ...HOME, ...details });
+
+describe("programsOf", () => {
+  const labelsWith = (lottery: Partial<AffordableOpportunityItem>) => {
+    const pathway = { pathwayKind: "open-lottery", openNow: true, lotteryEndDate: null, ...lottery };
+    const detail = buildingDetail({ affordablePathways: [pathway as AffordableOpportunityItem] });
+    return programsOf(detail, "2026-12-31").map(({ label }) => label);
+  };
+
+  it("tags a building whose lottery is open, up to and on its last day", () => {
+    expect(labelsWith({})).toContain("Open lottery");
+    expect(labelsWith({ lotteryEndDate: "2026-12-31" })).toContain("Open lottery");
+    expect(labelsWith({ lotteryEndDate: "2026-12-30" })).not.toContain("Open lottery");
+    expect(labelsWith({ openNow: false })).not.toContain("Open lottery");
+  });
+});
 
 describe("findRecipient", () => {
   it("sends a question about another company's listing to that company, never to the manager", () => {
