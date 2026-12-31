@@ -197,6 +197,13 @@ describe("rents", () => {
     const words = benchmarkSources(benchmarks, "Manhattan").map((source) => source.words);
     expect(words[0]).toContain("Middle asking rent in Manhattan, November 2026, from StreetEasy");
     expect(words[1]).toContain("ZIP code 10038, 2026");
-    expect(words[2]).toContain("2024 census survey. That covers homes of all sizes and long-term tenants");
+    expect(words[2]).toContain("around this building (its census tract): $2,350, from the 2024 census");
+    expect(words[2]).toContain("homes of all sizes and long-term tenants");
+  });
+
+  it("says that a rent paid at the top of the survey's scale is a lower limit", () => {
+    const paid = { ...BENCHMARK, rentAll: 3501, fiscalYear: 2024 };
+    const benchmarks = { streetEasyAsking: null, hudZipSafmr: null, acsRentPaid: paid };
+    expect(benchmarkSources(benchmarks, "Manhattan")[0]?.words).toContain("(its census tract): more than $3,500, from");
   });
 });

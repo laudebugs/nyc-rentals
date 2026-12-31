@@ -5,7 +5,7 @@
 - **Baseline:** `main` at `8ed963a`, inspected 2026-12-31
 - **Asked for by:** Laurence
 - **Builds on:** [hosted-map.md](../guides/hosted-map.md), research corpus in `~/git/research/nyc-rentals` (synced 2026-12-31), `recipes/nychdc-rerentals/` (2026-12-31)
-- **Todos:** `R1`, `R2`, `R2b`, `R2c`, `R3`, `R4`, `R5`, `R6`, `R7a`, `R7b`, `R8`, `R9`, `R9a`, `R9b`; `make todos PLAN=nyc-rentals-app` prints their state
+- **Todos:** `R1`, `R2`, `R2b`, `R2c`, `R2d`, `R3`, `R4`, `R5`, `R6`, `R7a`, `R7b`, `R8`, `R9`, `R9a`, `R9b`; `make todos PLAN=nyc-rentals-app` prints their state
 
 ## 1. Goal
 
@@ -73,6 +73,7 @@ Hard-to-reverse decisions receive an ADR (architecture decision record) in `docs
 | `R2b` | Build declarative site-recipe runner (`recipes/nychdc-rerentals/`), direct-leasing & application-policy tables, HPD affordable/Mitchell-Lama/PQL pathways, amenities, and ACRIS/DPS freshness | `R2` | M |
 | `R3` | Ingest full NYC transit layers (Subway, Bus, LIRR/Metro-North/PATH/SIR, Ferry, Citi Bike) and rent benchmarks (ACS rent paid, StreetEasy medians + YoY trends, HUD FMR) | `R2b` | M |
 | `R2c` | Ingest the building record: open violations, heat and hot water complaints, and bedbug reports | `R3` | M |
+| `R2d` | Fill three gaps in the building data: placeholder owners, census tracts, and the empty building record | `R2c`, `R3`, `R7a` | M |
 | `R4` | Stand up self-hosted R2 + PMTiles + MapLibre map stack (`/map/*`, styles, transit overlays, `MAP` binding) per `hosted-map.md` | `R1`, `R3` | M |
 | `R5` | Implement D1 REST API (`/api/buildings`, `/api/buildings/:bbl`, `/api/managers/:slug`, `/api/affordable`, `/api/listings/area`, `/api/transit`, `/api/meta`) with full filter support | `R2b`, `R2c`, `R3` | M |
 | `R6` | Build interactive Map + Building Explorer UI (split map/list, transit mode toggles, Rent Direct / Affordable / owner-scale filters, Management Company map view, list fallback) | `R4`, `R5` | M |
