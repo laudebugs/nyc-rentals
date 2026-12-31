@@ -58,9 +58,6 @@ export function createFakeCityFetch(rowsByDataset: Partial<Record<CityDatasetId,
     const datasetId = url.pathname.match(/^\/resource\/(.+)\.json$/)?.[1];
     if (!isCityDatasetId(datasetId)) return new Response("Not found", { status: 404 });
 
-    // SQLite accepts an empty list, but Socrata does not.
-    if (url.searchParams.get("$where")?.includes("in()")) return new Response("Empty list", { status: 400 });
-
     const clause = (keyword: string, parameter: string) => {
       const value = url.searchParams.get(parameter);
       return value ? ` ${keyword} ${value}` : "";
@@ -71,7 +68,8 @@ export function createFakeCityFetch(rowsByDataset: Partial<Record<CityDatasetId,
       clause("GROUP BY", "$group") +
       // ":id" is Socrata's name for the row ID.
       clause("ORDER BY", "$order").replace(":id", "rowid") +
-      ` LIMIT ${url.searchParams.get("$limit") ?? "1000"}`;
+      ` LIMIT ${url.searchParams.get("$limit") ?? "1000"}` +
+      ` OFFSET ${url.searchParams.get("$offset") ?? "0"}`;
     try {
       return Response.json(city.prepare(sql).all().map(toSocrataJson));
     } catch (error) {

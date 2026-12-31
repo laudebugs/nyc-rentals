@@ -162,10 +162,10 @@ async function readJsonResponse<T>(response: Response, url: string): Promise<T> 
   }
 }
 
-export async function fetchJson<T>(fetchImpl: StandaloneFetch, url: string): Promise<T> {
+export async function fetchJson<T>(fetchImpl: StandaloneFetch, url: string, timeoutMs = FETCH_TIMEOUT_MS): Promise<T> {
   const response = await fetchImpl(url, {
     headers: buildHeaders({ accept: "application/json", "user-agent": "nyc-rentals-ingest/1.0" }),
-    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   return readJsonResponse<T>(response, url);
 }

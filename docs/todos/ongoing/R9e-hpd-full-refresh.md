@@ -1,8 +1,8 @@
-# R9d: Refresh every building's HPD record in each daily run
+# R9e: Refresh every building's HPD record in each daily run
 
 | Field | Value |
 |---|---|
-| ID | `R9d` |
+| ID | `R9e` |
 | Status | `ongoing` |
 | Plan | [hpd-full-refresh](../../plans/hpd-full-refresh.md), D1 and D2 |
 | Depends on | R9c |
