@@ -10,7 +10,7 @@
 | Branch | `feat/s2-search-engines` |
 | PR title | `feat(web): give buildings and managers pages that search can find` |
 | Size | L |
-| PR | — |
+| PR | [laudebugs/nyc-rentals#41](https://github.com/laudebugs/nyc-rentals/pull/41) |
 
 ## Goal
 
