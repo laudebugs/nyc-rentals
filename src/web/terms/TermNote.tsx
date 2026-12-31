@@ -6,7 +6,7 @@ import { usePopup } from "../../components/usePopup";
 import { type Term, termAnchor } from "./terms";
 
 interface TermNoteProps {
-  /** What the button explains, as in "What do these mean: Affordable homes?" */
+  /** Names the panel, and ends the label of the button, as in "What does this mean? Affordable homes". */
   about: string;
   terms: readonly Term[];
 }

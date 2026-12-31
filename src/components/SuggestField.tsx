@@ -13,11 +13,9 @@ interface SuggestFieldProps extends TextFieldProps {
 /** A text field with a list of likely answers. The person can always type another one. */
 export function SuggestField({ suggestions, onChange, onBlur, after, ...rest }: SuggestFieldProps) {
   const boxRef = useRef<HTMLDivElement>(null);
-  const listbox = useListbox({
-    choices: suggestions.map((text) => ({ value: text, label: text })),
-    isChosen: (text) => text === rest.value,
-    onPick: onChange,
-  });
+  const choices = suggestions.map((text) => ({ value: text, label: text }));
+  const isChosen = (text: string) => text === rest.value;
+  const listbox = useListbox({ choices, isChosen, onPick: onChange });
   useOutsidePress(boxRef, listbox.isOpen, listbox.close);
   const isShown = listbox.isOpen && suggestions.length > 0;
   /** Nothing is highlighted, so Enter keeps what the person typed. */
@@ -76,10 +74,10 @@ export function SuggestField({ suggestions, onChange, onBlur, after, ...rest }: 
           id={listbox.listId}
           ref={listbox.listRef}
           label={rest.label}
-          choices={suggestions.map((text) => ({ value: text, label: text }))}
+          choices={choices}
           activeIndex={listbox.activeIndex}
           optionId={listbox.optionId}
-          isChosen={(text) => text === rest.value}
+          isChosen={isChosen}
           onPick={listbox.pick}
         />
       )}

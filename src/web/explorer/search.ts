@@ -3,7 +3,7 @@ import { signsOf } from "../../lib/subway";
 import type { Bbox } from "../../shared/types";
 import { flag, knownValue, text, toQuery, wholeNumber, withoutBlanks } from "../lib/search-values";
 import { TRANSIT_MODES, type TransitOverlayMode } from "../map/transit";
-import { INCOME_TERMS, PROGRAM_TERMS, SIZE_TERMS, type Term } from "../terms/terms";
+import { INCOME_BAND_TERMS, PROGRAM_TERMS, SIZE_TERMS, type Term } from "../terms/terms";
 
 export const BOROUGHS = ["Manhattan", "Bronx", "Brooklyn", "Queens", "Staten Island"] as const;
 export const SUBWAY_LINES = signsOf([..."1234567ACEBDFMGJZLNQRWS", "SIR"]);
@@ -31,7 +31,6 @@ export const OPENINGS: Labels = {
   "3-6": "In 3 to 6 months",
 };
 const AFFORDABLE_KINDS = labelsOf(PROGRAM_TERMS);
-const { ami: _middle, ...INCOME_BAND_TERMS } = INCOME_TERMS;
 const INCOME_BANDS = labelsOf(INCOME_BAND_TERMS);
 
 /** The API's owner sizes behind each choice. A landlord with one building is a small one. */

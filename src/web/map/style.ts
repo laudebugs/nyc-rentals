@@ -11,7 +11,6 @@ const ATTRIBUTION =
 
 export const PARK_PATTERN = "park-dots";
 /** The first layer of labels. Transit is drawn below it. */
-const WIDE_WATER_KINDS = ["ocean", "sea", "bay", "strait"];
 export const FIRST_LABEL_LAYER = "water-labels";
 
 const GREEN_KINDS = [
@@ -20,6 +19,7 @@ const GREEN_KINDS = [
 ];
 /** Large places that people know by name. A lawn between two blocks gets the color but no dots and no edge. */
 const NAMED_GREEN_KINDS = ["park", "cemetery", "golf_course", "nature_reserve", "zoo", "forest"];
+const WIDE_WATER_KINDS = ["ocean", "sea", "bay", "strait"];
 const SAND_KINDS = ["beach", "sand"];
 const WORKS_KINDS = ["aerodrome", "runway", "railway", "industrial"];
 
