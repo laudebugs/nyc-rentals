@@ -5,6 +5,7 @@ import { type AffordableSearch, affordableAddress, readAffordableSearch } from "
 import { readPageData } from "../web/lib/read-page-data";
 import { useWriteSearch } from "../web/lib/useWriteSearch";
 import { AffordablePage } from "../web/pages/AffordablePage";
+import { WaitingPage } from "../web/pages/WaitingPage";
 import { pageHead } from "../web/seo/page-head";
 
 /** The router would otherwise read the list again each time a filter changes the address. */
@@ -15,6 +16,7 @@ export const Route = createFileRoute("/affordable")({
   // Only the list without filters. `useJson` asks for any other in the browser.
   loader: () => readPageData<AffordableResponse>(affordableAddress({})),
   staleTime: FIRST_LIST_KEPT_MS,
+  pendingComponent: () => <WaitingPage currentHref="/affordable" label="Looking for affordable buildings" />,
   head: () =>
     pageHead({
       title: "Affordable apartments open now in New York",

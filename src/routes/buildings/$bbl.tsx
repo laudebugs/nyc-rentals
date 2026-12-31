@@ -31,7 +31,6 @@ export const Route = createFileRoute("/buildings/$bbl")({
     return first && { ...first, data: withoutPrivateNames(first.data) };
   },
   head: ({ loaderData }) => (loaderData ? headOf(loaderData.data) : pageHead({ title: "Building", isPrivate: true })),
-  pendingMs: 0,
   pendingComponent: () => <WaitingPage currentHref="/" label="Looking for the building" />,
   component: BuildingRoute,
 });

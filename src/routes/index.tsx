@@ -14,12 +14,14 @@ import { WEBSITE } from "../web/seo/structured-data";
 
 export const Route = createFileRoute("/")({
   validateSearch: readExplorerSearch,
-  head: () =>
+  head: ({ match }) =>
     pageHead({
       title: "New York apartments and who runs them",
       description:
         "Search 172,000 New York apartment buildings on a map. See homes to rent, who manages each building and how to reach them, trains, rent-stabilized homes and city records.",
       path: "/",
+      // The panel names agents, and the building has a page of its own to find.
+      isPrivate: match.search.building !== undefined,
       structuredData: [WEBSITE],
     }),
   component: SearchRoute,

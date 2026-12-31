@@ -4,6 +4,7 @@ import { readPageData } from "../../web/lib/read-page-data";
 import { useWriteSearch } from "../../web/lib/useWriteSearch";
 import { type ManagersSearch, opensManager, readManagersSearch } from "../../web/managers/search";
 import { MANAGERS_ADDRESS, ManagersPage, type ManagersResponse } from "../../web/pages/ManagersPage";
+import { WaitingPage } from "../../web/pages/WaitingPage";
 import { pageHead } from "../../web/seo/page-head";
 
 /** The router would otherwise read the managers again each time a filter changes the address. */
@@ -13,6 +14,7 @@ export const Route = createFileRoute("/managers/")({
   validateSearch: readManagersSearch,
   loader: () => readPageData<ManagersResponse>(MANAGERS_ADDRESS),
   staleTime: MANAGERS_KEPT_MS,
+  pendingComponent: () => <WaitingPage currentHref="/managers" label="Looking for managers" />,
   head: () =>
     pageHead({
       title: "No-broker apartments: managers that rent direct",

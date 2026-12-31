@@ -24,7 +24,7 @@ function xmlResponse(root: "urlset" | "sitemapindex", item: "url" | "sitemap", p
 
 async function managerPaths(db: D1Database): Promise<string[]> {
   const { results } = await db
-    .prepare("SELECT entity_name FROM entity_application_policies WHERE direct_leasing = 1 ORDER BY entity_name")
+    .prepare("SELECT entity_name FROM entity_application_policies ORDER BY entity_name")
     .all<{ entity_name: string }>();
   return results.map(({ entity_name }) => `/managers/${slugifyManagerName(entity_name)}`);
 }
@@ -64,5 +64,9 @@ async function answerSitemap(pathname: string, db: D1Database): Promise<Response
 export function handleSitemapRoute(request: Request, env: { DB: D1Database }): Promise<Response> | null {
   const { pathname } = new URL(request.url);
   if (pathname !== "/sitemap.xml" && !pathname.startsWith("/sitemaps/")) return null;
-  return answerSitemap(pathname, env.DB);
+  return answerSitemap(pathname, env.DB).catch((error: unknown) => {
+    console.error(`Could not write ${pathname}`, error);
+    // A search engine keeps the last list it read, and comes back later.
+    return new Response("Try again later", { status: 503, headers: { "cache-control": "no-store" } });
+  });
 }

@@ -1,3 +1,4 @@
+import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import { handleSitemapRoute } from "../../src/worker/sitemaps";
 import { seedFixtureDatabase } from "./fixture";
@@ -23,7 +24,7 @@ describe("the sitemaps", () => {
     expect(paths).toContain("/sitemaps/buildings-staten-island.xml");
   });
 
-  it("list the main pages and the managers that rent direct", async () => {
+  it("list the main pages and the managers", async () => {
     const { paths } = await readSitemap("/sitemaps/pages.xml");
     expect(paths.slice(0, 4)).toEqual(["/", "/affordable", "/managers", "/terms"]);
     expect(paths.slice(4).every((path) => path?.startsWith("/managers/"))).toBe(true);
@@ -37,6 +38,12 @@ describe("the sitemaps", () => {
 
   it("answer 404 for a file that does not exist", async () => {
     expect((await readSitemap("/sitemaps/buildings-boston.xml")).status).toBe(404);
+  });
+
+  it("ask search engines to come back when the database fails", async () => {
+    const broken = createSqliteD1Adapter(new DatabaseSync(":memory:"));
+    const response = await handleSitemapRoute(new Request(`${SITE}/sitemaps/pages.xml`), { DB: broken });
+    expect(response?.status).toBe(503);
   });
 
   it("leave other addresses to the rest of the app", () => {

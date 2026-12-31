@@ -21,15 +21,16 @@ export interface FirstAnswer<Data> {
  * newer one. `null` reads nothing yet. While `isLoading` is false, `data` belongs to `address`.
  */
 export function useJson<Data>(address: string | null, first: FirstAnswer<Data> | null = null) {
+  const usableFirst = first?.address === address ? first : null;
   const [state, setState] = useState<JsonState<Data>>({
-    data: first?.data ?? null,
-    settledAddress: first?.address ?? null,
+    data: usableFirst?.data ?? null,
+    settledAddress: usableFirst?.address ?? null,
     hasFailed: false,
     isMissing: false,
   });
   const [attempt, setAttempt] = useState(0);
   // The address whose answer came with the page. It is not asked for until it changes or the person retries.
-  const firstAddressRef = useRef(first?.address ?? null);
+  const firstAddressRef = useRef(usableFirst?.address ?? null);
   const retry = useCallback(() => {
     firstAddressRef.current = null;
     setState((last) => ({ ...last, settledAddress: null }));

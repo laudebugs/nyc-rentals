@@ -30,5 +30,8 @@ export function describeBuilding(detail: BuildingDetailResponse): string {
 
 export function describeManager({ manager, total }: ManagerDetailResponse): string {
   const holdings = total > 0 ? `${countOf(total, "building", "buildings")} in New York City. ` : "";
-  return `${holdings}How to rent from ${manager.entityName} without a broker: leasing contacts, income and guarantor rules, fees and documents.`;
+  const rules = "leasing contacts, income and guarantor rules, fees and documents";
+  return manager.directLeasing
+    ? `${holdings}How to rent from ${manager.entityName} without a broker: ${rules}.`
+    : `${holdings}What ${manager.entityName} asks of renters: ${rules}.`;
 }

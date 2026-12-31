@@ -27,7 +27,6 @@ function headOf(detail: ManagerDetailResponse) {
 export const Route = createFileRoute("/managers/$slug")({
   loader: ({ params }) => readPageData<ManagerDetailResponse>(managerAddress(params.slug)),
   head: ({ loaderData }) => (loaderData ? headOf(loaderData.data) : pageHead({ title: "Manager", isPrivate: true })),
-  pendingMs: 0,
   pendingComponent: () => <WaitingPage currentHref="/managers" label="Looking for the manager" />,
   component: ManagerRoute,
 });

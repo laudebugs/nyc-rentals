@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { SITE_URL } from "../../src/shared/site";
-import { buildingTitle, describeBuilding } from "../../src/web/seo/describe";
+import type { ManagerDetailResponse } from "../../src/shared/types";
+import { checksBeforeApplying } from "../../src/web/building/checks";
+import { findRecipient } from "../../src/web/building/contact";
+import { buildingTitle, describeBuilding, describeManager } from "../../src/web/seo/describe";
 import { pageHead } from "../../src/web/seo/page-head";
 import { withoutPrivateNames } from "../../src/web/seo/public-building";
 import { buildingData } from "../../src/web/seo/structured-data";
@@ -50,17 +53,46 @@ describe("a building in search results", () => {
   });
 });
 
+it("does not promise a rental without a broker from a manager that uses them", () => {
+  const manager = { slug: "x", entityName: "X", leasingPhone: null, leasingEmail: null, leasingUrl: null };
+  const describeWith = (directLeasing: boolean) =>
+    describeManager({
+      manager: { ...manager, directLeasing },
+      total: 0,
+      buildings: [],
+    } as unknown as ManagerDetailResponse);
+  expect(describeWith(true)).toContain("without a broker");
+  expect(describeWith(false)).not.toContain("without a broker");
+});
+
 describe("the public page of a building", () => {
   it("leaves out every name that may be a private person's", () => {
     const { building } = buildingDetail();
     const page = withoutPrivateNames(
       buildingDetail({
         building: { ...building, ownerNameRaw: "DOE, JANE" },
-        entities: [named("JANE DOE", "person"), named("JANE DOE TRUST"), named("ESTATE OF JANE DOE")],
+        entities: [
+          named("JANE DOE", "person"),
+          named("JANE DOE AS CO-TRUSTEE"),
+          named("THE JANE DOE 2019 PROPERTY T RUST"),
+          named("ESTATE OF JANE DOE"),
+          named("ARTICLE THIRD FUND U/W/O JANE DOE"),
+          named("EXAMPLE REALTY CORP C/O J ANE DOE"),
+        ],
         listings: [{ ...HOME, listerName: "Jane Doe", listerContact: "917-555-0000" }],
       }),
     );
     expect(JSON.stringify(page)).not.toMatch(/doe|917-555/i);
+  });
+
+  it("still says who lists a home, without the name", () => {
+    const byManager = { ...HOME, listerName: AGENT.displayName };
+    const byBroker = { ...HOME, listerName: "Jane Doe", listerRole: "broker" };
+    const page = withoutPrivateNames(buildingDetail({ entities: [AGENT], listings: [byManager, byBroker] }));
+    expect(findRecipient(page, page.listings[0] ?? null)?.name).toBe("Rose Associates");
+    expect(checksBeforeApplying(page).map(({ title }) => title)).toContain("A broker lists homes here");
+    // The browser may run it a second time over the same answer.
+    expect(withoutPrivateNames(page)).toEqual(page);
   });
 
   it("keeps the names of firms", () => {

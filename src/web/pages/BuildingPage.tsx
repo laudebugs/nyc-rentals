@@ -13,6 +13,7 @@ import { writeMapView } from "../explorer/search";
 import { formatAddress } from "../lib/address";
 import { type FirstAnswer, useJson } from "../lib/useJson";
 import { withoutPrivateNames } from "../seo/public-building";
+import { NotFoundPage } from "./NotFoundPage";
 
 const CLOSE_ZOOM = 16;
 
@@ -43,8 +44,9 @@ interface BuildingPageProps {
 
 /** One building on a page of its own, for a link to share and for search engines to find. */
 export function BuildingPage({ bbl, first }: BuildingPageProps) {
-  const { data, hasFailed, retry } = useJson<BuildingDetailResponse>(`/api/buildings/${bbl}`, first);
+  const { data, hasFailed, isMissing, retry } = useJson<BuildingDetailResponse>(`/api/buildings/${bbl}`, first);
   const detail = useMemo(() => data && withoutPrivateNames(data), [data]);
+  if (isMissing) return <NotFoundPage />;
   return (
     <AppPage currentHref="/">
       <PageHead

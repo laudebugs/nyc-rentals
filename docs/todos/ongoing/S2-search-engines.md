@@ -33,6 +33,7 @@ Someone who searches for a New York address, a manager or an affordable home fin
 **Out of scope:**
 - Request limits (`S3`).
 - Pages for neighborhoods.
+- Sitemap lines for buildings with fewer than 6 homes, no listing and no affordable program. Their pages work and can be found, but hold too little to offer to search engines by the hundred thousand.
 
 ## Target files
 
