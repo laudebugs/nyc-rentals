@@ -1,46 +1,88 @@
+import { handleAffordable } from "./api/affordable";
+import { handleAreaListings } from "./api/area-listings";
+import { handleBuildingDetail } from "./api/building-detail";
+import { badRequest, jsonResponse, methodNotAllowed, notFound } from "./api/http";
+import { handleListManagers, handleManagerDetail } from "./api/managers";
+import { handleSearchBuildings } from "./api/search-buildings";
+import { handleMeta, handleTransit } from "./api/transit";
+
 export interface ApiEnv {
   DB: D1Database;
 }
 
-interface JsonResponseOptions {
-  status?: number;
-  omitBody?: boolean;
-  headers?: Record<string, string>;
-}
-
-function jsonResponse(payload: unknown, options: JsonResponseOptions = {}): Response {
-  const { status = 200, omitBody = false, headers = {} } = options;
-  return new Response(omitBody ? null : JSON.stringify(payload), {
-    status,
-    headers: {
-      "content-type": "application/json; charset=utf-8",
-      "cache-control": "no-store",
-      ...headers,
-    },
-  });
+function decodePathParam(raw: string): string | null {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return null;
+  }
 }
 
 /**
  * Handles `/api/*` routes before TanStack Start so unknown API paths never fall through to HTML.
  * Returns `null` for non-API requests so the SSR router can serve them.
  */
-export function handleApiRoute(request: Request, _env: ApiEnv): Response | null {
+export function handleApiRoute(request: Request, env: ApiEnv): Response | Promise<Response> | null {
   const { pathname } = new URL(request.url);
   const isApiPath = pathname === "/api" || pathname.startsWith("/api/");
   if (!isApiPath) {
     return null;
   }
 
-  const omitBody = request.method === "HEAD";
+  const isHead = request.method === "HEAD";
+  const isRead = request.method === "GET" || isHead;
+
   if (pathname === "/api/health") {
-    if (request.method === "GET" || omitBody) {
-      return jsonResponse({ ok: true, service: "nyc-rentals" }, { status: 200, omitBody });
-    }
+    if (!isRead) return methodNotAllowed(pathname, isHead);
     return jsonResponse(
-      { error: "Method not allowed", path: pathname },
-      { status: 405, headers: { allow: "GET, HEAD" } },
+      { ok: true, service: "nyc-rentals" },
+      { status: 200, omitBody: isHead, cacheControl: "no-store" },
     );
   }
 
-  return jsonResponse({ error: "Not found", path: pathname }, { status: 404, omitBody });
+  if (pathname === "/api/buildings") {
+    if (!isRead) return methodNotAllowed(pathname, isHead);
+    return handleSearchBuildings(request, env.DB, isHead);
+  }
+
+  if (pathname.startsWith("/api/buildings/")) {
+    if (!isRead) return methodNotAllowed(pathname, isHead);
+    const bbl = decodePathParam(pathname.slice("/api/buildings/".length));
+    if (bbl === null) return badRequest("Invalid URL encoding in BBL parameter", isHead);
+    return handleBuildingDetail(bbl, env.DB, isHead);
+  }
+
+  if (pathname === "/api/managers") {
+    if (!isRead) return methodNotAllowed(pathname, isHead);
+    return handleListManagers(env.DB, isHead);
+  }
+
+  if (pathname.startsWith("/api/managers/")) {
+    if (!isRead) return methodNotAllowed(pathname, isHead);
+    const slug = decodePathParam(pathname.slice("/api/managers/".length));
+    if (slug === null) return badRequest("Invalid URL encoding in manager slug", isHead);
+    return handleManagerDetail(slug, env.DB, isHead);
+  }
+
+  if (pathname === "/api/listings/area") {
+    if (!isRead) return methodNotAllowed(pathname, isHead);
+    return handleAreaListings(request, env.DB, isHead);
+  }
+
+  if (pathname === "/api/affordable") {
+    if (!isRead) return methodNotAllowed(pathname, isHead);
+    return handleAffordable(request, env.DB, isHead);
+  }
+
+  if (pathname === "/api/transit") {
+    if (!isRead) return methodNotAllowed(pathname, isHead);
+    return handleTransit(request, env.DB, isHead);
+  }
+
+  if (pathname === "/api/meta") {
+    if (!isRead) return methodNotAllowed(pathname, isHead);
+    return handleMeta(env.DB, isHead);
+  }
+
+  return notFound("Not found", { path: pathname }, isHead);
 }

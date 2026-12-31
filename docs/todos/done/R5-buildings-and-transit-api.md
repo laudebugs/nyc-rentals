@@ -3,14 +3,14 @@
 | Field | Value |
 |---|---|
 | ID | `R5` |
-| Status | `ready` |
+| Status | `done` |
 | Plan | [nyc-rentals-app](../../plans/nyc-rentals-app.md), D5, D6, D7, D11 |
 | Depends on | R2b, R2c, R3 |
 | ADRs | None |
 | Branch | `feat/r5-buildings-and-transit-api` |
 | PR title | `feat(api): add d1 endpoints for buildings, area listings, transit, and agent contacts` |
 | Size | M |
-| PR | — |
+| PR | #14 |
 
 ## Goal
 
@@ -49,10 +49,10 @@ Expose typed JSON API routes on the Cloudflare Worker for viewport building sear
 
 ## Steps
 
-- [ ] Define shared TypeScript types in `src/shared/types.ts`.
-- [ ] Implement `search-buildings.ts` with validated query parsing, spatial bucket filtering, and low-zoom clustering.
-- [ ] Implement `building-detail.ts`, `managers.ts`, and `area-listings.ts` covering `billingBbl` joins, `listerMatchesAgent`, leasing portals, and rent benchmarks.
-- [ ] Implement `transit.ts` (including neighborhood/borough YoY trends in `/api/meta`) and add Vitest tests against seeded local D1 fixtures.
+- [x] Define shared TypeScript types in `src/shared/types.ts`.
+- [x] Implement `search-buildings.ts` with validated query parsing, spatial bucket filtering, and low-zoom clustering.
+- [x] Implement `building-detail.ts`, `managers.ts`, and `area-listings.ts` covering `billingBbl` joins, `listerMatchesAgent`, leasing portals, and rent benchmarks.
+- [x] Implement `transit.ts` (including neighborhood/borough YoY trends in `/api/meta`) and add Vitest tests against seeded local D1 fixtures.
 
 ## Edge cases (must be covered)
 
@@ -92,10 +92,16 @@ make test
 
 ## Definition of done
 
-- [ ] Claimed: first commit moved this file `ready/` -> `ongoing/`
-- [ ] Follows the applicable guidelines
-- [ ] `/code-review` run per `AGENTS.md`; findings and fixes in commit messages
-- [ ] If code changed: `write-readable-code` readability review run; findings fixed or explained
-- [ ] `/writing-review` run on any prose
-- [ ] `make check` and `make test` green
-- [ ] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+- [x] Claimed: first commit moved this file `ready/` -> `ongoing/`
+- [x] Follows the applicable guidelines
+- [x] `/code-review` run per `AGENTS.md`; findings and fixes in commit messages
+- [x] If code changed: `write-readable-code` readability review run; findings fixed or explained
+- [x] `/writing-review` run on any prose
+- [x] `make check` and `make test` green
+- [x] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+
+## Implementation Record
+
+- **PR:** #14 (`feat/r5-buildings-and-transit-api`)
+- **Delivered:** `src/shared/types.ts`, `src/worker/api/{http,query-helpers,search-buildings,building-detail,managers,area-listings,affordable,transit}.ts`, wired in `src/worker/api-router.ts` (with `GET`/`HEAD` support, `405` + `Allow`, malformed-URI `400`, parameterized D1 queries, low-zoom clustering, `billingBbl` joins, non-person-only contact redaction, 16-year `rentHistory`, `hpdBuildingId`, and borough + neighborhood YoY trends in `/api/meta`), `docs/agents/layout.md`, and 11 SQLite-backed end-to-end API tests in `test/worker/api-buildings.test.ts`.
+- **Verification:** `make check` and 157/157 Vitest tests passing.
