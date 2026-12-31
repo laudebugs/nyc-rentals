@@ -98,6 +98,5 @@ Dated 2026-12-31.
 - **Built:** after a run writes the building records, two queries in D1 update the rate of every manager and delete managers who no longer have a registered building.
 - **Verification:** `make check` and `make test` pass. On a copy of the full data with spoiled, missing and extra rows, all 61,577 rates equal the importer's after the refresh. Each query took about one second.
 - **Reviews:** one for correctness, and one for readability and prose. The first found that the dry-run test could not fail, which is fixed.
-- **Not covered:**
-  - The step has not run on Cloudflare.
-  - Migration `0009` is not applied to the live database. The owner applies it.
+- **Migration:** `0009` was applied to the live database on 2026-12-31, with the owner's yes.
+- **Not covered:** the step has not run on Cloudflare.
