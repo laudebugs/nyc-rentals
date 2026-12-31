@@ -16,8 +16,8 @@ export const REOPEN_LISTING_SQL = `
 export const keepEndedEpisodes = (db: D1Database, keysJson: string): D1PreparedStatement =>
   db
     .prepare(
-      `INSERT OR IGNORE INTO listing_episodes (listing_key, first_seen, last_seen, off_market_date)
-       SELECT listing_key, first_seen, last_seen, off_market_date FROM listings
+      `INSERT OR IGNORE INTO listing_episodes (listing_key, episode_number, first_seen, last_seen, off_market_date)
+       SELECT listing_key, episode_count, first_seen, last_seen, off_market_date FROM listings
        WHERE status != 'active' AND listing_key IN (SELECT value FROM json_each(?))`,
     )
     .bind(keysJson);
@@ -36,13 +36,16 @@ export const closeMissingListings = (
     )
     .bind(today, platformId, keysJson);
 
-/** A site that suddenly shows less than half of its homes more likely failed than emptied. */
-export async function assertMostStillListed(db: D1Database, platformId: string, foundCount: number): Promise<void> {
-  const stored = await db
-    .prepare("SELECT COUNT(*) AS active_count FROM listings WHERE platform_id = ? AND status = 'active'")
+export async function loadActiveListingKeys(db: D1Database, platformId: string): Promise<Set<string>> {
+  const { results } = await db
+    .prepare("SELECT listing_key FROM listings WHERE platform_id = ? AND status = 'active'")
     .bind(platformId)
-    .first<{ active_count: number }>();
-  const activeCount = stored?.active_count ?? 0;
+    .all<{ listing_key: string }>();
+  return new Set(results.map((row) => row.listing_key));
+}
+
+/** A site that suddenly shows less than half of its homes more likely failed than emptied. */
+export function assertMostStillListed(platformId: string, foundCount: number, activeCount: number): void {
   if (foundCount < activeCount / 2) {
     throw new Error(`${platformId} shows only ${foundCount} listings, but ${activeCount} were active`);
   }

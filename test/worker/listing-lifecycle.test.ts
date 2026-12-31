@@ -18,20 +18,27 @@ const home = (id: number, changes: object = {}) => ({
 });
 type Home = ReturnType<typeof home>;
 
-/** The site as it is on one day. It serves its homes page by page. */
-const siteWith =
-  (homes: Home[], { failingPage = 0 } = {}): typeof fetch =>
+/** The site as it is on one day. It serves its groups of like homes page by page. */
+const siteWithGroups =
+  (groups: Home[][], { failingPage = 0, emptyPage = 0 } = {}): typeof fetch =>
   async (input, init) => {
     if (!String(input).includes("multi_search")) {
       return new Response(BOOTSTRAP_HTML, { headers: { "content-type": "text/html" } });
     }
     const { page } = JSON.parse(String(init?.body)).searches[0] as { page: number };
     if (page === failingPage) return Response.json({ results: [{ error: "Busy" }] });
-    const homesOnPage = homes.slice((page - 1) * PER_PAGE, page * PER_PAGE);
-    return Response.json({
-      results: [{ found: homes.length, grouped_hits: homesOnPage.map((document) => ({ hits: [{ document }] })) }],
-    });
+    const onPage = page === emptyPage ? [] : groups.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+    const groupedHits = onPage.map((homes) => ({
+      group_key: [String(groups.indexOf(homes))],
+      hits: homes.map((document) => ({ document })),
+    }));
+    return Response.json({ results: [{ found_docs: groups.flat().length, grouped_hits: groupedHits }] });
   };
+const siteWith = (homes: Home[], options = {}) =>
+  siteWithGroups(
+    homes.map((one) => [one]),
+    options,
+  );
 
 let db: DatabaseSync;
 
@@ -83,6 +90,7 @@ describe("listings on and off the market", () => {
     expect(db.prepare("SELECT * FROM listing_episodes").all()).toEqual([
       {
         listing_key: "housinganywhere:2",
+        episode_number: 1,
         first_seen: "2026-12-01",
         last_seen: "2026-12-01",
         off_market_date: "2026-12-02",
@@ -104,6 +112,43 @@ describe("listings on and off the market", () => {
     const run = await readSite("2026-12-02", siteWith(homes, { failingPage: 2 }));
     expect(run).toMatchObject({ status: "failed", errorMessage: "HousingAnywhere page 2 has no results" });
     expect(countActive()).toBe(homes.length);
+  });
+
+  it("closes nothing when a page comes back empty", async () => {
+    const homes = Array.from({ length: PER_PAGE * 3 }, (_, index) => home(index + 1));
+    await readSite("2026-12-01", siteWith(homes));
+    const run = await readSite("2026-12-02", siteWith(homes, { emptyPage: 2 }));
+    expect(run).toMatchObject({ status: "failed", errorMessage: "HousingAnywhere sent 100 of its 300 homes" });
+    expect(countActive()).toBe(homes.length);
+  });
+
+  it("keeps the home that stands for its group while it is listed, whatever the order", async () => {
+    await readSite("2026-12-01", siteWithGroups([[home(1), home(2)]]));
+    await readSite("2026-12-02", siteWithGroups([[home(2), home(1)]]));
+    expect(countActive()).toBe(1);
+    expect(readListing(1)).toMatchObject({ status: "active", last_seen: "2026-12-02" });
+    await readSite("2026-12-03", siteWithGroups([[home(2)]]));
+    expect(readListing(1)).toMatchObject({ status: "off-market", off_market_date: "2026-12-03" });
+    expect(readListing(2)).toMatchObject({ status: "active", first_seen: "2026-12-03" });
+  });
+
+  it("keeps every episode when a listing leaves and returns on one day", async () => {
+    const both = siteWith([home(1), home(2)]);
+    const onlyOne = siteWith([home(1)]);
+    for (const [day, site] of [
+      ["2026-12-01", both],
+      ["2026-12-01", onlyOne],
+      ["2026-12-01", both],
+      ["2026-12-05", onlyOne],
+      ["2026-12-09", both],
+    ] as const) {
+      await readSite(day, site);
+    }
+    expect(readListing(2).episode_count).toBe(3);
+    expect(db.prepare("SELECT episode_number, off_market_date FROM listing_episodes").all()).toEqual([
+      { episode_number: 1, off_market_date: "2026-12-01" },
+      { episode_number: 2, off_market_date: "2026-12-05" },
+    ]);
   });
 
   it("closes nothing when the site suddenly shows less than half of its homes", async () => {

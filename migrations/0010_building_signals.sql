@@ -13,11 +13,13 @@ CREATE TABLE IF NOT EXISTS building_signals (
 -- A listing that left the market and came back. The time it is on the market now stays in `listings`.
 CREATE TABLE IF NOT EXISTS listing_episodes (
   listing_key TEXT NOT NULL,
+  -- 1 for the first time on the market.
+  episode_number INTEGER NOT NULL,
   first_seen TEXT NOT NULL,
   last_seen TEXT NOT NULL,
   -- The first day on which the listing was missing.
   off_market_date TEXT,
-  PRIMARY KEY (listing_key, first_seen)
+  PRIMARY KEY (listing_key, episode_number)
 );
 
 INSERT OR IGNORE INTO ingestion_pipelines (

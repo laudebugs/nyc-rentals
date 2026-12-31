@@ -2,9 +2,11 @@ import {
   assertMostStillListed,
   closeMissingListings,
   keepEndedEpisodes,
+  loadActiveListingKeys,
   REOPEN_LISTING_SQL,
 } from "./listing-lifecycle";
 import {
+  dateInNewYork,
   fetchHtml,
   type PipelineHandler,
   postJson,
@@ -18,9 +20,11 @@ const BOOTSTRAP_URL = "https://housinganywhere.com/s/New-York--United-States";
 const NYC_FILTER_BY =
   "(isSearchable:=true && isSyncedFromStudapart:!=true && exclusivityPartnerIDs:=0) && (_geoloc:(40.9176, -74.2591, 40.9176, -73.7004, 40.4774, -73.7004, 40.4774, -74.2591))";
 const PLATFORM_ID = "housinganywhere";
-const PER_PAGE = 100;
+const GROUPS_PER_PAGE = 100;
+/** The most that Typesense allows. The largest group held 29 homes on 2026-12-31. */
+const MOST_HOMES_PER_GROUP = 99;
 /** Seven pages held all of New York on 2026-12-31. */
-const MOST_PAGES = 40;
+const MAX_PAGES = 40;
 const MIN_VALID_SQFT = 100;
 const MAX_VALID_SQFT = 5000;
 // HousingAnywhere encodes "available now" using Go's zero-time sentinel.
@@ -231,10 +235,16 @@ function buildListingStatement(
     );
 }
 
+interface HomeGroup {
+  /** The site shows homes of the same kind in one building as one. */
+  key: string;
+  homes: HousingAnywhereDocument[];
+}
+
 interface SearchPage {
-  /** One document for each group of like homes. Null when a group came without one. */
-  documents: (HousingAnywhereDocument | null)[];
-  totalFound: number;
+  groups: HomeGroup[];
+  /** Homes on all pages together. The site's count of groups differs between answers, but this one does not. */
+  totalHomes: number;
 }
 
 async function fetchSearchPage(
@@ -245,8 +255,8 @@ async function fetchSearchPage(
   // Typesense /multi_search accepts JSON with text/plain (matching the browser client to avoid CORS preflight).
   const payload = await postJson<{
     results?: Array<{
-      found?: number;
-      grouped_hits?: Array<{ hits?: Array<{ document?: HousingAnywhereDocument }> }>;
+      found_docs?: number;
+      grouped_hits?: Array<{ group_key?: string[]; hits?: Array<{ document?: HousingAnywhereDocument }> }>;
     }>;
   }>(
     fetchImpl,
@@ -256,11 +266,11 @@ async function fetchSearchPage(
         {
           collection: config.collection,
           q: "*",
-          per_page: PER_PAGE,
+          per_page: GROUPS_PER_PAGE,
           page,
           filter_by: NYC_FILTER_BY,
           group_by: "groupingAttributeV3",
-          group_limit: 1,
+          group_limit: MOST_HOMES_PER_GROUP,
           sort_by: "isPartner:asc,dateFromTS:asc",
         },
       ],
@@ -268,50 +278,71 @@ async function fetchSearchPage(
     { "content-type": "text/plain", "x-typesense-api-key": config.apiKey },
   );
   const [result] = payload.results ?? [];
-  const totalFound = toFiniteNumber(result?.found);
-  // Without the total, nobody can tell whether a page is missing.
-  if (!result?.grouped_hits || totalFound === null) throw new Error(`HousingAnywhere page ${page} has no results`);
-  return { documents: result.grouped_hits.map(({ hits }) => hits?.[0]?.document ?? null), totalFound };
+  const totalHomes = toFiniteNumber(result?.found_docs);
+  if (!result?.grouped_hits || totalHomes === null) throw new Error(`HousingAnywhere page ${page} has no results`);
+  const groups = result.grouped_hits.map(({ group_key, hits }) => ({
+    key: JSON.stringify(group_key),
+    homes: (hits ?? []).flatMap(({ document }) => (document ? [document] : [])),
+  }));
+  return { groups, totalHomes };
 }
 
-async function fetchAllDocuments(fetchImpl: StandaloneFetch, config: TypesenseBootstrap) {
-  const documents: SearchPage["documents"] = [];
-  for (let page = 1; page <= MOST_PAGES; page += 1) {
-    const found = await fetchSearchPage(fetchImpl, config, page);
-    documents.push(...found.documents);
-    if (page * PER_PAGE >= found.totalFound) return documents;
+/** Fails unless every home arrived, because the caller closes the homes that are missing. */
+async function fetchAllGroups(fetchImpl: StandaloneFetch, config: TypesenseBootstrap): Promise<HomeGroup[]> {
+  // A group can move to the next page between two requests, and then arrives twice.
+  const groupsByKey = new Map<string, HomeGroup>();
+  let homeCount = 0;
+  for (let page = 1; page <= MAX_PAGES; page += 1) {
+    const { groups, totalHomes } = await fetchSearchPage(fetchImpl, config, page);
+    for (const group of groups) {
+      if (groupsByKey.has(group.key)) continue;
+      groupsByKey.set(group.key, group);
+      homeCount += group.homes.length;
+    }
+    if (homeCount >= totalHomes) return [...groupsByKey.values()];
+    if (groups.length === 0) throw new Error(`HousingAnywhere sent ${homeCount} of its ${totalHomes} homes`);
   }
-  throw new Error(`HousingAnywhere has more than ${MOST_PAGES} pages`);
+  throw new Error(`HousingAnywhere has more than ${MAX_PAGES} pages`);
+}
+
+/**
+ * One home stands for its group. It stays the same one while it is listed, because the site changes the order, and
+ * another home at the front would look like one that left and one that came.
+ */
+function pickHomes({ homes }: HomeGroup, activeKeys: ReadonlySet<string>): HousingAnywhereDocument[] {
+  const alreadyActive = homes.filter((home) => activeKeys.has(listingKeyOf(internalIdOf(home))));
+  return alreadyActive.length > 0 ? alreadyActive : homes.slice(0, 1);
 }
 
 export const runHousingAnywhereNyc: PipelineHandler = async (ctx) => {
   const html = await fetchHtml(ctx.fetchImpl, BOOTSTRAP_URL);
-  const documents = await fetchAllDocuments(ctx.fetchImpl, extractTypesenseConfig(html));
-  const retrievedOn = ctx.nowIso.slice(0, 10);
+  const groups = await fetchAllGroups(ctx.fetchImpl, extractTypesenseConfig(html));
+  const activeKeys = await loadActiveListingKeys(ctx.db, PLATFORM_ID);
+  const homes = groups.flatMap((group) => pickHomes(group, activeKeys));
+  const today = dateInNewYork(ctx.nowIso);
 
   const upserts: D1PreparedStatement[] = [];
   const listingKeys = new Set<string>();
-  for (const doc of documents) {
-    if (!doc) continue;
+  for (const home of homes) {
     // A home that we cannot store, such as one without a rent, is still on the market.
-    const internalId = internalIdOf(doc);
+    const internalId = internalIdOf(home);
     if (internalId) listingKeys.add(listingKeyOf(internalId));
-    const upsert = buildListingStatement(ctx.db, doc, retrievedOn);
+    const upsert = buildListingStatement(ctx.db, home, today);
     if (upsert) upserts.push(upsert);
   }
-  await assertMostStillListed(ctx.db, PLATFORM_ID, listingKeys.size);
+  assertMostStillListed(PLATFORM_ID, listingKeys.size, activeKeys.size);
 
   if (!ctx.dryRun) {
     const keysJson = JSON.stringify([...listingKeys]);
     await keepEndedEpisodes(ctx.db, keysJson).run();
     await runStatementChunks(ctx.db, upserts);
-    await closeMissingListings(ctx.db, PLATFORM_ID, keysJson, retrievedOn).run();
+    await closeMissingListings(ctx.db, PLATFORM_ID, keysJson, today).run();
   }
 
   return {
-    recordsFetched: documents.length,
+    recordsFetched: homes.length,
     recordsUpserted: upserts.length,
-    recordsSkipped: documents.length - upserts.length,
+    recordsSkipped: homes.length - upserts.length,
     // Every run reads all pages, so there is no cursor. The runner keeps an old one, which nothing reads.
     nextCursor: null,
     summary: `Synced ${upserts.length} HousingAnywhere NYC listings, all that the site shows.`,

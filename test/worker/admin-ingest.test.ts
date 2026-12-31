@@ -234,6 +234,7 @@ const CITY_ROWS = {
   "rbx6-tga4": [
     { bin: "1000001", job_filing_number: "M1-I1", work_type: "Plumbing", issued_date: "2026-11-15T00:00:00.000" },
   ],
+  "w9ak-ipjd": [{ job_filing_number: "Z1-I1", job_type: "New Building" }],
   "ipu4-2q9a": [{ bin__: "1000001", job__: "2", job_type: "A2", issuance_date: "11/15/2026" }],
   "bnx9-e6tj": [
     {
@@ -318,10 +319,11 @@ function createMockUpstreamFetch(options: { failAcris?: boolean } = {}): typeof 
         JSON.stringify({
           results: [
             {
-              found: 2,
+              found_docs: 2,
               page: 1,
               grouped_hits: [
                 {
+                  group_key: ["1"],
                   hits: [
                     {
                       document: {
@@ -345,6 +347,7 @@ function createMockUpstreamFetch(options: { failAcris?: boolean } = {}): typeof 
                   ],
                 },
                 {
+                  group_key: ["2"],
                   hits: [
                     {
                       document: {
