@@ -5,7 +5,7 @@
 - **Baseline:** `main` at `4750972`, inspected 2026-12-31
 - **Asked for by:** owner
 - **Builds on:** [nyc-rentals-app.md](nyc-rentals-app.md) D12, [ADR 0004](../decisions/0004-cloudflare-cron-and-access-admin.md)
-- **Todos:** `R9e`; `make todos PLAN=hpd-full-refresh` prints its state
+- **Todos:** `R9f`; `make todos PLAN=hpd-full-refresh` prints its state
 
 ## 1. Goal
 
@@ -46,7 +46,7 @@ Measured on 2026-12-31:
 
 ### D1: How does the pipeline cover all buildings in a useful time?
 
-- Decided: 2026-12-31. Affects: `R9e`.
+- Decided: 2026-12-31. Affects: `R9f`.
 
 | Option | Time for a full pass | City requests per pass | D1 use per pass | Problem |
 |---|---|---|---|---|
@@ -61,7 +61,7 @@ Measured on 2026-12-31:
 
 ### D2: What does a run write?
 
-- Decided: 2026-12-31. Affects: `R9e`.
+- Decided: 2026-12-31. Affects: `R9f`.
 - Options: A. upsert every row; B. write the counts only where they changed, then the dates for all.
 - Choice: B. It writes about 5 million rows a month in place of 21 million. The owner's other projects share the 50 million that the plan includes.
 
@@ -69,7 +69,7 @@ Measured on 2026-12-31:
 
 | Todo | Scope | Depends on | Size |
 |---|---|---|---|
-| `R9e` | Refresh all buildings in each daily run | `R9c` | M |
+| `R9f` | Refresh all buildings in each daily run | `R9c` | M |
 
 ## 6. Risks and open questions
 
