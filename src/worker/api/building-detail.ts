@@ -4,6 +4,7 @@ import type {
   BuildingEntityItem,
   BuildingListingItem,
   BuildingRecordSummary,
+  BuildingSignals,
   NearestTransitItem,
   RentBenchmarkItem,
 } from "../../shared/types";
@@ -157,6 +158,18 @@ function mapBuildingListings(rows: Record<string, unknown>[], entities: Building
   });
 }
 
+/** The table holds only buildings with something to count, so a building without a row has none. */
+function mapBuildingSignals(row: Record<string, unknown> | null): BuildingSignals | null {
+  if (!row) return null;
+  return {
+    courtCases24m: Number(row.court_cases_24m ?? 0),
+    courtCasesOpen: Number(row.court_cases_open ?? 0),
+    renovationJobs12m: Number(row.renovation_jobs_12m ?? 0),
+    evictions24m: Number(row.evictions_24m ?? 0),
+    checkedAt: String(row.checked_at),
+  };
+}
+
 interface BuildingPlace {
   borough: string;
   zipcode: string | null;
@@ -176,6 +189,15 @@ async function fetchBuildingDetailRows(db: D1Database, bbl: string, { borough, z
     .all<Record<string, unknown>>();
   const recordQuery = db
     .prepare("SELECT * FROM building_record WHERE bbl = ?")
+    .bind(bbl)
+    .first<Record<string, unknown>>();
+  const signalsQuery = db
+    .prepare(
+      `SELECT source.retrieved_on AS checked_at, signals.*
+       FROM data_sources source
+       LEFT JOIN building_signals signals ON signals.bbl = ?
+       WHERE source.source_id = 'pipeline:building-signals'`,
+    )
     .bind(bbl)
     .first<Record<string, unknown>>();
   const portalsQuery = db
@@ -239,6 +261,7 @@ async function fetchBuildingDetailRows(db: D1Database, bbl: string, { borough, z
   return {
     entityRows: await entitiesQuery,
     recordRow: await recordQuery,
+    signalsRow: await signalsQuery,
     portalRows: await portalsQuery,
     policyRows: await policiesQuery,
     affordableRows: await affordableQuery,
@@ -326,6 +349,7 @@ export async function handleBuildingDetail(bbl: string, db: D1Database, omitBody
           }
         : null,
     record: mapBuildingRecord(rows.recordRow),
+    signals: mapBuildingSignals(rows.signalsRow),
     entities,
     leasingPortals,
     applicationPolicy: matchApplicationPolicy(

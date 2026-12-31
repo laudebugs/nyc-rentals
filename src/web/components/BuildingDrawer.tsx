@@ -11,7 +11,7 @@ import { SectionHead } from "../../components/SectionHead";
 import { StopList } from "../../components/StopList";
 import { signsOf } from "../../lib/subway";
 import type { BuildingDetailResponse, NearestTransitItem } from "../../shared/types";
-import { checksBeforeApplying, cityPages, recordFacts } from "../building/checks";
+import { checksBeforeApplying, cityPages, recordFacts, signalFacts } from "../building/checks";
 import {
   applicationFacts,
   describeAccess,
@@ -140,7 +140,7 @@ function BeforeApplying({ detail }: DetailProps) {
   );
 }
 
-function BuildingRecord({ record }: Pick<BuildingDetailResponse, "record">) {
+function BuildingRecord({ record, signals }: Pick<BuildingDetailResponse, "record" | "signals">) {
   return (
     <section>
       <SectionHead title="The building’s record" />
@@ -149,6 +149,7 @@ function BuildingRecord({ record }: Pick<BuildingDetailResponse, "record">) {
       ) : (
         <p>We have not copied the city’s record for this building yet. The city pages above have the current one.</p>
       )}
+      {signals && <FactList facts={signalFacts(signals)} />}
     </section>
   );
 }
@@ -181,7 +182,7 @@ function OwnerAndManager({ detail }: DetailProps) {
 }
 
 function BuildingDetails({ detail }: DetailProps) {
-  const { building, listings, nearestTransit, record } = detail;
+  const { building, listings, nearestTransit, record, signals } = detail;
   const inquiryRef = useRef<HTMLDivElement>(null);
   const [isWriting, setIsWriting] = useState(false);
   const [homeKey, setHomeKey] = useState<string | null>(null);
@@ -216,7 +217,7 @@ function BuildingDetails({ detail }: DetailProps) {
       <BuildingHomes detail={detail} onAsk={writeAbout} />
       <GettingThere stops={nearestTransit} />
       <BeforeApplying detail={detail} />
-      <BuildingRecord record={record} />
+      <BuildingRecord record={record} signals={signals} />
       {!isPublicHousing(detail) && <BuildingRents detail={detail} />}
       {financed.length > 0 && (
         <section>
