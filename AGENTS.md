@@ -47,6 +47,8 @@ docs/                               everything written down; every folder has a 
   research/ guidelines/ standards/ guides/ reference/
 scripts/                            repo tooling (todo board, doc-index check, worktree helpers)
 recipes/                            declarative site-recipe bundles (`recipe.json`, `openapi.json`, `fixtures/`)
+src/                                Cloudflare Worker (`src/server.ts`, `src/worker/`) and TanStack Start React 19 app (`src/routes/`)
+test/                               Vitest unit and Worker integration tests
 .github/                            workflows, dependabot, PR and issue templates
 ```
 

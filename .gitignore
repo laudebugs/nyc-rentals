@@ -23,6 +23,8 @@ node_modules/
 target/
 dist/
 coverage/
+.wrangler/
+src/routeTree.gen.ts
 
 # Raw web captures, HAR archives, and native browser shell caches (NEVER commit)
 captures/

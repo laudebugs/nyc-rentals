@@ -1,0 +1,19 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "nyc-rentals",
+  "main": "src/server.ts",
+  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_date": "2026-12-15",
+  // Public custom domain; DNS and certificate are provisioned on first CI deploy after owner approval.
+  "routes": [{ "pattern": "nyc-rentals.laudebugs.me", "custom_domain": true }],
+  // Bind the MAP R2 bucket only after nyc-rentals-map exists so deploys never fail on a missing bucket.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "nyc-rentals",
+      // Placeholder until remote D1 database is provisioned with owner approval.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "./migrations"
+    }
+  ]
+}

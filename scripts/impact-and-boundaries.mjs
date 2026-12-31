@@ -78,7 +78,7 @@ function collectFiles(repoRoot, dirs) {
       return;
     }
     for (const entry of readdirSync(dir).sort()) {
-      if (entry.startsWith(".") || entry === "node_modules" || entry === "dist") {
+      if (entry.startsWith(".") || entry === "node_modules" || entry === "dist" || entry.endsWith(".gen.ts")) {
         continue;
       }
       const full = join(dir, entry);

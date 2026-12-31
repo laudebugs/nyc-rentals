@@ -1,6 +1,6 @@
 # NYC Rentals — Interactive Building & Transit Explorer
 
-- **Status:** Draft
+- **Status:** In progress
 - **Date:** 2026-12-31
 - **Baseline:** `main` at `8ed963a`, inspected 2026-12-31
 - **Asked for by:** Laurence

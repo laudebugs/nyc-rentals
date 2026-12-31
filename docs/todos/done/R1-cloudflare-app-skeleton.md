@@ -3,14 +3,14 @@
 | Field | Value |
 |---|---|
 | ID | `R1` |
-| Status | `ongoing` |
+| Status | `done` |
 | Plan | [nyc-rentals-app](../../plans/nyc-rentals-app.md), D1 and Section 5 |
 | Depends on | None |
-| ADRs | None |
+| ADRs | [0002](../../decisions/0002-all-cloudflare-tanstack-start-stack.md) |
 | Branch | `chore/r1-cloudflare-app-skeleton` |
-| PR title | `chore(app): bootstrap cloudflare workers, vite react, and d1 skeleton` |
+| PR title | `chore(app): bootstrap tanstack start, cloudflare workers, and d1 skeleton` |
 | Size | M |
-| PR | — |
+| PR | #6 |
 
 ## Goal
 
@@ -52,10 +52,10 @@ Set up the TypeScript app skeleton targeting Cloudflare Workers at `nyc-rentals.
 
 ## Steps
 
-- [ ] Initialize `package.json`, `tsconfig.json`, and `vite.config.ts` with pinned exact versions of React 19, Vite, TypeScript, Wrangler, and Vitest.
-- [ ] Configure `wrangler.jsonc` with `DB` (D1), static assets, and `nyc-rentals.laudebugs.me` route (leaving `MAP` R2 binding for `R4`).
-- [ ] Implement `/api/health`, `src/web/main.tsx`, and `src/web/App.tsx` with Vitest unit tests.
-- [ ] Update `Makefile`, `project-policy.json`, and `.github/workflows/ci.yml`, and record ADR `0001`.
+- [x] Initialize `package.json`, `tsconfig.json`, and `vite.config.ts` with pinned exact versions of React 19, TanStack Start, Vite, TypeScript, Wrangler, Biome, Knip, jscpd, and Vitest.
+- [x] Configure `wrangler.jsonc` with `DB` (D1), static assets via `@cloudflare/vite-plugin`, and `nyc-rentals.laudebugs.me` route (leaving `MAP` R2 binding for `R4`).
+- [x] Implement `/api/health`, `src/server.ts`, `src/worker/api-router.ts`, and TanStack Start routes (`src/router.tsx`, `src/routes/__root.tsx`, `src/routes/index.tsx`) with Vitest unit tests.
+- [x] Update `Makefile`, `project-policy.json`, and `.github/workflows/ci.yml`, and record ADR `0002`.
 
 ## Edge cases (must be covered)
 
@@ -90,10 +90,17 @@ make test
 
 ## Definition of done
 
-- [ ] Claimed: first commit moved this file `ready/` -> `ongoing/`
-- [ ] Follows the applicable guidelines
+- [x] Claimed: first commit moved this file `ready/` -> `ongoing/`
+- [x] Follows the applicable guidelines
 - [ ] `/code-review` run per `AGENTS.md`; findings and fixes in commit messages
 - [ ] If code changed: `write-readable-code` readability review run; findings fixed or explained
 - [ ] `/writing-review` run on any prose
-- [ ] `make check` and `make test` green
-- [ ] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+- [x] `make check` and `make test` green
+- [x] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+
+## Implementation Record
+
+- **Stack:** TanStack Start (`1.170.1`) + TanStack Router (`1.171.0`) + React 19 (`19.1.10`) + `@cloudflare/vite-plugin` (`1.72.2`) + Vite 8 + TypeScript 6 + Biome + Knip + jscpd + Vitest + Wrangler 4, pinned exact with 7-day `minimumReleaseAge` in `pnpm-workspace.yaml`.
+- **ADR:** Recorded as `0002-all-cloudflare-tanstack-start-stack.md` (`0001` was already taken by the scaffold).
+- **Boundary checker fix:** Skipped generated `*.gen.ts` files (TanStack Router's `routeTree.gen.ts`) in `scripts/impact-and-boundaries.mjs`.
+- **Verified:** `make ci` (docs, typecheck, Biome, Knip, jscpd, boundaries, scaffold tests, Vitest) and `WORKER_INSPECTOR=off pnpm run dry-run` (Wrangler deploy dry-run, 196.09 KiB gzipped) all green.

@@ -80,7 +80,8 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@v7.2.0
         with: { node-version: 22 }
-      # TODO(project): set up your toolchain here (pnpm, rust-toolchain, setup-python, ...).
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install --frozen-lockfile
       - run: make check-code
       - env:
           RUN_TOOLING_TESTS: ${{ needs.changes.outputs.tooling }}
