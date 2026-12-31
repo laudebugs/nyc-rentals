@@ -1,12 +1,27 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useMemo } from "react";
-import { type AffordableSearch, readAffordableSearch } from "../web/affordable/search";
+import type { AffordableResponse } from "../shared/types";
+import { type AffordableSearch, affordableAddress, readAffordableSearch } from "../web/affordable/search";
+import { readPageData } from "../web/lib/read-page-data";
 import { useWriteSearch } from "../web/lib/useWriteSearch";
 import { AffordablePage } from "../web/pages/AffordablePage";
+import { pageHead } from "../web/seo/page-head";
+
+/** The router would otherwise read the list again each time a filter changes the address. */
+const FIRST_LIST_KEPT_MS = 5 * 60_000;
 
 export const Route = createFileRoute("/affordable")({
   validateSearch: readAffordableSearch,
-  head: () => ({ meta: [{ title: "Affordable buildings — NYC Rentals" }] }),
+  // Only the list without filters. `useJson` asks for any other in the browser.
+  loader: () => readPageData<AffordableResponse>(affordableAddress({})),
+  staleTime: FIRST_LIST_KEPT_MS,
+  head: () =>
+    pageHead({
+      title: "Affordable apartments open now in New York",
+      description:
+        "Open housing lotteries, re-rentals and waiting lists in New York City on one map. Filter by income, bedrooms and borough, and see how to apply to each building.",
+      path: "/affordable",
+    }),
   component: AffordableRoute,
 });
 
@@ -20,5 +35,5 @@ function AffordableRoute() {
     [writeSearch],
   );
   const clear = useCallback(() => writeSearch(() => ({})), [writeSearch]);
-  return <AffordablePage search={search} onChange={change} onClear={clear} />;
+  return <AffordablePage first={Route.useLoaderData()} search={search} onChange={change} onClear={clear} />;
 }

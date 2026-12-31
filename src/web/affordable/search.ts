@@ -25,6 +25,12 @@ export function readAffordableSearch(raw: Record<string, unknown>): AffordableSe
   });
 }
 
+/** More than the city has had open at once. */
+const MOST_BUILDINGS = 200;
+
+export const affordableAddress = (search: AffordableSearch): string =>
+  `/api/affordable?${affordableQuery(search)}&limit=${MOST_BUILDINGS}`;
+
 export function affordableQuery({ borough, beds, income, open, adapted, anyAge }: AffordableSearch): URLSearchParams {
   return toQuery({
     borough,

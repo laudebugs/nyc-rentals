@@ -3,6 +3,7 @@ import { CATALOGUE_GROUPS } from "../catalogue/groups";
 import { Link } from "../components/Link";
 import { SkipLink } from "../components/SkipLink";
 import { ThemePicker } from "../components/ThemePicker";
+import { pageHead } from "../web/seo/page-head";
 
 /** `?group=table` draws one group alone. Without it the page lists the groups and shows the first. */
 interface CatalogueSearch {
@@ -12,9 +13,7 @@ interface CatalogueSearch {
 export const Route = createFileRoute("/components")({
   validateSearch: (search: Record<string, unknown>): CatalogueSearch =>
     typeof search.group === "string" ? { group: search.group } : {},
-  head: () => ({
-    meta: [{ title: "Components — NYC Rentals" }, { name: "robots", content: "noindex" }],
-  }),
+  head: () => pageHead({ title: "Components", isPrivate: true }),
   component: CataloguePage,
 });
 

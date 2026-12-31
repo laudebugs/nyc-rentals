@@ -1,0 +1,75 @@
+import { useMemo } from "react";
+import { BackLink } from "../../components/BackLink";
+import { Button } from "../../components/Button";
+import { Link } from "../../components/Link";
+import { LoadingRows } from "../../components/LoadingRows";
+import { Notice } from "../../components/Notice";
+import { PageHead } from "../../components/PageHead";
+import type { BuildingDetailResponse } from "../../shared/types";
+import { AppPage } from "../components/AppPage";
+import { BuildingDetails } from "../components/BuildingDetails";
+import { PinMap, type PlacedPin } from "../components/PinMap";
+import { writeMapView } from "../explorer/search";
+import { formatAddress } from "../lib/address";
+import { type FirstAnswer, useJson } from "../lib/useJson";
+import { withoutPrivateNames } from "../seo/public-building";
+
+const CLOSE_ZOOM = 16;
+
+function BuildingPlace({ building }: { building: BuildingDetailResponse["building"] }) {
+  const { bbl, latitude, longitude } = building;
+  const address = formatAddress(building.address);
+  if (latitude === null || longitude === null) return null;
+  const view = { latitude, longitude, zoom: CLOSE_ZOOM };
+  const pins: PlacedPin[] = [
+    { id: bbl, latitude, longitude, pin: { kind: "building", isChosen: true }, label: address },
+  ];
+  return (
+    <aside>
+      <PinMap label={`Map of ${address}`} pins={pins} startView={view} />
+      <p>
+        <Link href={`/?${new URLSearchParams({ at: writeMapView(view), building: bbl })}`}>
+          See the buildings around it
+        </Link>
+      </p>
+    </aside>
+  );
+}
+
+interface BuildingPageProps {
+  bbl: string;
+  first: FirstAnswer<BuildingDetailResponse> | null;
+}
+
+/** One building on a page of its own, for a link to share and for search engines to find. */
+export function BuildingPage({ bbl, first }: BuildingPageProps) {
+  const { data, hasFailed, retry } = useJson<BuildingDetailResponse>(`/api/buildings/${bbl}`, first);
+  const detail = useMemo(() => data && withoutPrivateNames(data), [data]);
+  return (
+    <AppPage currentHref="/">
+      <PageHead
+        title={detail ? formatAddress(detail.building.address) : "Building"}
+        breadcrumbs={<BackLink href="/">Search buildings</BackLink>}
+      />
+      {hasFailed && (
+        <Notice
+          kind="error"
+          title="This building did not load"
+          actions={<Button onClick={retry}>Load it again</Button>}
+        >
+          Check your connection, then try again.
+        </Notice>
+      )}
+      {!detail && !hasFailed && <LoadingRows label="Looking for the building" count={4} />}
+      {detail && (
+        <div className="page-split">
+          <div className="building-drawer">
+            <h2 className="sr">About this building</h2>
+            <BuildingDetails detail={detail} />
+          </div>
+          <BuildingPlace building={detail.building} />
+        </div>
+      )}
+    </AppPage>
+  );
+}

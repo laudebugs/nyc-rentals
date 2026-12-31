@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 interface JsonState<Data> {
   /** The last answer. It stays while the next one is on its way, so the page does not go blank. */
@@ -10,26 +10,36 @@ interface JsonState<Data> {
   isMissing: boolean;
 }
 
+/** An answer that came with the page, so the browser does not ask for it again. */
+export interface FirstAnswer<Data> {
+  address: string;
+  data: Data;
+}
+
 /**
  * Reads JSON from the app's own API. A new address drops the request before it, so a slow old answer never replaces a
  * newer one. `null` reads nothing yet. While `isLoading` is false, `data` belongs to `address`.
  */
-export function useJson<Data>(address: string | null) {
+export function useJson<Data>(address: string | null, first: FirstAnswer<Data> | null = null) {
   const [state, setState] = useState<JsonState<Data>>({
-    data: null,
-    settledAddress: null,
+    data: first?.data ?? null,
+    settledAddress: first?.address ?? null,
     hasFailed: false,
     isMissing: false,
   });
   const [attempt, setAttempt] = useState(0);
+  // The address whose answer came with the page. It is not asked for until it changes or the person retries.
+  const firstAddressRef = useRef(first?.address ?? null);
   const retry = useCallback(() => {
+    firstAddressRef.current = null;
     setState((last) => ({ ...last, settledAddress: null }));
     setAttempt((count) => count + 1);
   }, []);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new attempt reads the same address again.
   useEffect(() => {
-    if (address === null) return undefined;
+    if (address === null || address === firstAddressRef.current) return undefined;
+    firstAddressRef.current = null;
     const request = new AbortController();
     fetch(address, { signal: request.signal })
       .then(async (response) => {

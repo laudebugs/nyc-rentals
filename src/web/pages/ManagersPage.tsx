@@ -11,12 +11,23 @@ import { AppPage } from "../components/AppPage";
 import { ContactLinks } from "../components/ContactLinks";
 import { BoroughFilter } from "../components/filter-fields";
 import { ManagerSplitView } from "../components/ManagerSplitView";
-import { useJson } from "../lib/useJson";
+import { type FirstAnswer, useJson } from "../lib/useJson";
 import { type ManagerInArea, type ManagersSearch, managersIn, sortManagers } from "../managers/search";
 
-interface ManagersPageProps {
+export const MANAGERS_ADDRESS = "/api/managers";
+
+export interface ManagersResponse {
+  managers: ManagerSummary[];
+}
+
+interface ManagersToolbarProps {
   search: ManagersSearch;
   onChange: (changes: ManagersSearch) => void;
+}
+
+interface ManagersPageProps extends ManagersToolbarProps {
+  /** The managers, when they came with the page. */
+  first: FirstAnswer<ManagersResponse> | null;
 }
 
 function ManagerRow({ row: { manager, buildings }, mostBuildings }: { row: ManagerInArea; mostBuildings: number }) {
@@ -54,7 +65,7 @@ function ManagerList({ managers }: { managers: readonly ManagerInArea[] }) {
   );
 }
 
-function ManagersToolbar({ search, onChange }: ManagersPageProps) {
+function ManagersToolbar({ search, onChange }: ManagersToolbarProps) {
   const isSplit = search.view === "split";
   return (
     <div className="managers-toolbar">
@@ -76,8 +87,8 @@ function ManagersToolbar({ search, onChange }: ManagersPageProps) {
 }
 
 /** Every manager that rents its homes itself, as a list or as a table with a preview. */
-export function ManagersPage({ search, onChange }: ManagersPageProps) {
-  const { data, hasFailed, retry } = useJson<{ managers: ManagerSummary[] }>("/api/managers");
+export function ManagersPage({ first, search, onChange }: ManagersPageProps) {
+  const { data, hasFailed, retry } = useJson<ManagersResponse>(MANAGERS_ADDRESS, first);
   const isSplit = search.view === "split";
   const managers = useMemo(
     () => sortManagers(managersIn(data?.managers ?? [], search.borough), isSplit ? search : {}),

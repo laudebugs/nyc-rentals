@@ -3,10 +3,11 @@ import { useCallback } from "react";
 import { useWriteSearch } from "../web/lib/useWriteSearch";
 import { SavedPage } from "../web/pages/SavedPage";
 import { readSavedSearch, type SavedSearch } from "../web/saved/search";
+import { pageHead } from "../web/seo/page-head";
 
 export const Route = createFileRoute("/saved")({
   validateSearch: readSavedSearch,
-  head: () => ({ meta: [{ title: "Saved buildings — NYC Rentals" }] }),
+  head: () => pageHead({ title: "Saved buildings", isPrivate: true }),
   component: SavedRoute,
 });
 

@@ -9,7 +9,7 @@ import { formatMiles, milesBetween } from "../../lib/distance";
 import { formatUsd } from "../../lib/money";
 import { formatSpan } from "../../lib/span";
 import type { AffordableOpportunityItem, AffordableResponse } from "../../shared/types";
-import { type AffordableSearch, affordableQuery } from "../affordable/search";
+import { type AffordableSearch, affordableAddress } from "../affordable/search";
 import { AppPage } from "../components/AppPage";
 import { ContactLinks } from "../components/ContactLinks";
 import { AmountFilter, BedsFilter, BoroughFilter } from "../components/filter-fields";
@@ -21,15 +21,13 @@ import { formatBeds, type MapView } from "../explorer/search";
 import { formatAddress } from "../lib/address";
 import { useClearableFilters } from "../lib/useClearableFilters";
 import { type HereState, useHere } from "../lib/useHere";
-import { useJson } from "../lib/useJson";
+import { type FirstAnswer, useJson } from "../lib/useJson";
 import type { MapPoint } from "../map/usePinPositions";
 import { TermNote } from "../terms/TermNote";
 import { TermTag } from "../terms/TermTag";
 import { OPENING_TERMS } from "../terms/terms";
 
 const WHOLE_CITY: MapView = { latitude: 40.73, longitude: -73.93, zoom: 9.6 };
-/** More than the city has had open at once. */
-const MOST_BUILDINGS = 200;
 /** Closer than this the rents have room beside each other. */
 const RENTS_ZOOM = 12;
 /** With a place to measure from, the map shows it and this many of the nearest buildings. */
@@ -144,6 +142,8 @@ function placePins(
 }
 
 interface AffordablePageProps {
+  /** The list without filters, when it came with the page. */
+  first: FirstAnswer<AffordableResponse> | null;
   search: AffordableSearch;
   onChange: (change: AffordableSearch) => void;
   onClear: () => void;
@@ -153,7 +153,7 @@ function AffordableFilters({
   search,
   onChange,
   hereState,
-}: Omit<AffordablePageProps, "onClear"> & { hereState: HereState }) {
+}: Omit<AffordablePageProps, "first" | "onClear"> & { hereState: HereState }) {
   return (
     <section className="affordable-filters" aria-label="Filters">
       <PlaceField label="Near" hereState={hereState} />
@@ -220,12 +220,10 @@ const pointsOf = (opportunities: readonly AffordableOpportunityItem[]): readonly
     latitude === null || longitude === null ? [] : { latitude, longitude },
   );
 
-export function AffordablePage({ search, onChange, onClear }: AffordablePageProps) {
+export function AffordablePage({ first, search, onChange, onClear }: AffordablePageProps) {
   const { clearCount, change, clear } = useClearableFilters(onChange, onClear);
   const [hasRoomForRents, setHasRoomForRents] = useState(false);
-  const { data, isLoading, hasFailed, retry } = useJson<AffordableResponse>(
-    `/api/affordable?${affordableQuery(search)}&limit=${MOST_BUILDINGS}`,
-  );
+  const { data, isLoading, hasFailed, retry } = useJson<AffordableResponse>(affordableAddress(search), first);
   const hereState = useHere();
   const { here } = hereState;
   const [isMapLarge, setIsMapLarge] = useState(false);

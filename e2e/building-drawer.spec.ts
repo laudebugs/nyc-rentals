@@ -71,3 +71,20 @@ test("Escape closes the details and gives the keyboard back to the row", async (
   await expect(drawerOf(page)).toHaveCount(0);
   await expect(row).toBeFocused();
 });
+
+test("the details lead to a page of the building's own, with its name as the title", async ({ page }) => {
+  const listing = { ...HOME, listerName: "Olivia Illouz", listerContact: "+19174508178" };
+  await answerWith(page, buildingDetail({ entities: [AGENT], listings: [listing] }));
+  await page.goto("/?building=1000410001");
+  await drawerOf(page).getByRole("link", { name: "This building’s own page, to share" }).click();
+  await expect(page).toHaveURL("/buildings/1000410001");
+  await expect(page).toHaveTitle("66 Pine Street, Manhattan — NYC Rentals");
+  await expect(page.getByRole("heading", { level: 1, name: "66 Pine Street" })).toBeVisible();
+  await expect(page.getByText("Olivia Illouz")).toHaveCount(0);
+  expect(await sidewaysScroll(page)).toBe(0);
+  expect(await faintTexts(page)).toEqual([]);
+  expect(await brokenMarkup(page)).toEqual([]);
+  // The server has no data here, so a fresh visit gets its details from the browser.
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1, name: "66 Pine Street" })).toBeVisible();
+});

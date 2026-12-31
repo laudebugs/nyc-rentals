@@ -1,0 +1,45 @@
+import { describe, expect, it } from "vitest";
+import { handleSitemapRoute } from "../../src/worker/sitemaps";
+import { seedFixtureDatabase } from "./fixture";
+import { createSqliteD1Adapter } from "./sqlite-d1";
+
+const SITE = "https://nyc-rentals.laudebugs.me";
+
+const fixtureDb = () => createSqliteD1Adapter(seedFixtureDatabase());
+
+async function readSitemap(path: string) {
+  const response = await handleSitemapRoute(new Request(`${SITE}${path}`), { DB: fixtureDb() });
+  const xml = (await response?.text()) ?? "";
+  return {
+    status: response?.status,
+    paths: [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map(([, url]) => url?.replace(SITE, "")),
+  };
+}
+
+describe("the sitemaps", () => {
+  it("name one file for the pages and one for each borough", async () => {
+    const { paths } = await readSitemap("/sitemap.xml");
+    expect(paths).toHaveLength(6);
+    expect(paths).toContain("/sitemaps/buildings-staten-island.xml");
+  });
+
+  it("list the main pages and the managers that rent direct", async () => {
+    const { paths } = await readSitemap("/sitemaps/pages.xml");
+    expect(paths.slice(0, 4)).toEqual(["/", "/affordable", "/managers", "/terms"]);
+    expect(paths.slice(4).every((path) => path?.startsWith("/managers/"))).toBe(true);
+    expect(paths.length).toBeGreaterThan(4);
+  });
+
+  it("list the buildings of one borough", async () => {
+    const { paths } = await readSitemap("/sitemaps/buildings-brooklyn.xml");
+    expect(paths).toEqual(["/buildings/3020000010"]);
+  });
+
+  it("answer 404 for a file that does not exist", async () => {
+    expect((await readSitemap("/sitemaps/buildings-boston.xml")).status).toBe(404);
+  });
+
+  it("leave other addresses to the rest of the app", () => {
+    expect(handleSitemapRoute(new Request(`${SITE}/terms`), { DB: fixtureDb() })).toBeNull();
+  });
+});

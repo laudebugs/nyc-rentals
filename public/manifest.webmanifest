@@ -1,6 +1,9 @@
 {
   "id": "/",
   "name": "NYC Rentals",
+  "description": "New York apartment buildings on a map: homes to rent, who manages them and how to reach them.",
+  "lang": "en-US",
+  "categories": ["house", "lifestyle"],
   "short_name": "NYC Rentals",
   "start_url": "/",
   "display": "browser",
