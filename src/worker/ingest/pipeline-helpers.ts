@@ -14,7 +14,7 @@ interface PipelineExecutionContext {
   nowIso: string;
 }
 
-interface PipelineExecutionResult {
+export interface PipelineExecutionResult {
   recordsFetched: number;
   recordsUpserted: number;
   recordsSkipped: number;

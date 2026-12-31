@@ -3,6 +3,7 @@ import { runBuildingSignals } from "./building-signals";
 import { runHousingAnywhereNyc } from "./housinganywhere";
 import { runHpdBuildingRecord } from "./hpd-building-record";
 import { type NoticeOpening, readNoticeOpening } from "./nychdc-notice";
+import { runAvalonBay, runRelatedRentals, runRockrose, runStonehengeNyc, runUdr } from "./operators";
 import {
   BOROUGH_BY_CODE,
   buildSocrataUrl,
@@ -604,4 +605,9 @@ export const PIPELINE_HANDLERS: Record<string, PipelineHandler> = {
   "acris-recent-deeds": runAcrisRecentDeeds,
   "housinganywhere-nyc": runHousingAnywhereNyc,
   "building-signals": runBuildingSignals,
+  "avalonbay-communities": runAvalonBay,
+  rockrose: runRockrose,
+  "related-rentals": runRelatedRentals,
+  "stonehenge-nyc": runStonehengeNyc,
+  udr: runUdr,
 };
