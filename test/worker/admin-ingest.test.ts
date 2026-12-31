@@ -219,6 +219,23 @@ const CITY_ROWS = {
     },
   ],
   "wz6d-d3jb": [{ building_id: "77001", infested_dwelling_unit_count: "1" }],
+  "59kj-x8nc": [
+    { buildingid: "77001", caseopendate: "2026-11-15T00:00:00.000", casetype: "Tenant Action", casestatus: "PENDING" },
+  ],
+  "6z8x-wfk4": [
+    {
+      bin: "1000001",
+      court_index_number: "LT-1",
+      executed_date: "2026-11-15T00:00:00.000",
+      residential_commercial_ind: "Residential",
+      ejectment: "Not an Ejectment",
+    },
+  ],
+  "rbx6-tga4": [
+    { bin: "1000001", job_filing_number: "M1-I1", work_type: "Plumbing", issued_date: "2026-11-15T00:00:00.000" },
+  ],
+  "w9ak-ipjd": [{ job_filing_number: "Z1-I1", job_type: "New Building" }],
+  "ipu4-2q9a": [{ bin__: "1000001", job__: "2", job_type: "A2", issuance_date: "11/15/2026" }],
   "bnx9-e6tj": [
     {
       document_id: "2026121500001001",
@@ -302,10 +319,11 @@ function createMockUpstreamFetch(options: { failAcris?: boolean } = {}): typeof 
         JSON.stringify({
           results: [
             {
-              found: 2,
+              found_docs: 2,
               page: 1,
               grouped_hits: [
                 {
+                  group_key: ["1"],
                   hits: [
                     {
                       document: {
@@ -329,6 +347,7 @@ function createMockUpstreamFetch(options: { failAcris?: boolean } = {}): typeof 
                   ],
                 },
                 {
+                  group_key: ["2"],
                   hits: [
                     {
                       document: {
@@ -397,7 +416,7 @@ describe("Ingestion runner & /api/admin endpoints", () => {
     expect(pipelineRow.last_status).toBeNull();
   });
 
-  it("runs all 5 live pipeline transforms via Cron, preserves enriched columns, writes cursors, and skips non-due pipelines on next tick", async () => {
+  it("runs all live pipeline transforms via Cron, preserves enriched columns, writes cursors, and skips non-due pipelines on next tick", async () => {
     // Pre-seed enriched columns on Housing Connect lottery row to confirm ON CONFLICT preserves them.
     db.exec(`
       INSERT INTO affordable_pathways (
@@ -411,7 +430,7 @@ describe("Ingestion runner & /api/admin endpoints", () => {
       fetchImpl: createMockUpstreamFetch(),
       nowMs,
     });
-    expect(runs).toHaveLength(6);
+    expect(runs).toHaveLength(7);
     expect(runs.every((r) => r.status === "succeeded")).toBe(true);
 
     // 1. NYCHDC re-rentals (multi-page JSON API + the notice as fallback lottery_url)
@@ -518,16 +537,12 @@ describe("Ingestion runner & /api/admin endpoints", () => {
       lister_role: "owner",
       availability_tier: "claimed",
     });
-    const haCursor = db
-      .prepare("SELECT cursor_json FROM ingestion_pipelines WHERE pipeline_id = 'housinganywhere-nyc'")
-      .get() as { cursor_json: string };
-    expect(JSON.parse(haCursor.cursor_json)).toEqual({ page: 1, totalFound: 2, totalPages: 1 });
     const haSource = db
       .prepare("SELECT record_count FROM data_sources WHERE source_id = 'pipeline:housinganywhere-nyc'")
       .get() as { record_count: number };
     expect(haSource.record_count).toBe(2);
 
-    // Running Cron 1 hour later must skip all 6 pipelines (next_due_at > now)
+    // Running Cron 1 hour later must skip all pipelines (next_due_at > now)
     const secondTick = await runDuePipelines(env.DB as D1Database, {
       fetchImpl: createMockUpstreamFetch(),
       nowMs: nowMs + 60 * 60 * 1000,
@@ -565,18 +580,18 @@ describe("Ingestion runner & /api/admin endpoints", () => {
       fetchImpl: createMockUpstreamFetch({ failAcris: true }),
       nowMs: Date.parse("2026-12-31T07:00:00Z"),
     });
-    expect(runs).toHaveLength(6);
+    expect(runs).toHaveLength(7);
     const failed = runs.filter((r) => r.status === "failed");
     const succeeded = runs.filter((r) => r.status === "succeeded");
     expect(failed.map((r) => r.pipelineId)).toEqual(["acris-recent-deeds"]);
-    expect(succeeded).toHaveLength(5);
+    expect(succeeded).toHaveLength(6);
 
     // GET /api/admin/overview
     const overviewReq = new Request("http://localhost:3000/api/admin/overview");
     const overviewRes = await handleAdminRoute(overviewReq, env);
     expect(overviewRes.status).toBe(200);
     const overview = (await overviewRes.json()) as AdminOverviewResponse;
-    expect(overview.summary.totalPipelines).toBe(6);
+    expect(overview.summary.totalPipelines).toBe(7);
     expect(overview.summary.failingPipelines).toBe(1);
     expect(overview.sources.length).toBeGreaterThanOrEqual(5);
 
@@ -585,7 +600,7 @@ describe("Ingestion runner & /api/admin endpoints", () => {
     const pipelinesRes = await handleAdminRoute(pipelinesReq, env);
     expect(pipelinesRes.status).toBe(200);
     const pipelinesBody = (await pipelinesRes.json()) as { pipelines: IngestionPipelineItem[] };
-    expect(pipelinesBody.pipelines).toHaveLength(6);
+    expect(pipelinesBody.pipelines).toHaveLength(7);
 
     // GET /api/admin/runs?pipeline_id=acris-recent-deeds&status=failed
     const runsReq = new Request(

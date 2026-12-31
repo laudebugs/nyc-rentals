@@ -407,7 +407,11 @@ export function AdminPage() {
   };
 
   return (
-    <AppPage currentHref="/admin" className="admin-page">
+    <AppPage
+      currentHref="/admin"
+      className="admin-page"
+      toast={toastMessage && <Toast onClose={clearToast}>{toastMessage}</Toast>}
+    >
       <PageHead
         title="Ingestion pipelines"
         summary="Monitor Cloudflare Cron schedules, inspect dataset freshness, and trigger dry or live runs."
@@ -447,8 +451,6 @@ export function AdminPage() {
           onToggle={(pipeline) => void handleToggle(pipeline)}
         />
       )}
-
-      {toastMessage && <Toast onClose={clearToast}>{toastMessage}</Toast>}
     </AppPage>
   );
 }

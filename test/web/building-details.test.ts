@@ -5,7 +5,7 @@ import type {
   BuildingEntityItem,
   BuildingListingItem,
 } from "../../src/shared/types";
-import { checksBeforeApplying, cityPages, recordFacts } from "../../src/web/building/checks";
+import { checksBeforeApplying, cityPages, recordFacts, signalFacts } from "../../src/web/building/checks";
 import { canBeReached, findManager, findRecipient } from "../../src/web/building/contact";
 import { applicationFacts, describeAccess, ownershipOf, programsOf } from "../../src/web/building/facts";
 import { mailtoHref, moveInMonths, otherStreets, smsHref, writeMessage } from "../../src/web/building/inquiry";
@@ -167,6 +167,27 @@ describe("checks before applying", () => {
     });
     expect(facts.map(({ value }) => value)).toEqual(["0", null, "2"]);
     expect(facts[0]?.note).toBe("Checked 31 December 2026");
+  });
+});
+
+describe("signalFacts", () => {
+  const signals = {
+    courtCases24m: 0,
+    courtCasesOpen: 0,
+    renovationJobs12m: 0,
+    evictions24m: 0,
+    checkedAt: "2026-12-31",
+  };
+
+  it("shows a zero with the day of the check", () => {
+    const facts = signalFacts(signals);
+    expect(facts.map(({ value }) => value)).toEqual(["0", "0", "0"]);
+    for (const { note } of facts) expect(note).toContain("Checked 31 December 2026");
+  });
+
+  it("says how many court cases are still open", () => {
+    const [courtCases] = signalFacts({ ...signals, courtCases24m: 1204, courtCasesOpen: 3 });
+    expect(courtCases).toMatchObject({ value: "1,204", note: "3 still open. Checked 31 December 2026" });
   });
 });
 

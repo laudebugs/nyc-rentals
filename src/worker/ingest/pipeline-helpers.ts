@@ -46,6 +46,16 @@ export function bindSafeFetch(raw?: typeof fetch): StandaloneFetch {
   return (input, init) => fn(input, init);
 }
 
+/** The same day in an earlier year. 29 February becomes 28 February. */
+export function yearsBefore(isoDate: string, years: number): string {
+  const monthAndDay = isoDate.slice(5);
+  return `${Number(isoDate.slice(0, 4)) - years}-${monthAndDay === "02-29" ? "02-28" : monthAndDay}`;
+}
+
+export const BOROUGH_CODE_BY_CITY_NAME = new Map(
+  Object.entries(BOROUGH_BY_CODE).map(([code, name]) => [name.toUpperCase(), code]),
+);
+
 export function toFiniteNumber(raw: unknown): number | null {
   if (typeof raw === "number" && Number.isFinite(raw)) return raw;
   if (typeof raw === "string" && raw.trim() !== "") {
