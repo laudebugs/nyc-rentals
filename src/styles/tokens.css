@@ -1,0 +1,111 @@
+/* Color roles, type sizes and the height of controls. Components read these and never hard-code a color. */
+
+/* Which half of each `light-dark(light, dark)` pair below counts. */
+[data-theme="light"] {
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+}
+[data-theme="auto"] {
+  color-scheme: light dark;
+}
+
+:root {
+  --paper: light-dark(#efeee9, #161614);
+  --panel: light-dark(#fbfaf6, #22221f);
+  --hover: light-dark(#e2e0d8, #2c2b27);
+  --ink: light-dark(#111111, #edece6);
+  --soft: light-dark(#5f5e58, #a9a79e);
+  --line: light-dark(#c9c6bb, #45443e);
+  --edge: light-dark(#7f7d75, #7f7d74);
+  --accent: light-dark(#c93f0a, #d4450c);
+  --on-accent: #ffffff;
+  --accent-text: light-dark(#b3340a, #ff8f63);
+  --link: light-dark(#1d46c7, #9db2ff);
+  --ok: light-dark(#1e6a3c, #7bcb95);
+  --warn: light-dark(#7a5200, #e8b84b);
+  --error: light-dark(#a3123a, #ff8da1);
+  --veil: light-dark(rgba(17, 17, 17, 0.45), rgba(0, 0, 0, 0.65));
+  --land: light-dark(#e4e2da, #1e1e1b);
+  --water: light-dark(#dfe2e0, #0c1013);
+  --street: light-dark(#d3d0c6, #33322e);
+  --lot: light-dark(#fbfaf6, #22221f);
+  /* Lines drawn on the map, adjusted to the theme. The bullets below keep the official colors. */
+  --line-123: light-dark(#d82233, #ec5260);
+  --line-456: light-dark(#00803f, #22b573);
+  --line-7: light-dark(#9a38a1, #c768ce);
+  --line-ace: light-dark(#0062cf, #4d97f5);
+  --line-bdfm: light-dark(#c24f00, #eb6800);
+  --line-g: light-dark(#5e7828, #799534);
+  --line-jz: light-dark(#8e5c33, #bd8a5c);
+  --line-l: light-dark(#66707a, #8d979e);
+  --line-nqrw: light-dark(#8f6a00, #f6bc26);
+  --mode-bus: light-dark(#2f6f8f, #6fb6d6);
+  --mode-rail: light-dark(#5a4a8c, #a99ae0);
+  --mode-ferry: light-dark(#00727e, #4cc2ce);
+  --mode-bike: light-dark(#4c7a1f, #93c45c);
+  --step-0: light-dark(#e4e2da, #1e1e1b);
+  --step-1: light-dark(#f2c9b4, #4a2416);
+  --step-2: light-dark(#e89b78, #7a3517);
+  --step-3: light-dark(#d8683b, #af4517);
+  --step-4: light-dark(#b3340a, #ea6a35);
+  --step-5: light-dark(#6f1d02, #ffb899);
+}
+[data-contrast="more"] {
+  --paper: light-dark(#ffffff, #000000);
+  --panel: light-dark(#ffffff, #000000);
+  --hover: light-dark(#f0f0f0, #1f1f1f);
+  --ink: light-dark(#000000, #ffffff);
+  --soft: light-dark(#333333, #e0e0e0);
+  --line: light-dark(#6e6e6e, #9a9a9a);
+  --edge: light-dark(#000000, #ffffff);
+  --accent: light-dark(#962c00, #ff9166);
+  --on-accent: light-dark(#ffffff, #000000);
+  --accent-text: light-dark(#962c00, #ff9166);
+  --link: light-dark(#0a2fb0, #a9bbff);
+  --ok: light-dark(#0e4f28, #8ee0a8);
+  --warn: light-dark(#5c3d00, #ffd060);
+  --error: light-dark(#850a2c, #ffa3b3);
+  --veil: light-dark(rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0.8));
+  --land: light-dark(#ffffff, #000000);
+  --water: light-dark(#d5e3ea, #14252e);
+  --street: light-dark(#a8a8a8, #4f4f4f);
+  --lot: light-dark(#ffffff, #111111);
+}
+:root {
+  --sans: "Inter Tight Variable", "Helvetica Neue", Arial, sans-serif;
+  --mono: "Geist Mono Variable", ui-monospace, Menlo, monospace;
+  --t-small: 13px;
+  --t-note: 14px;
+  --t-body: 15px;
+  --t-row: 17px;
+  --t-section: 20px;
+  --t-figure: 26px;
+  --t-title: 34px;
+  --t-page: 44px;
+  --t-hero: 60px;
+  --control: 36px;
+  --fast: 120ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --float: 0 0 0 1px var(--ink), 0 10px 28px rgba(0, 0, 0, 0.18);
+}
+@media (pointer: coarse) {
+  :root {
+    --control: 44px;
+  }
+}
+
+/* The official bullet colors, the same in every theme because riders know them. */
+:root {
+  --bullet-123: #d82233;
+  --bullet-456: #00803f;
+  --bullet-7: #9a38a1;
+  --bullet-ace: #0062cf;
+  --bullet-bdfm: #c24f00;
+  --bullet-g: #5e7828;
+  --bullet-jz: #8e5c33;
+  --bullet-l: #66707a;
+  --bullet-nqrw: #f6bc26;
+  --bullet-dark-word: #111111;
+}

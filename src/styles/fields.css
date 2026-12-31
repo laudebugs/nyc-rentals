@@ -1,0 +1,384 @@
+/* Text fields, lists, dates, checkboxes, radios, switches and chips. */
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.field > label,
+.field .label {
+  font-weight: 600;
+}
+.ui .input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: var(--control);
+  padding: 0 10px;
+  background: var(--panel);
+  border: 1px solid var(--ink);
+  text-align: left;
+}
+.ui textarea.input {
+  display: block;
+  padding: 9px 10px;
+  resize: vertical;
+  line-height: 1.45;
+}
+.ui .input > input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  align-self: stretch;
+  background: none;
+  border: 0;
+  padding: 0;
+  outline: none;
+}
+.ui .input > input:focus-visible {
+  outline: none;
+}
+.ui .input:has(> input:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.ui ::placeholder {
+  color: var(--soft);
+  opacity: 1;
+}
+.ui .input.is-hover {
+  background: var(--hover);
+}
+@media (hover: hover) {
+  .ui button.input:not([disabled]):hover {
+    background: var(--hover);
+  }
+}
+.ui .input.bad {
+  border-color: var(--error);
+  box-shadow: inset 0 0 0 1px var(--error);
+}
+.ui .input[disabled],
+.ui .input.off {
+  border: 1px dashed var(--edge);
+  background: none;
+  color: var(--soft);
+}
+.ui .input .grow {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.say {
+  display: flex;
+  gap: 6px;
+  font-size: var(--t-note);
+  color: var(--soft);
+  align-items: flex-start;
+}
+.say.bad {
+  color: var(--error);
+}
+.say.ok {
+  color: var(--ok);
+}
+.say .i {
+  margin-top: 2px;
+}
+
+.ui .native {
+  appearance: none;
+  font: inherit;
+  color: inherit;
+  border-radius: 0;
+}
+.ui .clear {
+  align-self: stretch;
+  padding: 0 4px;
+}
+/* The real input covers its row, so touch, keyboard and forms all work; the box beside it is a drawing. */
+.tick,
+.switch {
+  position: relative;
+  display: flex;
+  gap: 10px;
+  min-height: var(--control);
+  cursor: pointer;
+}
+.tick {
+  align-items: flex-start;
+  padding: 8px;
+  margin-inline: -8px;
+  width: max-content;
+  max-width: calc(100% + 16px);
+}
+.switch {
+  align-items: center;
+  width: max-content;
+  max-width: 100%;
+}
+.ui :is(.tick, .switch, .pick) > input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+.box {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border: 1px solid var(--ink);
+  background: var(--panel);
+  display: grid;
+  place-items: center;
+  color: var(--paper);
+}
+.box .i {
+  grid-area: 1 / 1;
+  width: 14px;
+  height: 14px;
+  stroke-width: 2;
+  opacity: 0;
+}
+input:is(:checked, :indeterminate) + .box {
+  background: var(--ink);
+}
+input:checked:not(:indeterminate) + .box .yes,
+input[type="checkbox"]:indeterminate + .box .some {
+  opacity: 1;
+}
+input[type="radio"]:indeterminate + .box {
+  background: var(--panel);
+}
+.box.round {
+  border-radius: 50%;
+}
+.box.round::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--paper);
+  opacity: 0;
+}
+input:checked + .box.round::after {
+  opacity: 1;
+}
+.ui :is(.tick, .switch, .pick):has(> input:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+.ui :is(.tick, .switch, .pick) > input:focus-visible {
+  outline: none;
+}
+.tick:has(:disabled) {
+  color: var(--soft);
+  cursor: not-allowed;
+}
+input:disabled + .box {
+  border: 1px dashed var(--edge);
+  background: none;
+  color: var(--soft);
+}
+.rail {
+  flex: none;
+  width: 38px;
+  height: 20px;
+  border: 1px solid var(--ink);
+  background: var(--panel);
+  position: relative;
+}
+.rail::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  background: var(--ink);
+  transition: transform var(--fast) var(--ease);
+}
+input:checked + .rail {
+  background: var(--ink);
+}
+input:checked + .rail::after {
+  transform: translateX(18px);
+  background: var(--paper);
+}
+@media (hover: hover) {
+  :is(.tick, .pick):hover input:not(:disabled) + .box {
+    box-shadow: 0 0 0 3px var(--line);
+  }
+}
+/* A checkbox alone in a cell fills it, so the whole cell can be pressed. */
+.pick {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+.pick .box {
+  margin: 0;
+}
+.ui label.opt {
+  position: relative;
+  cursor: pointer;
+}
+.ui label.opt > input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+.ui label.opt:has(:checked) {
+  font-weight: 600;
+}
+.ui label.opt:has(:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ui .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--control);
+  padding: 0 12px;
+  border: 1px solid var(--edge);
+  background: none;
+}
+.ui .chip[aria-pressed="true"] {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+  font-weight: 600;
+}
+.ui .chip.is-hover {
+  background: var(--hover);
+}
+@media (hover: hover) {
+  .ui .chip:not([disabled]):hover {
+    background: var(--hover);
+  }
+}
+.ui .chip[disabled] {
+  border-style: dashed;
+  color: var(--soft);
+}
+.token {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border: 1px solid var(--ink);
+  padding-left: 10px;
+  min-height: var(--control);
+}
+.ui .token button {
+  width: 32px;
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+}
+@media (hover: hover) {
+  .ui .token button:hover {
+    background: var(--hover);
+  }
+}
+
+@media (pointer: coarse) {
+  .ui .token button {
+    width: 44px;
+    min-height: 44px;
+  }
+}
+.chips.tokens {
+  align-items: center;
+}
+.cal {
+  border-collapse: collapse;
+}
+.cal th {
+  height: 26px;
+  width: 40px;
+  font-weight: 400;
+  font-size: var(--t-note);
+  color: var(--soft);
+  padding: 0;
+}
+.cal td {
+  padding: 0;
+}
+.ui .cal button {
+  width: 40px;
+  height: 40px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.ui .cal button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 600;
+}
+.ui .cal button:disabled {
+  color: var(--edge);
+  text-decoration: line-through;
+}
+.ui .cal button[aria-current="date"] {
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.ui .cal button:focus-visible {
+  outline-offset: -2px;
+}
+.ui .cal button[aria-pressed="true"]:focus-visible {
+  outline-color: var(--paper);
+  outline-offset: -4px;
+}
+@media (hover: hover) {
+  .ui .cal button:not(:disabled):not([aria-pressed="true"]):hover {
+    background: var(--hover);
+  }
+}
+.cal-panel {
+  padding: 12px;
+  max-height: none;
+}
+.cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+.two-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.ui .nothing-found {
+  padding: 12px 14px;
+}
+/* The real input lies on top of what is drawn for it, so a press always lands on it. */
+.ui :is(.tick, .pick, .switch, label.opt) > input {
+  z-index: 1;
+}
+@media (pointer: coarse) {
+  .switch {
+    min-width: 44px;
+  }
+}

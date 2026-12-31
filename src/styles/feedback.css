@@ -1,0 +1,216 @@
+/* Messages, waiting, dialogs and sheets. */
+
+@keyframes turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+.spin {
+  animation: turn 0.9s linear infinite;
+}
+.bone {
+  background: var(--line);
+  height: 12px;
+  animation: pulse 1.6s ease-in-out infinite;
+}
+.bar {
+  height: 8px;
+  border: 1px solid var(--ink);
+  background: var(--panel);
+}
+.bar > span {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+}
+@media (prefers-reduced-motion: reduce) {
+  .spin,
+  .bone {
+    animation: none;
+  }
+  .ui * {
+    /* biome-ignore lint/complexity/noImportantStyles: a reader who asks for no motion gets none, whatever a component says. */
+    transition: none !important;
+  }
+}
+
+.notice {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  align-items: start;
+}
+.notice h3 {
+  font-size: var(--t-body);
+  font-weight: 600;
+}
+.notice > .i {
+  grid-row: 1;
+  width: 20px;
+  height: 20px;
+}
+.notice.ok > .i {
+  color: var(--ok);
+}
+.notice.warn > .i {
+  color: var(--warn);
+}
+.notice.error > .i {
+  color: var(--error);
+}
+.notice > div {
+  min-width: 0;
+}
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--ink);
+  color: var(--paper);
+  padding: 4px 6px 4px 16px;
+  width: max-content;
+  max-width: 100%;
+}
+.ui .toast .btn {
+  color: inherit;
+  border-color: transparent;
+}
+.ui .toast .btn:hover {
+  background: var(--soft);
+}
+.ui .toast :focus-visible {
+  outline-color: var(--paper);
+  outline-offset: -3px;
+}
+.dialog {
+  background: var(--panel);
+  box-shadow: var(--float);
+  padding: 22px 24px;
+  width: min(440px, 100%);
+}
+.dialog h3 {
+  font-size: var(--t-section);
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+}
+.card {
+  border: 1px solid var(--ink);
+  background: var(--panel);
+  padding: 18px 20px;
+}
+.card.key-card {
+  border: 2px solid var(--accent);
+}
+
+.notice > .actions {
+  grid-column: 2 / -1;
+  margin-top: 8px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.actions.end {
+  justify-content: flex-end;
+}
+.empty {
+  padding: 26px 24px;
+}
+.empty h3 {
+  font-size: var(--t-section);
+  letter-spacing: -0.015em;
+}
+.empty p {
+  margin: 4px 0 14px;
+}
+.offline {
+  border: 1px solid var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  background: var(--panel);
+}
+.busy {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+.progress {
+  width: 280px;
+  max-width: 100%;
+}
+.progress > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.loading > div {
+  display: flex;
+  gap: 14px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.loading > div > .bone {
+  width: 72px;
+  height: 56px;
+}
+.loading .lines {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 6px;
+}
+.ui dialog {
+  border: 0;
+  border-radius: 0;
+  color: var(--ink);
+  background: var(--panel);
+}
+.ui dialog::backdrop {
+  background: var(--veil);
+}
+.ui dialog.dialog {
+  margin: auto;
+  max-width: calc(100vw - 32px);
+}
+.dialog p {
+  margin: 8px 0 18px;
+}
+.ui dialog.sheet {
+  position: fixed;
+  inset: auto 0 0 0;
+  width: 100%;
+  max-width: none;
+  max-height: 85dvh;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--ink);
+}
+.sheet-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--panel);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 8px 8px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.sheet-head h3 {
+  font-size: var(--t-section);
+  letter-spacing: -0.015em;
+}
+.sheet-body {
+  padding: 6px 16px max(14px, env(safe-area-inset-bottom));
+}

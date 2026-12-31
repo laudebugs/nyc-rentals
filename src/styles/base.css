@@ -1,0 +1,93 @@
+/*
+ * The page itself, resets, the one focus frame, and icons.
+ * A rule needs the `.ui` prefix only to win over another rule: over `.ui a` for links, or over a state of the same part.
+ */
+.ui {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 var(--t-body) / 1.4 var(--sans);
+  box-sizing: border-box;
+  -webkit-font-smoothing: antialiased;
+}
+.ui *,
+.ui *::before,
+.ui *::after {
+  box-sizing: border-box;
+}
+:where(.ui) :where(h1, h2, h3, h4, p, ul, ol, dl, dd, figure, fieldset) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+:where(.ui) :where(button, input, textarea) {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  border-radius: 0;
+}
+:where(.ui) :where(button) {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+}
+.ui :is(button, a, input, textarea, summary, [tabindex]):focus-visible,
+.ui .is-focus {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.ui [disabled],
+.ui [aria-disabled="true"] {
+  cursor: not-allowed;
+}
+.ui .sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.ui .num {
+  font-variant-numeric: tabular-nums;
+}
+.ui .note {
+  font-size: var(--t-note);
+  color: var(--soft);
+}
+.ui .soft {
+  color: var(--soft);
+}
+.ui .strong {
+  font-weight: 600;
+}
+.ui .accent {
+  color: var(--accent-text);
+}
+
+.i {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: square;
+  stroke-linejoin: miter;
+  display: block;
+}
+.i.m {
+  width: 20px;
+  height: 20px;
+}
+.i.l {
+  width: 24px;
+  height: 24px;
+}
+
+.i.up {
+  transform: rotate(180deg);
+}

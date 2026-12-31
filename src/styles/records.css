@@ -1,0 +1,353 @@
+/* Homes, facts, words and the ways around the app. */
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--t-note);
+  line-height: 1.2;
+}
+.tag .dot {
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border: 1px solid currentColor;
+}
+.tag .dot.full {
+  background: currentColor;
+}
+.tag.framed {
+  border: 1px solid var(--edge);
+  padding: 3px 7px;
+}
+.tag.ok {
+  color: var(--ok);
+}
+.tag.warn {
+  color: var(--warn);
+}
+.tag.error {
+  color: var(--error);
+}
+.tag.accent {
+  color: var(--accent-text);
+}
+.count {
+  display: inline-block;
+  min-width: 20px;
+  padding: 2px 5px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: 600 12px / 1.3 var(--sans);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--ink);
+}
+.head :is(h2, h3) {
+  font-size: var(--t-section);
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.kv {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+.kv dd {
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.kv .note {
+  display: block;
+  font-weight: 400;
+}
+.ui .row {
+  display: grid;
+  width: 100%;
+  gap: 4px 14px;
+  align-items: center;
+  padding: 12px 10px;
+  margin: 0;
+  border-bottom: 1px solid var(--line);
+}
+.ui .row.is-hover {
+  background: var(--hover);
+}
+@media (hover: hover) {
+  .ui a.row:hover {
+    background: var(--hover);
+  }
+}
+.ui .row:focus-visible {
+  outline-offset: -2px;
+}
+.ui .row[aria-current="true"],
+.ui .row.chosen {
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  border-block: 1px solid var(--ink);
+}
+.strip > div {
+  flex: 1 1 130px;
+  padding: 10px 14px 12px;
+  border-left: 1px solid var(--line);
+}
+.strip > div:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+.strip dt {
+  font-size: var(--t-note);
+  color: var(--soft);
+}
+.strip dd {
+  font-size: var(--t-figure);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.thumb {
+  width: 72px;
+  height: 56px;
+  border: 1px solid var(--line);
+  background: var(--land);
+  display: grid;
+  place-items: center;
+  color: var(--soft);
+}
+.bullet {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  font: 700 12px / 1 var(--sans);
+  color: #fff;
+  flex: none;
+}
+.bullets {
+  display: inline-flex;
+  gap: 3px;
+  vertical-align: -5px;
+}
+
+.tabs {
+  display: flex;
+  gap: 24px;
+  border-bottom: 1px solid var(--ink);
+  overflow-x: auto;
+}
+.ui .tabs > :is(a, button) {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: none;
+  border-bottom: 3px solid transparent;
+  white-space: nowrap;
+}
+.ui .tabs > [aria-selected="true"],
+.ui .tabs > [aria-current="page"] {
+  border-bottom-color: var(--accent);
+  font-weight: 600;
+}
+.ui .tabs > .is-hover {
+  border-bottom-color: var(--edge);
+}
+@media (hover: hover) {
+  .ui .tabs > :not([aria-selected="true"]):not([aria-current="page"]):hover {
+    border-bottom-color: var(--edge);
+  }
+}
+.ui .tabs > :focus-visible {
+  outline-offset: -3px;
+}
+.crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  font-size: var(--t-note);
+}
+
+.ui a.row {
+  color: inherit;
+  text-decoration: none;
+}
+.home-row {
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+}
+.home-row .name {
+  display: block;
+  font-size: var(--t-row);
+  line-height: 1.25;
+  font-weight: 600;
+}
+.home-row .note,
+.program .note {
+  display: block;
+}
+.home-row .figure {
+  font-size: var(--t-section);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.home-row > :last-child {
+  text-align: right;
+}
+.ui .bottom a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 60px;
+  font-size: var(--t-small);
+  color: inherit;
+  text-decoration: none;
+  border-top: 3px solid transparent;
+}
+.ui .bottom [aria-current="page"] {
+  border-top-color: var(--accent);
+  font-weight: 600;
+}
+.bottom {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border-top: 1px solid var(--ink);
+  background: var(--paper);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.top-nav {
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  border-bottom: 1px solid var(--ink);
+  padding: 0 14px;
+  background: var(--paper);
+}
+.top-nav > .tabs {
+  border: 0;
+  flex: 1;
+}
+.top-nav > strong {
+  font-size: var(--t-row);
+  letter-spacing: -0.02em;
+}
+.pager {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ui .back {
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--control);
+  font-weight: 600;
+}
+.ui a.with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--ink);
+  font-weight: 600;
+}
+@media (max-width: 600px) {
+  .home-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .home-row .thumb {
+    display: none;
+  }
+  .strip {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .strip > div {
+    border-left: 0;
+    padding-left: 0;
+  }
+  .strip > div:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+}
+.unknown {
+  font-weight: 400;
+  font-size: var(--t-body);
+  letter-spacing: 0;
+}
+.tab-panel {
+  padding: 12px 0;
+}
+.program .name {
+  display: block;
+  font-size: var(--t-row);
+  font-weight: 600;
+}
+.plain-list {
+  list-style: none;
+}
+.after-list {
+  margin-top: 8px;
+}
+.bullet-123 {
+  background: var(--bullet-123);
+}
+.bullet-456 {
+  background: var(--bullet-456);
+}
+.bullet-7 {
+  background: var(--bullet-7);
+}
+.bullet-ace {
+  background: var(--bullet-ace);
+}
+.bullet-bdfm {
+  background: var(--bullet-bdfm);
+}
+.bullet-g {
+  background: var(--bullet-g);
+}
+.bullet-jz {
+  background: var(--bullet-jz);
+}
+.bullet-l {
+  background: var(--bullet-l);
+}
+.bullet-nqrw {
+  background: var(--bullet-nqrw);
+  color: var(--bullet-dark-word);
+}
+@media (max-width: 600px) {
+  .top-nav > .tabs {
+    visibility: hidden;
+    width: 0;
+    overflow: hidden;
+  }
+}

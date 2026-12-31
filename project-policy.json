@@ -25,7 +25,7 @@
   "dependencies": {
     "minReleaseAgeDays": 7,
     "pinExact": true,
-    "allowedLicences": ["MIT", "Apache-2.0", "ISC", "BSD-2-Clause", "BSD-3-Clause"],
+    "allowedLicences": ["MIT", "Apache-2.0", "ISC", "BSD-2-Clause", "BSD-3-Clause", "OFL-1.1"],
     "tradeoff": "A 7-day cooldown trades immediate non-security bug fixes for lower supply-chain attack exposure; CVEs bypass the wait."
   },
   "testing": {
@@ -57,7 +57,8 @@
         "tsconfig.json",
         "biome.json",
         "knip.json",
-        "vitest.config.ts"
+        "vitest.config.ts",
+        "playwright.config.ts"
       ],
       "tooling": [
         "scripts/**",

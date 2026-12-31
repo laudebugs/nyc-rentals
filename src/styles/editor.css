@@ -1,0 +1,168 @@
+/* The rich text editor. */
+
+.ed {
+  border: 1px solid var(--ink);
+  background: var(--panel);
+}
+.ed.live {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.ed.bad {
+  border-color: var(--error);
+  box-shadow: inset 0 0 0 1px var(--error);
+}
+.ed.off {
+  border: 1px dashed var(--edge);
+  background: none;
+}
+.ed-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 4px;
+  border-bottom: 1px solid var(--ink);
+  align-items: center;
+}
+.ed-bar .sep {
+  width: 1px;
+  align-self: stretch;
+  margin: 4px 4px;
+  background: var(--line);
+}
+.ui .ed-bar .btn {
+  min-height: var(--control);
+  border-color: transparent;
+}
+.ui .ed-bar .btn[disabled] {
+  border-color: transparent;
+  color: var(--edge);
+}
+.ui .ed-bar .btn[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+.ui .ed-bar .btn:focus-visible {
+  outline-offset: -2px;
+}
+.ui .ed-bar .btn[aria-pressed="true"]:focus-visible {
+  outline-color: var(--paper);
+  outline-offset: -4px;
+}
+.ed-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 14px;
+  border-top: 1px solid var(--line);
+  font-size: var(--t-note);
+  color: var(--soft);
+}
+.prose {
+  padding: 16px 18px;
+  min-height: 150px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.prose .ProseMirror {
+  outline: none;
+  min-height: inherit;
+  white-space: pre-wrap;
+}
+.ui .prose :is(p, ul, ol, blockquote, h2, h3) + :is(p, ul, ol, blockquote, h2, h3) {
+  margin-top: 10px;
+}
+.ui .prose h2 {
+  font-size: var(--t-section);
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+}
+.ui .prose h3 {
+  font-size: var(--t-row);
+  line-height: 1.3;
+}
+.ui .prose :is(ul, ol) {
+  padding-left: 22px;
+}
+.ui .prose li + li {
+  margin-top: 3px;
+}
+.ui .prose blockquote {
+  margin-inline: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+.ui .prose s {
+  color: var(--soft);
+}
+.ui .prose .is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--soft);
+  pointer-events: none;
+}
+.fact {
+  border: 1px solid var(--edge);
+  background: var(--paper);
+  padding: 1px 5px;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.fact.unset {
+  border: 1px dashed var(--warn);
+  color: var(--warn);
+}
+.ProseMirror .fact {
+  cursor: pointer;
+}
+.fact.ProseMirror-selectednode {
+  outline: 2px solid var(--ink);
+}
+.ed-ask {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-end;
+  padding: 12px 14px;
+  border-top: 1px solid var(--ink);
+}
+.ed-ask .field {
+  flex: 1 1 220px;
+}
+
+.ed-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-top: 14px;
+}
+.ui .btn.warn {
+  color: var(--warn);
+}
+.ed-waiting {
+  padding: 14px 18px;
+}
+.ed .prose.plain {
+  white-space: pre-wrap;
+}
+.link-panel {
+  width: 300px;
+  padding: 14px;
+}
+.link-panel .actions {
+  margin-top: 12px;
+}
+@media (max-width: 600px) {
+  .ed-bar .sep {
+    display: none;
+  }
+}
+/* A letter that went out is as tall as its words. */
+.ed.off .prose {
+  min-height: 0;
+}

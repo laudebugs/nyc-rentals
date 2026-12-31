@@ -13,5 +13,5 @@
     "types": ["@cloudflare/workers-types", "vite/client"],
     "lib": ["ES2022", "DOM", "DOM.Iterable"]
   },
-  "include": ["src", "test", "vite.config.ts", "vitest.config.ts"]
+  "include": ["src", "test", "e2e", "playwright.config.ts", "vite.config.ts", "vitest.config.ts"]
 }

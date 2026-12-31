@@ -12,6 +12,7 @@
 | `node scripts/withkey.mjs` | Cross-OS secret injector (`keychain`, `secret-tool`, `pass`, `op`, `wincred`) enforcing `-- <cmd>` and `shell: false` |
 | `node scripts/impact-and-boundaries.mjs --impact <base>` | Maps changed files through the module dependency graph to affected test targets |
 | `make test` | Scaffold script tests, skill tests, and Vitest app tests (`pnpm run test`). `RUN_TODO_TESTS=false` and `RUN_TOOLING_TESTS=false` skip untouched tooling suites in CI |
+| `make test-browser` | Builds the app, then runs the Playwright checks in `e2e/` against the catalogue page, in the installed Chrome. `E2E_PORT` changes the port |
 | `make todos` | Prints the derived todo board plus triggered/upcoming commitments from `decisions-ledger.jsonl`; `make todos PLAN=bootstrap` prints only that plan's todos, with their files |
 | `make gates-review` | Generates `/tmp/gate-studio.html` from `project-policy.json`, `decisions-ledger.jsonl`, and `docs/` rule files |
 | `make ci-cancel PR=<n>` | Cancels active GitHub Actions runs on PR `<n>` when `ci.cancelOnReviewFindings` is `true` |
@@ -19,7 +20,7 @@
 | `node scripts/todo-claim.mjs <status\|claim\|finish> <id>` | Checks global todo claims in under a second, updates todo state folders, and logs holder state |
 | `node scripts/worktree-write-request.mjs` | Enforces and logs cross-worktree write-lock permissions per `project-policy.json` |
 | `make doctor` | Verifies required tools are installed |
-| `make ci` | `check` + `test`: the whole fast lane |
+| `make ci` | `check` + `test` + `test-browser`: the whole fast lane |
 
 ## Pin tool versions in one place
 

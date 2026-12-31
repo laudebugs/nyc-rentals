@@ -1,7 +1,7 @@
 # One task entry point. CI runs exactly these targets, so "green locally" means "green in CI".
 # Swap the stubbed targets for your stack's commands (pnpm, cargo, uv, ...) when you start a project.
 
-.PHONY: help check check-docs check-boundaries review-context check-code fmt test todos gates-review ci-cancel doctor ci
+.PHONY: help check check-docs check-boundaries review-context check-code fmt test test-browser todos gates-review ci-cancel doctor ci
 
 STEP := bash scripts/ci-step.sh
 
@@ -51,6 +51,10 @@ test: ## Scaffold script tests + Vitest app tests
 	else $(STEP) "todo tests" node --test $(TODO_TESTS); fi
 	@$(STEP) "vitest" pnpm run test
 
+test-browser: ## Playwright checks of the component catalogue, in the Chrome on this machine
+	@$(STEP) "build for the browser" env WORKER_INSPECTOR=off pnpm run build
+	@$(STEP) "browser tests" pnpm run test:browser
+
 todos: ## Print the derived todo board and triggered decision ledger; PLAN=<plan> filters by plan
 	node scripts/check-todos.mjs $(if $(PLAN),--plan "$(PLAN)",--board)
 	node scripts/check-policy.mjs --print-ledger
@@ -68,4 +72,4 @@ doctor: ## Check that required tools are installed
 	@command -v pnpm >/dev/null || (echo "missing: pnpm (needed by app stack)" && exit 1)
 	@echo "ok"
 
-ci: check test ## The whole fast lane locally
+ci: check test test-browser ## The whole fast lane locally
