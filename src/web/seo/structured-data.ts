@@ -6,7 +6,7 @@ import { TERM_GROUPS, termAnchor } from "../terms/terms";
 /** One thing described in the words of schema.org, which search engines read. */
 export type StructuredData = { "@type": string; [property: string]: unknown };
 
-export const WEBSITE: StructuredData = {
+export const WEBSITE_SCHEMA: StructuredData = {
   "@type": "WebSite",
   name: SITE_NAME,
   url: `${SITE_URL}/`,
@@ -18,7 +18,7 @@ export const WEBSITE: StructuredData = {
   },
 };
 
-export const TERMS: StructuredData = {
+export const TERMS_SCHEMA: StructuredData = {
   "@type": "DefinedTermSet",
   name: "New York renting terms",
   url: `${SITE_URL}/terms`,
@@ -33,7 +33,7 @@ export const TERMS: StructuredData = {
 };
 
 /** The way from the home page to a page, which a search result may show instead of the address. */
-export function breadcrumbs(steps: readonly { name: string; path: string }[]): StructuredData {
+export function breadcrumbsSchema(steps: readonly { name: string; path: string }[]): StructuredData {
   return {
     "@type": "BreadcrumbList",
     itemListElement: steps.map(({ name, path }, index) => ({
@@ -45,7 +45,7 @@ export function breadcrumbs(steps: readonly { name: string; path: string }[]): S
   };
 }
 
-export function buildingData({ building }: BuildingDetailResponse): StructuredData {
+export function buildingSchema({ building }: BuildingDetailResponse): StructuredData {
   const { bbl, address, borough, zipcode, latitude, longitude, unitsRes } = building;
   return {
     "@type": "ApartmentComplex",
@@ -65,7 +65,7 @@ export function buildingData({ building }: BuildingDetailResponse): StructuredDa
 }
 
 /** The page is about a company that has its own site, so `url` is the company's. */
-export function managerData({ manager }: ManagerDetailResponse): StructuredData {
+export function managerSchema({ manager }: ManagerDetailResponse): StructuredData {
   const { entityName, leasingUrl, leasingPhone, leasingEmail, slug } = manager;
   return {
     "@type": "Organization",

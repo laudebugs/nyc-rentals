@@ -21,7 +21,7 @@ export default defineConfig({
   webServer: {
     command: `pnpm exec vite preview --port ${PORT} --strictPort`,
     url: `http://localhost:${PORT}/api/health`,
-    // An empty database, so each page gets its data from the answers that a test sets up.
+    // A database without tables. The server cannot fill in a page, so each one gets its data from the answers that a test sets up.
     env: { WORKER_INSPECTOR: "off", NYC_RENTALS_STATE_DIR: ".wrangler/e2e-state" },
     reuseExistingServer: false,
   },

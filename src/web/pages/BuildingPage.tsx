@@ -11,6 +11,7 @@ import { BuildingDetails } from "../components/BuildingDetails";
 import { PinMap, type PlacedPin } from "../components/PinMap";
 import { writeMapView } from "../explorer/search";
 import { formatAddress } from "../lib/address";
+import { buildingApiAddress } from "../lib/api-addresses";
 import { type FirstAnswer, useJson } from "../lib/useJson";
 import { withoutPrivateNames } from "../seo/public-building";
 import { NotFoundPage } from "./NotFoundPage";
@@ -39,12 +40,13 @@ function BuildingPlace({ building }: { building: BuildingDetailResponse["buildin
 
 interface BuildingPageProps {
   bbl: string;
-  first: FirstAnswer<BuildingDetailResponse> | null;
+  firstAnswer: FirstAnswer<BuildingDetailResponse> | null;
 }
 
 /** One building on a page of its own, for a link to share and for search engines to find. */
-export function BuildingPage({ bbl, first }: BuildingPageProps) {
-  const { data, hasFailed, isMissing, retry } = useJson<BuildingDetailResponse>(`/api/buildings/${bbl}`, first);
+export function BuildingPage({ bbl, firstAnswer }: BuildingPageProps) {
+  const { data, hasFailed, isMissing, retry } = useJson<BuildingDetailResponse>(buildingApiAddress(bbl), firstAnswer);
+  // The route did this to the first answer. An answer that the browser asks for later needs it too.
   const detail = useMemo(() => data && withoutPrivateNames(data), [data]);
   if (isMissing) return <NotFoundPage />;
   return (

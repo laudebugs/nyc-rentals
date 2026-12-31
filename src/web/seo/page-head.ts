@@ -8,7 +8,7 @@ type MetaTag = ComponentProps<"meta">;
 const dataTag = (data: StructuredData) =>
   ({ "script:ld+json": { "@context": "https://schema.org", ...data } }) as MetaTag;
 
-interface PageHead {
+interface PageFacts {
   /** Without the name of the site, which is added. */
   title: string;
   /** What a search result shows below the title. */
@@ -16,20 +16,20 @@ interface PageHead {
   /** The page's one address, without filters, so that every filtered view counts as the same page. */
   path?: string;
   /** Keeps the page out of search results. */
-  isPrivate?: boolean;
+  isHiddenFromSearch?: boolean;
   structuredData?: readonly StructuredData[];
 }
 
 /** What search engines, link previews and browser tabs read about a page. */
-export function pageHead({ title, description, path, isPrivate = false, structuredData = [] }: PageHead) {
+export function pageHead({ title, description, path, isHiddenFromSearch = false, structuredData = [] }: PageFacts) {
   const fullTitle = `${title} — ${SITE_NAME}`;
-  const address = path === undefined ? undefined : `${SITE_URL}${path}`;
+  const canonicalUrl = path === undefined ? undefined : `${SITE_URL}${path}`;
   const meta: MetaTag[] = [{ title: fullTitle }, { property: "og:title", content: fullTitle }];
   if (description) {
     meta.push({ name: "description", content: description }, { property: "og:description", content: description });
   }
-  if (address) meta.push({ property: "og:url", content: address });
-  if (isPrivate) meta.push({ name: "robots", content: "noindex" });
+  if (canonicalUrl) meta.push({ property: "og:url", content: canonicalUrl });
+  if (isHiddenFromSearch) meta.push({ name: "robots", content: "noindex" });
   meta.push(...structuredData.map(dataTag));
-  return { meta, links: address ? [{ rel: "canonical", href: address }] : [] };
+  return { meta, links: canonicalUrl ? [{ rel: "canonical", href: canonicalUrl }] : [] };
 }

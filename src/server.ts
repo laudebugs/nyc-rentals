@@ -7,7 +7,7 @@ import { handleSitemapRoute } from "./worker/sitemaps";
 export interface Env extends ApiEnv, MapEnv {}
 
 /**
- * Cloudflare Worker entrypoint: serves `/map/*` R2 byte-range assets `/api/*` and the sitemaps directly,
+ * Cloudflare Worker entrypoint: serves `/map/*` R2 byte-range assets, `/api/*` and the sitemaps directly,
  * delegates page requests to TanStack Start, and runs due ingestion pipelines on Cron Triggers.
  */
 export default {

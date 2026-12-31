@@ -9,7 +9,7 @@ import { formatMiles, milesBetween } from "../../lib/distance";
 import { formatUsd } from "../../lib/money";
 import { formatSpan } from "../../lib/span";
 import type { AffordableOpportunityItem, AffordableResponse } from "../../shared/types";
-import { type AffordableSearch, affordableAddress } from "../affordable/search";
+import { type AffordableSearch, affordableApiAddress } from "../affordable/search";
 import { AppPage } from "../components/AppPage";
 import { ContactLinks } from "../components/ContactLinks";
 import { AmountFilter, BedsFilter, BoroughFilter } from "../components/filter-fields";
@@ -143,7 +143,7 @@ function placePins(
 
 interface AffordablePageProps {
   /** The list without filters, when it came with the page. */
-  first: FirstAnswer<AffordableResponse> | null;
+  firstAnswer: FirstAnswer<AffordableResponse> | null;
   search: AffordableSearch;
   onChange: (change: AffordableSearch) => void;
   onClear: () => void;
@@ -153,7 +153,7 @@ function AffordableFilters({
   search,
   onChange,
   hereState,
-}: Omit<AffordablePageProps, "first" | "onClear"> & { hereState: HereState }) {
+}: Omit<AffordablePageProps, "firstAnswer" | "onClear"> & { hereState: HereState }) {
   return (
     <section className="affordable-filters" aria-label="Filters">
       <PlaceField label="Near" hereState={hereState} />
@@ -220,10 +220,10 @@ const pointsOf = (opportunities: readonly AffordableOpportunityItem[]): readonly
     latitude === null || longitude === null ? [] : { latitude, longitude },
   );
 
-export function AffordablePage({ first, search, onChange, onClear }: AffordablePageProps) {
+export function AffordablePage({ firstAnswer, search, onChange, onClear }: AffordablePageProps) {
   const { clearCount, change, clear } = useClearableFilters(onChange, onClear);
   const [hasRoomForRents, setHasRoomForRents] = useState(false);
-  const { data, isLoading, hasFailed, retry } = useJson<AffordableResponse>(affordableAddress(search), first);
+  const { data, isLoading, hasFailed, retry } = useJson<AffordableResponse>(affordableApiAddress(search), firstAnswer);
   const hereState = useHere();
   const { here } = hereState;
   const [isMapLarge, setIsMapLarge] = useState(false);

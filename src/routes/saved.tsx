@@ -7,7 +7,7 @@ import { pageHead } from "../web/seo/page-head";
 
 export const Route = createFileRoute("/saved")({
   validateSearch: readSavedSearch,
-  head: () => pageHead({ title: "Saved buildings", isPrivate: true }),
+  head: () => pageHead({ title: "Saved buildings", isHiddenFromSearch: true }),
   component: SavedRoute,
 });
 

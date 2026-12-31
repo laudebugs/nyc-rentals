@@ -12,7 +12,10 @@ const PERSON_SIGNS = /trust|ttee|u\/w|c\/o|estateof|executor|administrator|heirs
 
 const isCompanyName = (name: string) => COMPANY_WORDS.test(name) && !PERSON_SIGNS.test(name.replace(/\s/g, ""));
 
-/** City records class most people as persons, and leave some names without a class. */
+/**
+ * City records class most people as persons, and leave some names without a class. The API asks less of a name
+ * (`isKnownFirm`), because it decides about contacts alone.
+ */
 function isFirm({ entityClass, contactSourceType, displayName }: BuildingEntityItem): boolean {
   if (entityClass !== null) return entityClass !== "person";
   return contactSourceType !== "none" || isCompanyName(displayName);

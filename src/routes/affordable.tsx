@@ -1,21 +1,18 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useMemo } from "react";
 import type { AffordableResponse } from "../shared/types";
-import { type AffordableSearch, affordableAddress, readAffordableSearch } from "../web/affordable/search";
-import { readPageData } from "../web/lib/read-page-data";
+import { type AffordableSearch, affordableApiAddress, readAffordableSearch } from "../web/affordable/search";
+import { LIST_KEPT_MS, readPageData } from "../web/lib/read-page-data";
 import { useWriteSearch } from "../web/lib/useWriteSearch";
 import { AffordablePage } from "../web/pages/AffordablePage";
 import { WaitingPage } from "../web/pages/WaitingPage";
 import { pageHead } from "../web/seo/page-head";
 
-/** The router would otherwise read the list again each time a filter changes the address. */
-const FIRST_LIST_KEPT_MS = 5 * 60_000;
-
 export const Route = createFileRoute("/affordable")({
   validateSearch: readAffordableSearch,
   // Only the list without filters. `useJson` asks for any other in the browser.
-  loader: () => readPageData<AffordableResponse>(affordableAddress({})),
-  staleTime: FIRST_LIST_KEPT_MS,
+  loader: () => readPageData<AffordableResponse>(affordableApiAddress({})),
+  staleTime: LIST_KEPT_MS,
   pendingComponent: () => <WaitingPage currentHref="/affordable" label="Looking for affordable buildings" />,
   head: () =>
     pageHead({
@@ -37,5 +34,5 @@ function AffordableRoute() {
     [writeSearch],
   );
   const clear = useCallback(() => writeSearch(() => ({})), [writeSearch]);
-  return <AffordablePage first={Route.useLoaderData()} search={search} onChange={change} onClear={clear} />;
+  return <AffordablePage firstAnswer={Route.useLoaderData()} search={search} onChange={change} onClear={clear} />;
 }

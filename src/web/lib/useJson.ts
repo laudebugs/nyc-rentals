@@ -12,6 +12,7 @@ interface JsonState<Data> {
 
 /** An answer that came with the page, so the browser does not ask for it again. */
 export interface FirstAnswer<Data> {
+  /** The same text as the address given to `useJson`. With any other, the browser asks again. */
   address: string;
   data: Data;
 }
@@ -20,8 +21,8 @@ export interface FirstAnswer<Data> {
  * Reads JSON from the app's own API. A new address drops the request before it, so a slow old answer never replaces a
  * newer one. `null` reads nothing yet. While `isLoading` is false, `data` belongs to `address`.
  */
-export function useJson<Data>(address: string | null, first: FirstAnswer<Data> | null = null) {
-  const usableFirst = first?.address === address ? first : null;
+export function useJson<Data>(address: string | null, firstAnswer: FirstAnswer<Data> | null = null) {
+  const usableFirst = firstAnswer?.address === address ? firstAnswer : null;
   const [state, setState] = useState<JsonState<Data>>({
     data: usableFirst?.data ?? null,
     settledAddress: usableFirst?.address ?? null,

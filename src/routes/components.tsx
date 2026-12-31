@@ -13,7 +13,7 @@ interface CatalogueSearch {
 export const Route = createFileRoute("/components")({
   validateSearch: (search: Record<string, unknown>): CatalogueSearch =>
     typeof search.group === "string" ? { group: search.group } : {},
-  head: () => pageHead({ title: "Components", isPrivate: true }),
+  head: () => pageHead({ title: "Components", isHiddenFromSearch: true }),
   component: CataloguePage,
 });
 

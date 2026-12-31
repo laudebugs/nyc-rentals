@@ -6,7 +6,7 @@ import { findRecipient } from "../../src/web/building/contact";
 import { buildingTitle, describeBuilding, describeManager } from "../../src/web/seo/describe";
 import { pageHead } from "../../src/web/seo/page-head";
 import { withoutPrivateNames } from "../../src/web/seo/public-building";
-import { buildingData } from "../../src/web/seo/structured-data";
+import { buildingSchema } from "../../src/web/seo/structured-data";
 import { AGENT, buildingDetail, HOME } from "./building-detail-fixture";
 
 const named = (displayName: string, entityClass: string | null = null) => ({
@@ -27,7 +27,7 @@ describe("the head of a page", () => {
   });
 
   it("keeps a private page out of search results", () => {
-    const { meta, links } = pageHead({ title: "Saved buildings", isPrivate: true });
+    const { meta, links } = pageHead({ title: "Saved buildings", isHiddenFromSearch: true });
     expect(meta).toContainEqual({ name: "robots", content: "noindex" });
     expect(links).toEqual([]);
   });
@@ -47,7 +47,7 @@ describe("a building in search results", () => {
 
   it("leaves out a place that is not known", () => {
     const { building } = buildingDetail();
-    const data = buildingData(buildingDetail({ building: { ...building, latitude: null } }));
+    const data = buildingSchema(buildingDetail({ building: { ...building, latitude: null } }));
     expect(data.geo).toBeUndefined();
     expect(data.address).toMatchObject({ addressLocality: "New York", postalCode: "10038" });
   });

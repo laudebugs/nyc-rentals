@@ -1,11 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type { ManagerDetailResponse } from "../../shared/types";
+import { managerApiAddress } from "../../web/lib/api-addresses";
 import { readPageData } from "../../web/lib/read-page-data";
-import { ManagerPage, managerAddress } from "../../web/pages/ManagerPage";
+import { ManagerPage } from "../../web/pages/ManagerPage";
 import { WaitingPage } from "../../web/pages/WaitingPage";
 import { describeManager } from "../../web/seo/describe";
 import { pageHead } from "../../web/seo/page-head";
-import { breadcrumbs, managerData } from "../../web/seo/structured-data";
+import { breadcrumbsSchema, managerSchema } from "../../web/seo/structured-data";
 
 function headOf(detail: ManagerDetailResponse) {
   const { entityName, slug } = detail.manager;
@@ -15,8 +16,8 @@ function headOf(detail: ManagerDetailResponse) {
     description: describeManager(detail),
     path,
     structuredData: [
-      managerData(detail),
-      breadcrumbs([
+      managerSchema(detail),
+      breadcrumbsSchema([
         { name: "Managers", path: "/managers" },
         { name: entityName, path },
       ]),
@@ -25,8 +26,9 @@ function headOf(detail: ManagerDetailResponse) {
 }
 
 export const Route = createFileRoute("/managers/$slug")({
-  loader: ({ params }) => readPageData<ManagerDetailResponse>(managerAddress(params.slug)),
-  head: ({ loaderData }) => (loaderData ? headOf(loaderData.data) : pageHead({ title: "Manager", isPrivate: true })),
+  loader: ({ params }) => readPageData<ManagerDetailResponse>(managerApiAddress(params.slug)),
+  head: ({ loaderData }) =>
+    loaderData ? headOf(loaderData.data) : pageHead({ title: "Manager", isHiddenFromSearch: true }),
   pendingComponent: () => <WaitingPage currentHref="/managers" label="Looking for the manager" />,
   component: ManagerRoute,
 });
@@ -34,5 +36,5 @@ export const Route = createFileRoute("/managers/$slug")({
 function ManagerRoute() {
   const { slug } = Route.useParams();
   // The key starts afresh for another manager, instead of showing the last one's buildings under a new name.
-  return <ManagerPage key={slug} slug={slug} first={Route.useLoaderData()} />;
+  return <ManagerPage key={slug} slug={slug} firstAnswer={Route.useLoaderData()} />;
 }

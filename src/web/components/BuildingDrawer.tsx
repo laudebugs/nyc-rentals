@@ -5,6 +5,7 @@ import { LoadingRows } from "../../components/LoadingRows";
 import { Notice } from "../../components/Notice";
 import type { BuildingDetailResponse } from "../../shared/types";
 import { formatAddress } from "../lib/address";
+import { buildingApiAddress } from "../lib/api-addresses";
 import { useJson } from "../lib/useJson";
 import { BuildingDetails } from "./BuildingDetails";
 
@@ -23,7 +24,7 @@ const isTextField = (target: EventTarget) =>
 
 /** Everything about one building. It takes the place of the list, so the map stays in use beside it. */
 export function BuildingDrawer({ bbl, isListView, takesFocus, backWords, onClose }: BuildingDrawerProps) {
-  const { data, isLoading, hasFailed, isMissing, retry } = useJson<BuildingDetailResponse>(`/api/buildings/${bbl}`);
+  const { data, isLoading, hasFailed, isMissing, retry } = useJson<BuildingDetailResponse>(buildingApiAddress(bbl));
   const headingRef = useRef<HTMLHeadingElement>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: on a phone the heading takes the focus only once it shows.
   useEffect(() => {

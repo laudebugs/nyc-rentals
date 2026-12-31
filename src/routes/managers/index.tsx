@@ -1,19 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useMemo } from "react";
-import { readPageData } from "../../web/lib/read-page-data";
+import { MANAGERS_API_ADDRESS } from "../../web/lib/api-addresses";
+import { LIST_KEPT_MS, readPageData } from "../../web/lib/read-page-data";
 import { useWriteSearch } from "../../web/lib/useWriteSearch";
 import { type ManagersSearch, opensManager, readManagersSearch } from "../../web/managers/search";
-import { MANAGERS_ADDRESS, ManagersPage, type ManagersResponse } from "../../web/pages/ManagersPage";
+import { ManagersPage, type ManagersResponse } from "../../web/pages/ManagersPage";
 import { WaitingPage } from "../../web/pages/WaitingPage";
 import { pageHead } from "../../web/seo/page-head";
 
-/** The router would otherwise read the managers again each time a filter changes the address. */
-const MANAGERS_KEPT_MS = 5 * 60_000;
-
 export const Route = createFileRoute("/managers/")({
   validateSearch: readManagersSearch,
-  loader: () => readPageData<ManagersResponse>(MANAGERS_ADDRESS),
-  staleTime: MANAGERS_KEPT_MS,
+  loader: () => readPageData<ManagersResponse>(MANAGERS_API_ADDRESS),
+  staleTime: LIST_KEPT_MS,
   pendingComponent: () => <WaitingPage currentHref="/managers" label="Looking for managers" />,
   head: () =>
     pageHead({
@@ -34,5 +32,5 @@ function ManagersRoute() {
     (changes: ManagersSearch) => writeSearch((last) => ({ ...last, ...changes })),
     [writeSearch],
   );
-  return <ManagersPage first={Route.useLoaderData()} search={search} onChange={change} />;
+  return <ManagersPage firstAnswer={Route.useLoaderData()} search={search} onChange={change} />;
 }

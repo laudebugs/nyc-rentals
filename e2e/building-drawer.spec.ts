@@ -84,7 +84,7 @@ test("the details lead to a page of the building's own, with its name as the tit
   expect(await sidewaysScroll(page)).toBe(0);
   expect(await faintTexts(page)).toEqual([]);
   expect(await brokenMarkup(page)).toEqual([]);
-  // The server has no data here, so a fresh visit gets its details from the browser.
+  // The server has no tables here, so a fresh visit gets its details from the browser.
   await page.reload();
   await expect(page.getByRole("heading", { level: 1, name: "66 Pine Street" })).toBeVisible();
 });
