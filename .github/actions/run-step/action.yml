@@ -1,0 +1,26 @@
+name: Run Step with Collapsible Logs
+description: Run a shell step with reusable collapsible log groups, verbosity levels (concise | verbose | debug), phase timings, and GitHub Step Summary rows.
+inputs:
+  name:
+    description: Human-readable step name shown in log groups and step summaries
+    required: true
+  run:
+    description: Shell command to execute inside bash -euo pipefail
+    required: true
+  verbosity:
+    description: Optional override (concise, verbose, debug); defaults to CI_LOG_VERBOSITY or project-policy.json
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        STEP_NAME: ${{ inputs.name }}
+        STEP_RUN: ${{ inputs.run }}
+        INPUT_VERBOSITY: ${{ inputs.verbosity }}
+      run: |
+        if [ -n "$INPUT_VERBOSITY" ]; then
+          export CI_LOG_VERBOSITY="$INPUT_VERBOSITY"
+        fi
+        bash scripts/ci-step.sh "$STEP_NAME" bash -euo pipefail -c "$STEP_RUN"

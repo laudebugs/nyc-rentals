@@ -1,0 +1,104 @@
+name: CI
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      log_verbosity:
+        description: Pipeline log verbosity (concise uses collapsible log groups)
+        required: false
+        default: ""
+        type: choice
+        options:
+          - ""
+          - concise
+          - verbose
+          - debug
+
+permissions:
+  contents: read
+
+# A newer push to a PR cancels its older run. Push and manual runs are grouped by run, so none cancels another.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  changes:
+    # Classify changed paths against project-policy.json so a PR runs only the suites it can affect.
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      code: ${{ steps.classify.outputs.code }}
+      tooling: ${{ steps.classify.outputs.tooling }}
+      todos: ${{ steps.classify.outputs.todos }}
+      run_heavy: ${{ steps.classify.outputs.run_heavy }}
+      log_verbosity: ${{ steps.classify.outputs.log_verbosity }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - uses: actions/setup-node@v7.2.0
+        with: { node-version: 22 }
+      - id: classify
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          PR_DRAFT: ${{ github.event.pull_request.draft }}
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          CI_LOG_VERBOSITY: ${{ inputs.log_verbosity || vars.CI_LOG_VERBOSITY || '' }}
+        run: bash scripts/ci-step.sh "classify changes" node scripts/ci-classify.mjs
+
+  docs:
+    needs: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      CI_LOG_VERBOSITY: ${{ inputs.log_verbosity || vars.CI_LOG_VERBOSITY || needs.changes.outputs.log_verbosity }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v7.2.0
+        with: { node-version: 22 }
+      - run: make check-docs
+
+  # Heavy checks run only when project-policy.json ci.prTrigger and ci.paths require them.
+  code:
+    needs: changes
+    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.run_heavy == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CI_LOG_VERBOSITY: ${{ inputs.log_verbosity || vars.CI_LOG_VERBOSITY || needs.changes.outputs.log_verbosity }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v7.2.0
+        with: { node-version: 22 }
+      # TODO(project): set up your toolchain here (pnpm, rust-toolchain, setup-python, ...).
+      - run: make check-code
+      - env:
+          RUN_TOOLING_TESTS: ${{ needs.changes.outputs.tooling }}
+          RUN_TODO_TESTS: ${{ needs.changes.outputs.todos }}
+        run: make test
+
+  # The only required status check in branch protection. Passes when every needed job passed or was skipped.
+  # A draft's gate therefore passes without the tests: merge only once `code` has succeeded on the head.
+  gate:
+    if: always()
+    needs: [changes, docs, code]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          for r in $RESULTS; do
+            case "$r" in success|skipped) ;; *) echo "gate failed"; exit 1 ;; esac
+          done

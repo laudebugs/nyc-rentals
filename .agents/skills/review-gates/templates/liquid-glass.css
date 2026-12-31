@@ -1,0 +1,134 @@
+/*
+ * Tokenized Liquid Glass Theme Pack (framework-agnostic).
+ * Reconciles docs/standards/components.md rule 13 with Day-0 Liquid Glass primitives.
+ * Contrast targets: >= 4.5:1 text, >= 3:1 specular border and focus ring in Light and Dark modes.
+ * Automatically falls back to opaque high-contrast surfaces under prefers-reduced-transparency
+ * or when backdrop-filter is unsupported.
+ */
+
+:root,
+[data-theme="light"] {
+  --glass-bg: #eef2f6;
+  --glass-surface: rgba(255, 255, 255, 0.8);
+  --glass-surface-strong: rgba(255, 255, 255, 0.92);
+  --glass-blur: blur(18px) saturate(140%);
+  --glass-text: #111827;
+  --glass-text-muted: #4b5563;
+  --glass-border: #64748b;
+  --glass-border-specular: rgba(30, 41, 59, 0.62);
+  --glass-shadow-float: 0 10px 28px rgba(15, 23, 42, 0.14);
+  --glass-focus: #1d4ed8;
+}
+
+[data-theme="dark"] {
+  --glass-bg: #0b1120;
+  --glass-surface: rgba(15, 23, 42, 0.78);
+  --glass-surface-strong: rgba(15, 23, 42, 0.92);
+  --glass-blur: blur(18px) saturate(150%);
+  --glass-text: #f8fafc;
+  --glass-text-muted: #cbd5e1;
+  --glass-border: #64748b;
+  --glass-border-specular: rgba(148, 163, 184, 0.65);
+  --glass-shadow-float: 0 14px 36px rgba(0, 0, 0, 0.5);
+  --glass-focus: #60a5fa;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) {
+    --glass-bg: #0b1120;
+    --glass-surface: rgba(15, 23, 42, 0.78);
+    --glass-surface-strong: rgba(15, 23, 42, 0.92);
+    --glass-blur: blur(18px) saturate(150%);
+    --glass-text: #f8fafc;
+    --glass-text-muted: #cbd5e1;
+    --glass-border: #64748b;
+    --glass-border-specular: rgba(148, 163, 184, 0.65);
+    --glass-shadow-float: 0 14px 36px rgba(0, 0, 0, 0.5);
+    --glass-focus: #60a5fa;
+  }
+}
+
+.glass-panel {
+  background: var(--glass-surface);
+  color: var(--glass-text);
+  border: 1px solid var(--glass-border-specular);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+.glass-floating {
+  background: var(--glass-surface-strong);
+  color: var(--glass-text);
+  border: 1px solid var(--glass-border-specular);
+  box-shadow: var(--glass-shadow-float);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+.glass-panel:focus-visible,
+.glass-floating:focus-visible,
+.glass-panel :focus-visible,
+.glass-floating :focus-visible {
+  outline: 2px solid var(--glass-focus);
+  outline-offset: 2px;
+}
+
+/* Reduced-transparency fallback: switch to opaque surfaces with zero blur. */
+@media (prefers-reduced-transparency: reduce) {
+  :root,
+  [data-theme="light"] {
+    --glass-surface: #ffffff;
+    --glass-surface-strong: #ffffff;
+    --glass-blur: none;
+    --glass-border-specular: #475569;
+  }
+
+  [data-theme="dark"] {
+    --glass-surface: #0f172a;
+    --glass-surface-strong: #0f172a;
+    --glass-blur: none;
+    --glass-border-specular: #94a3b8;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]):not([data-theme="dark"]) {
+      --glass-surface: #0f172a;
+      --glass-surface-strong: #0f172a;
+      --glass-blur: none;
+      --glass-border-specular: #94a3b8;
+    }
+  }
+
+  .glass-panel,
+  .glass-floating {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* Fallback when backdrop-filter is unavailable in the browser engine. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root,
+  [data-theme="light"] {
+    --glass-surface: #ffffff;
+    --glass-surface-strong: #ffffff;
+    --glass-blur: none;
+    --glass-border-specular: #475569;
+  }
+
+  [data-theme="dark"] {
+    --glass-surface: #0f172a;
+    --glass-surface-strong: #0f172a;
+    --glass-blur: none;
+    --glass-border-specular: #94a3b8;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]):not([data-theme="dark"]) {
+      --glass-surface: #0f172a;
+      --glass-surface-strong: #0f172a;
+      --glass-blur: none;
+      --glass-border-specular: #94a3b8;
+    }
+  }
+}

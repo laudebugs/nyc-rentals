@@ -1,0 +1,1 @@
+{"id":"DEC-001","decision":"Review Day-0 policy tolerances in project-policy.json before starting feature work","source":"docs/guides/using-this-scaffold.md","trigger":{"type":"manual"},"action":"Run make gates-review to confirm spend, deploy, worktree, modularity, dependency, test, and CI policies for this repository","status":"pending","recordedAt":"2026-12-23"}

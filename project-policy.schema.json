@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/laudebugs/scaffold/project-policy.schema.json",
+  "title": "Project Gate Policy",
+  "description": "Day-0 project tolerances and boundaries read by agents, Makefile targets, and CI.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "spend",
+    "deploy",
+    "worktrees",
+    "modularity",
+    "dependencies",
+    "testing",
+    "ci"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "1.0.0" },
+    "spend": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["maxPilotUsd", "maxRunUsd", "requireApprovalAboveUsd", "tradeoff"],
+      "properties": {
+        "maxPilotUsd": { "type": "number", "minimum": 0 },
+        "maxRunUsd": { "type": "number", "minimum": 0 },
+        "requireApprovalAboveUsd": { "type": "number", "minimum": 0 },
+        "tradeoff": { "type": "string", "minLength": 1 }
+      }
+    },
+    "deploy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode", "defaultRunner", "tradeoff"],
+      "properties": {
+        "mode": { "enum": ["ci-only", "local-preview-allowed"] },
+        "defaultRunner": { "type": "string", "minLength": 1 },
+        "tradeoff": { "type": "string", "minLength": 1 }
+      }
+    },
+    "worktrees": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["writeLockPolicy", "logPath", "tradeoff"],
+      "properties": {
+        "writeLockPolicy": { "enum": ["owner-decides", "owning-session-decides", "deny-cross-write"] },
+        "logPath": { "type": "string", "minLength": 1 },
+        "tradeoff": { "type": "string", "minLength": 1 }
+      }
+    },
+    "modularity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["appetite", "maxFunctionLines", "maxModuleLines", "tradeoff"],
+      "properties": {
+        "appetite": { "enum": ["strict-bundles", "balanced", "fast-prototype"] },
+        "maxFunctionLines": { "type": "integer", "minimum": 10 },
+        "maxModuleLines": { "type": "integer", "minimum": 50 },
+        "tradeoff": { "type": "string", "minLength": 1 }
+      }
+    },
+    "dependencies": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["minReleaseAgeDays", "pinExact", "allowedLicences", "tradeoff"],
+      "properties": {
+        "minReleaseAgeDays": { "type": "integer", "minimum": 0 },
+        "pinExact": { "type": "boolean" },
+        "allowedLicences": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "tradeoff": { "type": "string", "minLength": 1 }
+      }
+    },
+    "testing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["maxSuiteMinutes", "e2eScope", "requireA11y", "maxNewBrowserTestsPerPr", "tradeoff"],
+      "properties": {
+        "maxSuiteMinutes": { "type": "number", "exclusiveMinimum": 0 },
+        "e2eScope": { "enum": ["none", "critical-paths", "full"] },
+        "requireA11y": { "type": "boolean" },
+        "maxNewBrowserTestsPerPr": { "type": "integer", "minimum": 0 },
+        "tradeoff": { "type": "string", "minLength": 1 }
+      }
+    },
+    "ci": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["prTrigger", "cancelOnReviewFindings", "logVerbosity", "paths", "tradeoff"],
+      "properties": {
+        "prTrigger": { "enum": ["ready-only", "every-push", "label-only"] },
+        "cancelOnReviewFindings": { "type": "boolean" },
+        "logVerbosity": { "enum": ["concise", "verbose", "debug"] },
+        "paths": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["docs", "code", "tooling"],
+          "properties": {
+            "docs": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+            "code": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+            "tooling": { "type": "array", "minItems": 1, "items": { "type": "string" } }
+          }
+        },
+        "tradeoff": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}
