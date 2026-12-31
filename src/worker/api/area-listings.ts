@@ -1,9 +1,18 @@
 import type { AreaListingItem, AreaListingsResponse } from "../../shared/types";
-import { badRequest, jsonResponse, parseOptionalIntParam, parseOptionalMonthParam } from "./http";
-import { nullableNumber, nullableString } from "./query-helpers";
+import { appendAddressSearch } from "./address-search";
+import {
+  badRequest,
+  jsonResponse,
+  parseOptionalEnumParam,
+  parseOptionalIntParam,
+  parseOptionalMonthParam,
+} from "./http";
+import { nullableNumber, nullableString, OPENING_WINDOW_KEYS, openingClause } from "./query-helpers";
 
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 200;
+/** The address as written and as tidied, because a listing may hold either. */
+const AREA_ADDRESS = "(COALESCE(address_raw, '') || ' ' || COALESCE(address_normalised, ''))";
 
 function mapAreaListingRow(row: Record<string, unknown>): AreaListingItem {
   return {
@@ -41,6 +50,8 @@ export async function handleAreaListings(request: Request, db: D1Database, omitB
   if (!beds.ok) return badRequest(beds.error, omitBody);
   const moveInMonth = parseOptionalMonthParam(params, "moveInMonth");
   if (!moveInMonth.ok) return badRequest(moveInMonth.error, omitBody);
+  const opens = parseOptionalEnumParam(params, "opens", OPENING_WINDOW_KEYS);
+  if (!opens.ok) return badRequest(opens.error, omitBody);
   const limit = parseOptionalIntParam(params, "limit", { min: 1, max: MAX_LIMIT });
   if (!limit.ok) return badRequest(limit.error, omitBody);
   const offset = parseOptionalIntParam(params, "offset", { min: 0 });
@@ -59,14 +70,11 @@ export async function handleAreaListings(request: Request, db: D1Database, omitB
     binds.push(borough);
   }
   if (neighborhood) {
-    const like = `%${neighborhood.toLowerCase()}%`;
-    clauses.push("(LOWER(address_raw) LIKE ? OR LOWER(address_normalised) LIKE ?)");
-    binds.push(like, like);
+    clauses.push(`instr(LOWER(${AREA_ADDRESS}), ?) > 0`);
+    binds.push(neighborhood.toLowerCase());
   }
   if (q) {
-    const like = `%${q.toLowerCase()}%`;
-    clauses.push("(LOWER(address_raw) LIKE ? OR LOWER(address_normalised) LIKE ? OR zip = ?)");
-    binds.push(like, like, q);
+    appendAddressSearch(q, { addressSql: AREA_ADDRESS, zipSql: "zip" }, clauses, binds);
   }
   if (minRent.value !== null) {
     clauses.push("rent >= ?");
@@ -85,6 +93,8 @@ export async function handleAreaListings(request: Request, db: D1Database, omitB
     binds.push(moveInMonth.value, moveInMonth.value);
   }
 
+  if (opens.value) clauses.push(openingClause("", opens.value));
+
   const whereSql = `WHERE ${clauses.join(" AND ")}`;
   const effectiveLimit = limit.value ?? DEFAULT_LIMIT;
   const effectiveOffset = offset.value ?? 0;
@@ -101,7 +111,7 @@ export async function handleAreaListings(request: Request, db: D1Database, omitB
                 fees_as_stated, status
          FROM listings
          ${whereSql}
-         ORDER BY available_date ASC, rent ASC
+         ORDER BY address_raw IS NULL AND borough IS NULL, available_date IS NULL, available_date ASC, rent ASC
          LIMIT ? OFFSET ?`,
       )
       .bind(...binds, effectiveLimit, effectiveOffset)

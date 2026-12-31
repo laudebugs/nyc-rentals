@@ -3,14 +3,14 @@
 | Field | Value |
 |---|---|
 | ID | `R6` |
-| Status | `ready` |
+| Status | `done` |
 | Plan | [nyc-rentals-app](../../plans/nyc-rentals-app.md), Sections 1, 4, and 5 |
 | Depends on | R4, R5 |
 | ADRs | None |
 | Branch | `feat/r6-map-and-building-explorer` |
-| PR title | `feat(web): build interactive map, transit overlays, and building filter explorer` |
+| PR title | `feat(web): build the map and building explorer` |
 | Size | M |
-| PR | — |
+| PR | #16 |
 
 ## Goal
 
@@ -50,10 +50,10 @@ Build the split-pane Map and Building Explorer where renters pan to any NYC area
 
 ## Steps
 
-- [ ] Compare 2–3 UI layout options with `make-design` and `make-design-review`; record the winning option here.
-- [ ] Build `FilterBar`, `BuildingMap` (with `usePinPositions` and cluster zoom), `BuildingList`, and `ManagersPage` (`/managers/:slug`).
-- [ ] Wire URL search params to `/api/buildings`, `/api/managers`, `/api/listings/area`, and `/api/transit` with debounced viewport fetches.
-- [ ] Run real-browser verification and Playwright E2E + a11y checks.
+- [x] Compare 2–3 UI layout options with `make-design` and `make-design-review`; record the winning option here.
+- [x] Build `FilterBar`, `BuildingMap` (with `usePinPositions` and cluster zoom), `BuildingList`, and `ManagersPage` (`/managers/:slug`).
+- [x] Wire URL search params to `/api/buildings`, `/api/managers`, `/api/listings/area`, and `/api/transit` with debounced viewport fetches.
+- [x] Run real-browser verification and Playwright E2E + a11y checks.
 
 ## Edge cases (must be covered)
 
@@ -90,10 +90,33 @@ make test
 
 ## Definition of done
 
-- [ ] Claimed: first commit moved this file `ready/` -> `ongoing/`
-- [ ] Follows the applicable guidelines
-- [ ] `/code-review` run per `AGENTS.md`; findings and fixes in commit messages
-- [ ] If code changed: `write-readable-code` readability review run; findings fixed or explained
-- [ ] `/writing-review` run on any prose
-- [ ] `make check` and `make test` green
-- [ ] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+- [x] Claimed: first commit moved this file `ready/` -> `ongoing/`
+- [x] Follows the applicable guidelines
+- [x] `/code-review` run per `AGENTS.md`; findings and fixes in commit messages
+- [x] If code changed: `write-readable-code` readability review run; findings fixed or explained
+- [x] `/writing-review` run on any prose
+- [x] `make check` and `make test` green
+- [x] Moved `ongoing/` -> `done/` in the last work commit; plan updated; Implementation Record added
+
+## Implementation Record
+
+Renters can now search the city on a map or in a list, filter it, and see who to call.
+
+- **PR:** #16 (`feat/r6-map-and-building-explorer`)
+- **Layout comparison:** The owner compared three directions on the design canvas. They chose A, a list to the right of a map. They added the manager directory from B, and the graph and filters from C.
+- **Delivered:**
+  - **Search page:** the map with groups, rents and transit lines, the list beside it, every filter in scope, and homes without a building in a second tab. The address bar holds the whole search. An opened building shows its manager with phone, email and leasing page.
+  - **Affordable page:** open lotteries and re-rentals with rent, income limits, sizes, age limits and contacts. `scripts/ingest/nychdc-notice-facts.json` holds the facts that Claude read from 27 notices.
+  - **Managers:** a directory of 21 companies that rent direct, and a page for each with its buildings on a map.
+  - **API:** counts for all results, opening windows, and one home that must pass size, rent and voucher limit together. The search reads whole addresses.
+- **Reviews:** Three fresh reviewers looked for bugs, unclear code and design faults. The worst fault: "2 beds" with "Under voucher limit" listed buildings on the price of a studio. That and the other serious findings are fixed.
+- **Verification:** `make check`, 197 unit tests and 40 browser tests pass. A walk in Chrome on the full local data covered every page at 1440 and 390 px, and the search and affordable pages in dark mode.
+- **Changed from the scope:**
+  - The affordable page filters by household income instead of AMI band, because the re-rental notices name no band.
+  - City-financed buildings carry their tag in the list, not on the pin.
+  - The explorer has no "Decade built" or "Rent by opening date" graph.
+- **Not covered:**
+  - The data holds no neighborhood names, so a search for "Harlem" finds only streets.
+  - Lines filter buildings for the subway and the Staten Island Railway only.
+  - Nobody has tried a real phone, mobile Safari or a screen reader.
+  - The map works only on a computer with the local tiles, until the `nyc-rentals-map` bucket and the remote database exist.

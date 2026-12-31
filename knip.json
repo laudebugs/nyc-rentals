@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["src/routes/**/*.{ts,tsx}", "src/web/map/useMap.ts"],
+  "entry": ["src/routes/**/*.{ts,tsx}"],
   "project": ["src/**/*.{ts,tsx}", "test/**/*.ts", "e2e/**/*.ts"],
   "ignoreDependencies": ["@fontsource-variable/geist-mono", "@fontsource-variable/inter-tight"]
 }

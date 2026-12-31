@@ -11,8 +11,10 @@ import argparse
 import json
 from pathlib import Path
 
-LABEL_FONT = "Inter Tight Regular"
-LABEL_FONT_BOLD = "Inter Tight Bold"
+# Without a `glyphs` address, MapLibre draws the labels with the page's own web font.
+LABEL_FONT = ["Inter Tight Variable"]
+# MapLibre reads the weight from the first name. That name is no real font, so the letters come from the second.
+LABEL_FONT_BOLD = ["Inter Tight Variable Bold", "Inter Tight Variable"]
 
 ATTRIBUTION = (
     '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors '
@@ -208,7 +210,7 @@ def build_label_layers(palette: dict[str, str]) -> list[dict]:
             "source-layer": "places",
             "layout": {
                 "text-field": ["get", "name"],
-                "text-font": [LABEL_FONT_BOLD],
+                "text-font": LABEL_FONT_BOLD,
                 "text-size": ["interpolate", ["linear"], ["zoom"], 10, 11, 15, 14],
             },
             "paint": {
@@ -226,7 +228,7 @@ def build_label_layers(palette: dict[str, str]) -> list[dict]:
             "layout": {
                 "symbol-placement": "line",
                 "text-field": ["get", "name"],
-                "text-font": [LABEL_FONT],
+                "text-font": LABEL_FONT,
                 "text-size": 11,
             },
             "paint": {
@@ -242,7 +244,6 @@ def build_style(name: str, palette: dict[str, str]) -> dict:
     return {
         "version": 8,
         "name": f"NYC Rentals ({name})",
-        "glyphs": "{origin}/fonts/{fontstack}/{range}.pbf",
         "sources": build_sources(),
         "layers": [
             *build_base_layers(palette),

@@ -1,0 +1,522 @@
+/* The pages of the app: the frame, the map with its pins, the filters and the results. */
+
+.app-page {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+.app-page > main {
+  flex: 1;
+  min-width: 0;
+  padding: 16px 24px 32px;
+}
+.app-page > .top-nav {
+  padding-inline: 24px;
+}
+.app-page > .bottom {
+  display: none;
+  grid-template-columns: repeat(3, 1fr);
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+}
+
+.filter-bar {
+  display: grid;
+  gap: 12px;
+}
+.filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+}
+.filter-row .address-search {
+  flex: 0 1 280px;
+}
+.more-filters {
+  display: grid;
+  gap: 16px;
+  border-block: 1px solid var(--line);
+  padding: 16px 0;
+}
+.sheet .more-filters {
+  border: 0;
+  padding: 0;
+}
+.filter-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 14px 16px;
+  align-items: start;
+}
+.explorer .strip {
+  margin: 14px 0 16px;
+}
+
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(360px, 430px);
+  gap: 24px;
+  height: max(560px, calc(100dvh - 270px));
+}
+/* The side space holds the focus frame of a row, which is wider than its words. */
+.results {
+  overflow-y: auto;
+  min-width: 0;
+  margin-inline: -8px;
+  padding-inline: 8px;
+}
+.results > .tabs {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--paper);
+}
+.building-map {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.building-map > .map-frame {
+  flex: 1;
+}
+.map-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  padding-top: 8px;
+}
+.pin-key {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: var(--t-note);
+}
+.pin-key li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.map-frame {
+  position: relative;
+  isolation: isolate;
+  min-height: 260px;
+  overflow: hidden;
+  border: 1px solid var(--ink);
+  background: var(--land);
+}
+.map-frame > .map-canvas {
+  position: absolute;
+  inset: 0;
+  font-family: var(--sans);
+}
+.map-pins {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.ui .map-pins > button {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: auto;
+  /* The script owns `translate`, so the centering uses `transform`. */
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  min-height: 24px;
+}
+/* A rent lies over a plain building, and the chosen one over both. */
+.map-pins > [data-kind="rent"] {
+  z-index: 1;
+}
+.map-pins > :has(.chosen),
+.map-pins > :hover {
+  z-index: 2;
+}
+.map-pin.later {
+  border-style: dashed;
+}
+.map-pin.home.later {
+  border: 3px solid var(--accent);
+  background: var(--paper);
+}
+.map-pin.many.quiet {
+  background: var(--panel);
+  color: var(--ink);
+  border-color: var(--ink);
+}
+.map-pin.building.chosen {
+  width: 20px;
+  height: 20px;
+  background: var(--accent);
+}
+.map-zoom {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  background: var(--paper);
+}
+.map-zoom .group {
+  flex-direction: column;
+}
+.map-zoom .group > .btn + .btn {
+  margin: -1px 0 0;
+}
+.map-hint,
+.map-failed,
+.map-zoom {
+  z-index: 1;
+}
+.map-failed,
+.map-hint {
+  position: absolute;
+  background: var(--paper);
+}
+.map-failed {
+  inset: 12px 12px auto;
+  padding: 0 14px;
+  border: 1px solid var(--ink);
+}
+.map-failed .notice {
+  border: 0;
+}
+.map-hint {
+  left: 50%;
+  top: 12px;
+  transform: translateX(-50%);
+  padding: 6px 12px;
+  border: 1px solid var(--ink);
+  font-size: var(--t-note);
+  white-space: nowrap;
+}
+/* The credit line that the map data's licence asks for. */
+.ui .maplibregl-ctrl-attrib {
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 var(--t-small) / 1.4 var(--sans);
+  padding: 2px 8px;
+}
+.ui .maplibregl-ctrl-attrib a {
+  color: inherit;
+  text-decoration: underline;
+}
+.ui .maplibregl-ctrl-attrib-inner {
+  padding: 0;
+}
+.ui .maplibregl-ctrl-attrib-button {
+  display: none;
+}
+.ui .maplibregl-popup-content {
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: 0;
+  box-shadow: none;
+  padding: 5px 9px;
+  font: 500 var(--t-note) / 1.3 var(--sans);
+}
+.ui .maplibregl-popup-tip {
+  display: none;
+}
+.ui .maplibregl-popup {
+  pointer-events: none;
+  z-index: 3;
+}
+
+.building-rows {
+  list-style: none;
+}
+.building-row {
+  border-bottom: 1px solid var(--line);
+}
+.ui .building-row > button,
+.area-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 16px;
+  align-items: start;
+  width: 100%;
+  padding: 11px 0 12px;
+}
+.ui .building-row > button {
+  width: calc(100% + 16px);
+  margin-inline: -8px;
+  padding-inline: 8px;
+}
+.building-row .name {
+  display: block;
+  font-size: var(--t-row);
+  line-height: 1.25;
+  font-weight: 600;
+}
+.ui .building-row a.name,
+.ui .building-row a.name:hover {
+  color: var(--ink);
+}
+.building-row .note {
+  display: block;
+}
+.building-rent {
+  display: grid;
+  gap: 3px;
+  justify-items: end;
+  text-align: right;
+}
+.building-rent .figure {
+  font-size: var(--t-row);
+  font-weight: 600;
+}
+.ui .building-row > button:focus-visible {
+  outline-offset: -2px;
+}
+@media (hover: hover) {
+  .ui .building-row > button:hover {
+    background: var(--hover);
+  }
+}
+.building-row.chosen {
+  border-bottom-color: var(--ink);
+}
+.building-facts {
+  padding: 0 0 14px;
+}
+.is-stale {
+  opacity: 0.55;
+}
+.results .pager {
+  padding: 14px 0;
+}
+
+.view-switch,
+.chosen-building,
+.ui .phone-filters {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .app-page > main {
+    padding: 12px 16px 24px;
+  }
+  .app-page > .top-nav {
+    padding-inline: 16px;
+  }
+  .app-page > .bottom {
+    display: grid;
+  }
+  .filter-row {
+    flex-wrap: nowrap;
+  }
+  .filter-row .address-search {
+    flex: 1;
+    min-width: 0;
+  }
+  .filter-bar .wide-only {
+    display: none;
+  }
+  .ui .phone-filters {
+    display: inline-flex;
+  }
+  .view-switch {
+    display: block;
+    margin-bottom: 12px;
+  }
+  .view-switch .btn {
+    flex: 1;
+  }
+  .split {
+    display: block;
+    height: auto;
+  }
+  .split[data-view="list"] > .building-map,
+  .split[data-view="map"] > .results {
+    display: none;
+  }
+  /* The map comes first. The numbers follow it. */
+  .explorer {
+    display: flex;
+    flex-direction: column;
+  }
+  .explorer > .strip {
+    order: 1;
+  }
+  .view-switch {
+    margin-top: 12px;
+  }
+  .building-map {
+    display: block;
+  }
+  .split .map-frame {
+    height: max(320px, calc(100dvh - 390px));
+  }
+  .chosen-building {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-bottom: 1px solid var(--ink);
+    padding: 8px 0;
+  }
+  .chosen-building > div {
+    flex: 1;
+    min-width: 0;
+  }
+  .chosen-building .note {
+    display: block;
+  }
+  .map-hint {
+    top: auto;
+    bottom: 36px;
+  }
+}
+
+/* A list with a map beside it, on the pages of affordable homes and of one manager. */
+.page-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 430px);
+  gap: 24px 48px;
+  align-items: start;
+  margin-top: 16px;
+}
+.page-split:has(.below-map) {
+  grid-template-rows: auto 1fr;
+}
+.page-split > .below-map {
+  grid-column: 2;
+}
+.page-split > :first-child:not(:only-child) {
+  grid-row: 1 / span 2;
+}
+.page-split .map-frame {
+  height: 430px;
+}
+.page-split h2 {
+  font-size: var(--t-section);
+  margin: 28px 0 8px;
+}
+.page-split > div > h2:first-child {
+  margin-top: 0;
+}
+/* An empty line for messages would lift one field above the others. */
+.affordable-filters .field > :empty {
+  display: none;
+}
+.affordable-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 16px;
+  align-items: end;
+  margin: 12px 0 20px;
+}
+.building-row.opportunity {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 120px 200px 170px;
+  gap: 4px 16px;
+  align-items: start;
+  padding: 11px 0 12px;
+}
+.opportunity .strong,
+.opportunity .note {
+  display: block;
+}
+.contact-links,
+.manager-matches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+}
+.manager-matches {
+  margin-top: 10px;
+}
+.building-contact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  align-items: baseline;
+  padding-bottom: 8px;
+}
+@media (pointer: coarse) {
+  .ui .contact-links a,
+  .ui .building-contact a,
+  .ui .manager-matches a,
+  .ui .manager-row a.name {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+/* Whole sentences, which read better from the left than from the right. */
+.policy-facts .kv {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr);
+}
+.policy-facts dd {
+  text-align: left;
+  font-weight: 400;
+}
+.top-nav .tip {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+.building-row.opportunity.chosen,
+.area-row.chosen {
+  background: var(--hover);
+}
+.other-programs h3 {
+  font-size: var(--t-row);
+  margin: 14px 0 2px;
+}
+.manager-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 4px 24px;
+  align-items: center;
+  padding: 12px 0;
+}
+.manager-head {
+  border-bottom: 1px solid var(--ink);
+  font-size: var(--t-note);
+  font-weight: 600;
+}
+.manager-size {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+.size-bar > span {
+  display: block;
+  height: 12px;
+  background: var(--ink);
+}
+
+@media (max-width: 900px) {
+  .page-split {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .page-split > aside:not(.below-map) {
+    order: -1;
+  }
+  .page-split .map-frame {
+    height: 280px;
+  }
+  .building-row.opportunity {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .opportunity > :first-child {
+    grid-column: 1 / -1;
+  }
+  .manager-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .manager-head {
+    display: none;
+  }
+}

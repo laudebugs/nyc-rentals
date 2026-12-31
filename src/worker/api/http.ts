@@ -123,6 +123,22 @@ export function parseOptionalEnumParam(
   return { ok: true, value: raw };
 }
 
+/** Reads several choices divided by commas, such as `small,single-building`. */
+export function parseOptionalEnumListParam(
+  params: URLSearchParams,
+  name: string,
+  allowed: ReadonlySet<string>,
+): { ok: true; value: string[] } | { ok: false; error: string } {
+  const values = (params.get(name) ?? "")
+    .toLowerCase()
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean);
+  const unknown = values.find((value) => !allowed.has(value));
+  if (unknown) return { ok: false, error: `Invalid ${name}: ${unknown}` };
+  return { ok: true, value: values };
+}
+
 export function parseJsonStringArray(raw: string | null | undefined): string[] {
   if (!raw) return [];
   try {

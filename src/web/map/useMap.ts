@@ -1,5 +1,5 @@
 import type { Map as MapLibreMap } from "maplibre-gl";
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { DEFAULT_THEME, type Theme } from "../../lib/theme";
 import { loadMapLibre, mapStyleUrl, TRANSIT_OVERLAY_LAYERS, type TransitOverlayMode } from "./maplibre";
 
@@ -8,6 +8,8 @@ export interface UseMapOptions {
   center?: [number, number];
   zoom?: number;
   visibleOverlays?: readonly TransitOverlayMode[];
+  /** The kinds of bus to draw while the bus overlay shows: `local`, `sbs`, `express`. Every kind when left out. */
+  busClasses?: readonly string[];
 }
 
 export interface UseMapState {
@@ -41,7 +43,12 @@ export function reduceMapLoadEvent(state: MapLoadReducerState, event: "load" | "
   return { loaded: false, loadError: PRE_LOAD_ERROR_MESSAGE };
 }
 
-function applyOverlayVisibility(map: MapLibreMap, visibleOverlays: readonly TransitOverlayMode[]) {
+interface ShownTransit {
+  visibleOverlays: readonly TransitOverlayMode[];
+  busClasses: readonly string[] | undefined;
+}
+
+function applyShownTransit(map: MapLibreMap, { visibleOverlays, busClasses }: ShownTransit) {
   const active = new Set(visibleOverlays);
   for (const [mode, layerIds] of Object.entries(TRANSIT_OVERLAY_LAYERS) as [TransitOverlayMode, readonly string[]][]) {
     const visibility = active.has(mode) ? "visible" : "none";
@@ -51,12 +58,28 @@ function applyOverlayVisibility(map: MapLibreMap, visibleOverlays: readonly Tran
       }
     }
   }
+  for (const layerId of TRANSIT_OVERLAY_LAYERS.bus) {
+    if (map.getLayer(layerId)) {
+      map.setFilter(layerId, busClasses ? ["in", ["get", "service_class"], ["literal", [...busClasses]]] : null);
+    }
+  }
 }
 
-function readPrefersDark(): boolean {
-  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
-  return window.matchMedia("(prefers-color-scheme: dark)").matches;
+const DARK_QUERY = "(prefers-color-scheme: dark)";
+
+function watchDeviceTheme(onChange: () => void) {
+  const query = window.matchMedia(DARK_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
 }
+
+/** Whether the device asks for dark colors, now and after each change. */
+const usePrefersDark = () =>
+  useSyncExternalStore(
+    watchDeviceTheme,
+    () => window.matchMedia(DARK_QUERY).matches,
+    () => false,
+  );
 
 /**
  * Browser-only React 19 hook managing a MapLibre GL instance, theme-synced style updates,
@@ -70,11 +93,12 @@ export function useMap(containerRef: RefObject<HTMLDivElement | null>, options: 
 
   const [map, setMap] = useState<MapLibreMap | null>(null);
   const [status, setStatus] = useState<MapLoadReducerState>({ loaded: false, loadError: null });
-  const styleUrl = mapStyleUrl(theme, readPrefersDark());
+  const styleUrl = mapStyleUrl(theme, usePrefersDark());
   // Tracks the style currently applied to the map instance so style swaps do not remount the map.
   const appliedStyleUrlRef = useRef(styleUrl);
-  const overlaysRef = useRef(visibleOverlays);
-  overlaysRef.current = visibleOverlays;
+  const { busClasses } = options;
+  const shownTransitRef = useRef<ShownTransit>({ visibleOverlays, busClasses });
+  shownTransitRef.current = { visibleOverlays, busClasses };
 
   useEffect(() => {
     const container = containerRef.current;
@@ -93,13 +117,16 @@ export function useMap(containerRef: RefObject<HTMLDivElement | null>, options: 
           center,
           zoom,
           maxPitch: 0,
-          attributionControl: { compact: true },
+          attributionControl: { compact: false },
+        });
+        // Pins need only the style. Waiting for "load" would hold them back until every tile has come.
+        instance.once("style.load", () => {
+          if (cancelled || !instance) return;
+          applyShownTransit(instance, shownTransitRef.current);
+          setMap(instance);
         });
         instance.on("load", () => {
-          if (cancelled || !instance) return;
-          setStatus((prev) => reduceMapLoadEvent(prev, "load"));
-          applyOverlayVisibility(instance, overlaysRef.current);
-          setMap(instance);
+          if (!cancelled) setStatus((prev) => reduceMapLoadEvent(prev, "load"));
         });
         instance.on("error", () => {
           if (cancelled) return;
@@ -125,14 +152,13 @@ export function useMap(containerRef: RefObject<HTMLDivElement | null>, options: 
     appliedStyleUrlRef.current = styleUrl;
     map.setStyle(styleUrl);
     map.once("style.load", () => {
-      applyOverlayVisibility(map, overlaysRef.current);
+      applyShownTransit(map, shownTransitRef.current);
     });
   }, [map, styleUrl]);
 
   useEffect(() => {
-    if (!map || !status.loaded) return;
-    applyOverlayVisibility(map, visibleOverlays);
-  }, [map, status.loaded, visibleOverlays]);
+    if (map) applyShownTransit(map, { visibleOverlays, busClasses });
+  }, [map, visibleOverlays, busClasses]);
 
   return { map, loaded: status.loaded, loadError: status.loadError };
 }

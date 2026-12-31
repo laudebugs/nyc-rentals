@@ -190,6 +190,7 @@ function seedFixtureDatabase(): DatabaseSync {
     "migrations/0002_enrichment_tables.sql",
     "migrations/0003_transit_and_benchmarks.sql",
     "migrations/0004_building_record.sql",
+    "migrations/0005_affordable_facts.sql",
   ]) {
     db.exec(readFileSync(resolve(process.cwd(), migration), "utf8"));
   }
@@ -241,6 +242,7 @@ describe("D1 REST API endpoints (/api/*)", () => {
     if (data.mode === "buildings") {
       expect(data.buildings.map((b) => b.bbl)).toEqual(["1010007501"]);
     }
+    expect(data.summary.voucherFiscalYear).toBe(2026);
 
     const byLine = await fetchJson<BuildingSearchResponse>("/api/buildings?transitLine=C&maxWalkMin=10&zoom=15");
     if (byLine.data.mode === "buildings") {
@@ -300,7 +302,10 @@ describe("D1 REST API endpoints (/api/*)", () => {
   });
 
   it("returns only direct-leasing managers on /api/managers and portfolio buildings on /api/managers/:slug", async () => {
-    const list = await fetchJson<{ total: number; managers: Array<{ slug: string }> }>("/api/managers");
+    type ManagerList = { total: number; managers: Array<{ slug: string; buildingsCount: number }> };
+    const list = await fetchJson<ManagerList>("/api/managers");
+    // Its leasing page and "TF Cornerstone Inc." in city records name the same building.
+    expect(list.data.managers[0]?.buildingsCount).toBe(1);
     expect(list.status).toBe(200);
     expect(list.data.managers.map((m) => m.slug)).toEqual(["tf-cornerstone"]);
 
@@ -310,6 +315,14 @@ describe("D1 REST API endpoints (/api/*)", () => {
     expect(detail.data.buildings.map((b) => b.bbl)).toEqual(["1010007501"]);
   });
 
+  it("finds a direct-leasing firm's buildings under the spelling of city records", async () => {
+    // Without its own leasing page, the building is known only by its agent, "TF Cornerstone Inc."
+    sqlite.exec("UPDATE building_leasing_portals SET bbl = '9999999999' WHERE bbl = '1010007501'");
+    const { data } = await fetchJson<BuildingSearchResponse>("/api/buildings?directLeasing=true");
+    sqlite.exec("UPDATE building_leasing_portals SET bbl = '1010007501' WHERE bbl = '9999999999'");
+    expect(data.mode === "buildings" && data.buildings.map((b) => b.bbl)).toEqual(["1010007501"]);
+  });
+
   it("returns only open lotteries/re-rentals (including null BBL) on /api/affordable and excludes HPD production", async () => {
     const { status, data } = await fetchJson<AffordableResponse>("/api/affordable?adaptedOnly=true&borough=Queens");
     expect(status).toBe(200);
@@ -317,6 +330,73 @@ describe("D1 REST API endpoints (/api/*)", () => {
     expect(data.opportunities[0]?.bbl).toBeNull();
     expect(data.opportunities[0]?.pathwayKind).toBe("nychdc-rerental");
     expect(data.opportunities[0]?.addressRaw).toContain("137-39 45TH AVE");
+  });
+
+  it("reads several owner sizes from one ownerTier, and counts what the header shows", async () => {
+    const { data } = await fetchJson<BuildingSearchResponse>("/api/buildings?ownerTier=single-building,small&zoom=15");
+    if (data.mode !== "buildings") throw new Error("Expected buildings at zoom 15");
+    expect(data.buildings.map((building) => building.bbl).sort()).toEqual(["3020000010", "5040000099"]);
+    expect(data.summary).toEqual({ rentStabilized: 1, withListings: 0, withContact: 0, voucherFiscalYear: null });
+  });
+
+  it("counts zero, not null, when no building passes", async () => {
+    const { data } = await fetchJson<BuildingSearchResponse>("/api/buildings?minFloors=900");
+    expect(data.total).toBe(0);
+    expect(data.summary).toEqual({ rentStabilized: 0, withListings: 0, withContact: 0, voucherFiscalYear: null });
+  });
+
+  it("puts each home in one opening window, counted from today", async () => {
+    const addListing = sqlite.prepare(
+      `INSERT INTO listings (listing_key, platform_id, listing_url, address_raw, available_date, available_immediate,
+         first_seen, last_seen)
+       VALUES (?, 'test', 'https://example.org', 'window test', date('now', ?), ?, '2026-12-31', '2026-12-31')`,
+    );
+    addListing.run("open-already", "-10 days", 0);
+    addListing.run("in-two-weeks", "+14 days", 0);
+    addListing.run("in-two-months", "+2 months", 0);
+    addListing.run("in-five-months", "+5 months", 0);
+    addListing.run("in-a-year", "+12 months", 0);
+    addListing.run("said-to-be-open", null, 1);
+    addListing.run("no-date", null, 0);
+    const keysFor = async (opens: string) => {
+      const { data } = await fetchJson<AreaListingsResponse>(`/api/listings/area?q=window%20test&opens=${opens}`);
+      return data.listings.map((listing) => listing.listingKey).sort();
+    };
+    expect(await keysFor("now")).toEqual(["open-already", "said-to-be-open"]);
+    expect(await keysFor("soon")).toEqual(["in-two-weeks", "open-already", "said-to-be-open"]);
+    expect(await keysFor("1-3")).toEqual(["in-two-months"]);
+    expect(await keysFor("3-6")).toEqual(["in-five-months"]);
+    expect((await fetchJson("/api/listings/area?opens=later")).status).toBe(400);
+    sqlite.exec("DELETE FROM listings WHERE platform_id = 'test'");
+  });
+
+  it("gives an affordable building the rents and sizes of its notice, and the point of its building", async () => {
+    sqlite.exec(`INSERT INTO affordable_pathways (pathway_id, bbl, pathway_kind, project_name, borough, open_now,
+        rent_min, rent_max, bed_sizes, min_age, adapted_for, retrieved_on)
+      VALUES ('hdc_facts', '3020000010', 'nychdc-rerental', 'Facts House', 'Brooklyn', 1,
+        1077, 1782, '|0|1|', 62, 'mobility', '2026-12-31')`);
+    const { data } = await fetchJson<AffordableResponse>("/api/affordable?beds=1&adaptedOnly=true&borough=Brooklyn");
+    expect(data.opportunities).toHaveLength(1);
+    expect(data.opportunities[0]).toMatchObject({
+      rentMin: 1077,
+      rentMax: 1782,
+      bedSizes: [0, 1],
+      minAge: 62,
+      adaptedFor: "mobility",
+      latitude: 40.7185,
+    });
+    expect((await fetchJson<AffordableResponse>("/api/affordable?beds=3&borough=Brooklyn")).data.total).toBe(0);
+    sqlite.exec("DELETE FROM affordable_pathways WHERE pathway_id = 'hdc_facts'");
+  });
+
+  it("keeps a building whose income limits hold the household's income, edges included", async () => {
+    sqlite.exec(`INSERT INTO affordable_pathways (pathway_id, pathway_kind, project_name, borough, open_now,
+        income_min, income_max, retrieved_on)
+      VALUES ('hdc_limits', 'nychdc-rerental', 'Limits House', 'Brooklyn', 1, 40000, 90000, '2026-12-31')`);
+    const totalFor = async (income: number) =>
+      (await fetchJson<AffordableResponse>(`/api/affordable?borough=Brooklyn&income=${income}`)).data.total;
+    expect([await totalFor(39_999), await totalFor(40_000), await totalFor(90_001)]).toEqual([0, 1, 0]);
+    sqlite.exec("DELETE FROM affordable_pathways WHERE pathway_id = 'hdc_limits'");
   });
 
   it("returns unmatched area listings filtered by neighborhood and moveInMonth on /api/listings/area", async () => {
@@ -341,5 +421,38 @@ describe("D1 REST API endpoints (/api/*)", () => {
     expect(meta.data.boroughRentTrends[0]?.yoyChangePct).toBe(4.5);
     expect(meta.data.neighborhoodRentTrends[0]?.areaName).toBe("Astoria");
     expect(meta.data.lowSeasons[0]?.borough).toBe("Manhattan");
+  });
+
+  it("asks one home to pass the size, rent and voucher filters together", async () => {
+    // A cheap studio beside a dear two-bedroom home, in a ZIP code whose two-bedroom limit is $3,900.
+    const addHome = sqlite.prepare(
+      `INSERT INTO listings (listing_key, platform_id, listing_url, billing_bbl, geo_valid, rent, beds, status,
+         first_seen, last_seen)
+       VALUES (?, 'test', 'https://example.org', '1010007501', 1, ?, ?, 'active', '2026-12-31', '2026-12-31')`,
+    );
+    addHome.run("cheap-studio", 2900, 0);
+    addHome.run("dear-two-bed", 5700, 2);
+    const find = async (query: string) => {
+      const { data } = await fetchJson<BuildingSearchResponse>(`/api/buildings?${query}`);
+      if (data.mode !== "buildings") throw new Error("Expected buildings");
+      return data.buildings.map(({ bbl, matchingHomes }) => ({ bbl, matchingHomes }));
+    };
+    expect(await find("beds=2&underVoucherLimit=true")).toEqual([]);
+    expect(await find("beds=2&maxRent=3500")).toEqual([]);
+    expect(await find("beds=2")).toEqual([
+      { bbl: "1010007501", matchingHomes: { count: 1, rentMin: 5700, rentMax: 5700 } },
+    ]);
+    expect(await find("beds=0&underVoucherLimit=true")).toHaveLength(1);
+    sqlite.exec("DELETE FROM listings WHERE platform_id = 'test'");
+  });
+
+  it("takes a long address and wildcard characters as plain words", async () => {
+    const longAddress = encodeURIComponent(
+      "500 West 45th Street, New York, NY 10036, United States of America, floor 12",
+    );
+    for (const path of ["/api/buildings", "/api/listings/area"]) {
+      expect((await fetchJson(`${path}?q=${longAddress}`)).status).toBe(200);
+      expect((await fetchJson<{ total: number }>(`${path}?q=%25`)).data.total).toBe(0);
+    }
   });
 });

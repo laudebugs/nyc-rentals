@@ -1,4 +1,4 @@
-import { formatUsd, readRent } from "../lib/money";
+import { formatUsd, readIncome, readRent } from "../lib/money";
 import { ParsedField } from "./ParsedField";
 
 interface AmountFieldProps {
@@ -7,18 +7,23 @@ interface AmountFieldProps {
   onChange: (amount: number | null) => void;
   help?: string;
   placeholder?: string;
+  per?: "month" | "year";
 }
 
-/** A monthly rent. It also reads "3.5k". */
-export function AmountField(props: AmountFieldProps) {
+const KINDS = {
+  month: { read: readRent, errorText: "Write a monthly rent, like 3500 or 3.5k." },
+  year: { read: readIncome, errorText: "Write a yearly income, like 45000 or 45k." },
+};
+
+/** A monthly rent or a yearly income. It also reads "3.5k". */
+export function AmountField({ per = "month", ...props }: AmountFieldProps) {
   return (
     <ParsedField
       {...props}
       inputMode="decimal"
-      after={<span className="note">a month</span>}
-      read={readRent}
+      after={<span className="note">a {per}</span>}
+      {...KINDS[per]}
       format={formatUsd}
-      errorText="Write a monthly rent, like 3500 or 3.5k."
     />
   );
 }

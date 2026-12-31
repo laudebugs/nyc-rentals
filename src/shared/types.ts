@@ -5,6 +5,13 @@ export interface Bbox {
   north: number;
 }
 
+/** The homes to rent in one building that pass every filter. */
+export interface MatchingHomes {
+  count: number;
+  rentMin: number | null;
+  rentMax: number | null;
+}
+
 export interface BuildingSearchItem {
   bbl: string;
   bin: string | null;
@@ -28,6 +35,10 @@ export interface BuildingSearchItem {
   activeListingCount: number;
   forwardDatedCount: number;
   hasDirectContact: boolean;
+  /** Holds affordable homes that the city paid towards. Nothing says that one is free. */
+  isCityFinanced: boolean;
+  /** Null when no filter is about the home itself, such as its size. */
+  matchingHomes: MatchingHomes | null;
 }
 
 export interface BuildingClusterItem {
@@ -41,10 +52,20 @@ export interface BuildingClusterItem {
   maxRent: number | null;
 }
 
+/** Counts over every building that passes the filters, not only the page of them that is sent. */
+export interface BuildingSearchSummary {
+  rentStabilized: number;
+  withListings: number;
+  withContact: number;
+  /** The year of the federal rent limits, when the voucher filter is on. */
+  voucherFiscalYear: number | null;
+}
+
 export type BuildingSearchResponse =
   | {
       mode: "clusters";
       total: number;
+      summary: BuildingSearchSummary;
       limit: number;
       offset: number;
       clusters: BuildingClusterItem[];
@@ -52,6 +73,7 @@ export type BuildingSearchResponse =
   | {
       mode: "buildings";
       total: number;
+      summary: BuildingSearchSummary;
       limit: number;
       offset: number;
       buildings: BuildingSearchItem[];
@@ -224,6 +246,16 @@ export interface AffordableOpportunityItem {
   waitingList: boolean;
   incomeMin: number | null;
   incomeMax: number | null;
+  rentMin: number | null;
+  rentMax: number | null;
+  /** Bedroom counts on offer, 0 for a studio. Empty when the source does not say. */
+  bedSizes: number[];
+  minAge: number | null;
+  /** What some of the homes are adapted for. `reservedFor` holds it when every home is. */
+  adaptedFor: string | null;
+  /** From the matched building. Null when no building matched. */
+  latitude: number | null;
+  longitude: number | null;
   reservedFor: string | null;
   applyEmail: string | null;
   applyPhone: string | null;
@@ -233,7 +265,7 @@ export interface AffordableOpportunityItem {
 }
 
 export interface BuildingDetailResponse {
-  building: BuildingSearchItem & {
+  building: Omit<BuildingSearchItem, "isCityFinanced" | "matchingHomes"> & {
     condoNo: string | null;
     ownerNameRaw: string | null;
     hpdBuildingId: string | null;
@@ -266,11 +298,16 @@ export interface BuildingDetailResponse {
 }
 
 export interface ManagerSummary extends ApplicationPolicyItem {
+  /** Buildings with a leasing page of their own. */
   portalCount: number;
+  /** Buildings that city records name the firm for, or that have a leasing page of its own. */
+  buildingsCount: number;
 }
 
 export interface ManagerDetailResponse {
   manager: ApplicationPolicyItem;
+  /** All their buildings. `buildings` holds the 500 largest. */
+  total: number;
   buildings: Array<{
     bbl: string;
     borough: string;

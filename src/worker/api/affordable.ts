@@ -33,6 +33,10 @@ export async function handleAffordable(request: Request, db: D1Database, omitBod
   if (!adaptedOnly.ok) return badRequest(adaptedOnly.error, omitBody);
   const includeWaitingList = parseOptionalBoolParam(params, "includeWaitingList");
   if (!includeWaitingList.ok) return badRequest(includeWaitingList.error, omitBody);
+  const income = parseOptionalIntParam(params, "income", { min: 0 });
+  if (!income.ok) return badRequest(income.error, omitBody);
+  const anyAge = parseOptionalBoolParam(params, "anyAge");
+  if (!anyAge.ok) return badRequest(anyAge.error, omitBody);
   const limit = parseOptionalIntParam(params, "limit", { min: 1, max: MAX_LIMIT });
   if (!limit.ok) return badRequest(limit.error, omitBody);
   const offset = parseOptionalIntParam(params, "offset", { min: 0 });
@@ -62,14 +66,22 @@ export async function handleAffordable(request: Request, db: D1Database, omitBod
     clauses.push(`${AMI_COLUMNS[amiTier.value]} > 0`);
   }
   if (beds.value !== null) {
-    clauses.push(`${BED_COLUMNS[beds.value]} > 0`);
+    // A notice names its sizes without counting the homes of each.
+    clauses.push(`(${BED_COLUMNS[beds.value]} > 0 OR bed_sizes LIKE ?)`);
+    binds.push(`%|${beds.value}|%`);
+  }
+  if (income.value !== null) {
+    // A building that does not state its limits may still take this income.
+    clauses.push("COALESCE(income_min, 0) <= ? AND (income_max IS NULL OR income_max >= ?)");
+    binds.push(income.value, income.value);
   }
   if (adaptedOnly.value === true) {
-    clauses.push("reserved_for IS NOT NULL");
+    clauses.push("(reserved_for IS NOT NULL OR adapted_for IS NOT NULL)");
   }
+  if (anyAge.value === true) clauses.push("min_age IS NULL");
   if (ageLimit) {
-    clauses.push("LOWER(COALESCE(reserved_for, '') || ' ' || COALESCE(project_name, '')) LIKE ?");
-    binds.push(`%${ageLimit.toLowerCase()}%`);
+    clauses.push("instr(LOWER(COALESCE(reserved_for, '') || ' ' || COALESCE(project_name, '')), ?) > 0");
+    binds.push(ageLimit.toLowerCase());
   }
 
   const whereSql = `WHERE ${clauses.join(" AND ")}`;
@@ -83,9 +95,10 @@ export async function handleAffordable(request: Request, db: D1Database, omitBod
       .first<{ total: number }>(),
     db
       .prepare(
-        `SELECT * FROM affordable_pathways
-         ${whereSql}
-         ORDER BY open_now DESC, lottery_end_date ASC, project_name ASC
+        `SELECT p.*, b.latitude, b.longitude
+         FROM (SELECT * FROM affordable_pathways ${whereSql}) p
+         LEFT JOIN buildings b ON b.bbl = p.bbl
+         ORDER BY p.open_now DESC, p.lottery_end_date IS NULL, p.lottery_end_date ASC, p.rent_min ASC, p.project_name ASC
          LIMIT ? OFFSET ?`,
       )
       .bind(...binds, effectiveLimit, effectiveOffset)
