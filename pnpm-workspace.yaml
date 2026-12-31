@@ -1,0 +1,8 @@
+# esbuild and workerd ship native binaries and check them in a postinstall script; nothing else may run one.
+allowBuilds:
+  esbuild: true
+  workerd: true
+
+# Exact versions only, and only releases at least a week old (matches project-policy.json).
+saveExact: true
+minimumReleaseAge: 10080

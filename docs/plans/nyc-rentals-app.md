@@ -1,6 +1,6 @@
 # NYC Rentals — Interactive Building & Transit Explorer
 
-- **Status:** Draft
+- **Status:** In progress
 - **Date:** 2026-12-31
 - **Baseline:** `main` at `8ed963a`, inspected 2026-12-31
 - **Asked for by:** Laurence
@@ -44,7 +44,7 @@ Primary sources audited in the December 2026 research corpus:
 
 Hard-to-reverse decisions receive an ADR (architecture decision record) in `docs/decisions/` during `R1` and `R2`.
 
-- **D1. All-Cloudflare runtime at `nyc-rentals.laudebugs.me`.** A single Cloudflare Worker serves the Vite + React 19 + TypeScript SPA, the `/api/*` JSON routes backed by Cloudflare D1, and the `/map/*` byte-range route backed by Cloudflare R2. All remote deployments and remote D1 loads run through CI only (`project-policy.json`).
+- **D1. All-Cloudflare runtime at `nyc-rentals.laudebugs.me`.** A single Cloudflare Worker runs TanStack Start + React 19 + TypeScript (via `@cloudflare/vite-plugin`), `/api/*` JSON routes backed by Cloudflare D1, and the `/map/*` byte-range route backed by Cloudflare R2. All remote deployments and remote D1 loads run through CI only (`project-policy.json`).
 - **D2. Scope the searchable building universe to NYC apartment buildings (3+ residential units).** Indexing all 172,630 multi-family apartment buildings keeps D1 fast and under ~120 MB indexed while excluding 1–2 family houses. Match condo listings from `current.jsonl` using `COALESCE(billingBbl, bbl)` so all 180 condo-lot listings link cleanly to their building record. Store unmatched listings (`bbl: null`) in `listings` for an area-level feed rather than dropping them. Affordable buildings follow the same rule: they are searchable whatever their unit count, and one without a BBL is listed by address and borough.
 - **D3. Join building coordinates from synced PLUTO data (`data/enrichment/pluto-geo.jsonl`).** Offline ingestion loads `bbl, latitude, longitude, numfloors` from `pluto-geo.jsonl` (originally pulled from PLUTO `64uk-42ks`) and merges them with `building-universe.jsonl` before loading D1.
 - **D4. Self-hosted NYC map and full transit overlays via R2 + PMTiles + MapLibre.** Follow [hosted-map.md](../guides/hosted-map.md) with a dedicated `nyc-rentals-map` R2 bucket. Host `nyc.pmtiles`, `fontnik` glyphs, theme styles, and toggleable transit GeoJSON layers: MTA Subway lines and stations, MTA Bus routes, commuter rail (LIRR, Metro-North, PATH, Staten Island Railway), NYC Ferry terminals, and Citi Bike stations. Store station and stop coordinates in D1 for line and walking-radius filters.
@@ -67,8 +67,8 @@ Hard-to-reverse decisions receive an ADR (architecture decision record) in `docs
 
 | Todo | Scope | Depends on | Size |
 |---|---|---|---|
-| `R1` | Bootstrap Cloudflare Worker + Vite + React 19 + D1 skeleton, `wrangler.jsonc` (`nyc-rentals.laudebugs.me`), CI path updates, ADR `0001`, and `Makefile` gates | None | M |
-| `R2` | Build modular ingestion pipeline (PLUTO lat/lon, `billingBbl` condo join, owner/agent tiers, business contacts, cleaned listings), ADR `0002`, and D1 schema | `R1` | M |
+| `R1` | Bootstrap Cloudflare Worker + TanStack Start + React 19 + D1 skeleton, `wrangler.jsonc` (`nyc-rentals.laudebugs.me`), CI path updates, ADR `0002`, and `Makefile` gates | None | M |
+| `R2` | Build modular ingestion pipeline (PLUTO lat/lon, `billingBbl` condo join, owner/agent tiers, business contacts, cleaned listings), ADR `0003`, and D1 schema | `R1` | M |
 | `R2b` | Build declarative site-recipe runner (`recipes/nychdc-rerentals/`), direct-leasing & application-policy tables, HPD affordable/Mitchell-Lama/PQL pathways, amenities, and ACRIS/DPS freshness | `R2` | M |
 | `R3` | Ingest full NYC transit layers (Subway, Bus, LIRR/Metro-North/PATH/SIR, Ferry, Citi Bike) and rent benchmarks (ACS rent paid, StreetEasy medians + YoY trends, HUD FMR) | `R2b` | M |
 | `R2c` | Ingest the building record: open violations, heat and hot water complaints, and bedbug reports | `R3` | M |

@@ -28,24 +28,28 @@ check-boundaries: ## Enforce project-policy.json bundle boundaries, import cycle
 review-context: ## Build a token-scoped review bundle (usage: make review-context AXIS=standards|spec|readability|prose BASE=origin/main)
 	@node scripts/review-context.mjs --base "$(or $(BASE),origin/main)" --axis "$(or $(AXIS),standards)"
 
-check-code: ## STUB: typecheck + lint + duplication + dead-code + boundaries for your stack
+check-code: ## Build (generates routeTree.gen.ts), typecheck, lint, dead-code, duplication, and boundary gates
+	@$(STEP) "build" env WORKER_INSPECTOR=off pnpm run build
+	@$(STEP) "typecheck" pnpm run typecheck
+	@$(STEP) "lint" pnpm run lint
+	@$(STEP) "dead-code" pnpm run dead-code
+	@$(STEP) "duplication" pnpm run duplication
 	@$(STEP) "check-boundaries" node scripts/impact-and-boundaries.mjs --check-boundaries
-	@echo "check-code: stack gates not configured yet. Add your stack's gates here (see docs/guidelines/maintainability.md)."
 
-fmt: ## STUB: format the code
-	@echo "fmt: not configured yet."
+fmt: ## Format code with Biome
+	pnpm run fmt
 
 # CI sets RUN_TODO_TESTS=false when a PR leaves the todo tooling alone, and RUN_TOOLING_TESTS=false when it leaves the
 # rest of scripts/ and .agents/skills/ alone (docs/standards/testing.md, "A test of repository tooling runs only when
 # that tooling changes"). The todo paths here and in scripts/ci-classify.mjs change together.
 TODO_TESTS := $(wildcard scripts/test/todo-plans.test.mjs .agents/skills/create-kanban/tests/*.test.mjs)
 TOOLING_TESTS := $(filter-out $(TODO_TESTS),$(wildcard scripts/test/*.test.mjs .agents/skills/*/tests/*.test.mjs))
-test: ## Scaffold script tests; STUB for your stack's tests
+test: ## Scaffold script tests + Vitest app tests
 	@if [ "$(RUN_TOOLING_TESTS)" = false ]; then echo "test: tooling tests skipped (RUN_TOOLING_TESTS=false)"; \
 	else $(STEP) "tooling tests" node --test $(TOOLING_TESTS); fi
 	@if [ "$(RUN_TODO_TESTS)" = false ]; then echo "test: todo tests skipped (RUN_TODO_TESTS=false)"; \
 	else $(STEP) "todo tests" node --test $(TODO_TESTS); fi
-	@echo "test: add your stack's tests here."
+	@$(STEP) "vitest" pnpm run test
 
 todos: ## Print the derived todo board and triggered decision ledger; PLAN=<plan> filters by plan
 	node scripts/check-todos.mjs $(if $(PLAN),--plan "$(PLAN)",--board)
@@ -58,9 +62,10 @@ ci-cancel: ## Cancel active GitHub Actions runs on a PR (usage: make ci-cancel P
 	@node scripts/ci-cancel.mjs --pr "$$PR"
 
 doctor: ## Check that required tools are installed
-	@command -v git >/dev/null || (echo "missing: git" && exit 1)
-	@command -v gh  >/dev/null || (echo "missing: gh (GitHub CLI)" && exit 1)
+	@command -v git  >/dev/null || (echo "missing: git" && exit 1)
+	@command -v gh   >/dev/null || (echo "missing: gh (GitHub CLI)" && exit 1)
 	@command -v node >/dev/null || (echo "missing: node (needed by scripts/)" && exit 1)
+	@command -v pnpm >/dev/null || (echo "missing: pnpm (needed by app stack)" && exit 1)
 	@echo "ok"
 
 ci: check test ## The whole fast lane locally

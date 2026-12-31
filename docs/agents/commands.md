@@ -6,12 +6,12 @@
 |---|---|
 | `make check` | `check-docs` + `check-code` |
 | `make check-docs` | `scripts/check-todos.mjs`, `scripts/check-policy.mjs`, `scripts/check-doc-indexes.mjs`, `scripts/check-fact-log.mjs`, `scripts/check-prose.mjs` (5Cs prose & reader-doc ID check), and merge-conflict marker check |
-| `make check-code` | Runs `scripts/impact-and-boundaries.mjs --check-boundaries` plus a **stub** for your stack's typecheck, lint, duplication (`.jscpd.json` is ready: `npx jscpd .`), and dead-code checks |
+| `make check-code` | Runs TypeScript typecheck, Biome lint, Knip dead-code check, jscpd duplication check, and `scripts/impact-and-boundaries.mjs --check-boundaries` |
 | `make check-boundaries` | Enforces `project-policy.json` bundle boundaries, import cycles, and module size budgets |
 | `make review-context` | Runs `scripts/review-context.mjs --base <ref> --axis <standards\|spec\|readability\|prose>` to build a token-scoped review bundle |
 | `node scripts/withkey.mjs` | Cross-OS secret injector (`keychain`, `secret-tool`, `pass`, `op`, `wincred`) enforcing `-- <cmd>` and `shell: false` |
 | `node scripts/impact-and-boundaries.mjs --impact <base>` | Maps changed files through the module dependency graph to affected test targets |
-| `make test` | Scaffold script tests and skill tests (`scripts/test/`, `.agents/skills/*/tests/`). `RUN_TODO_TESTS=false` and `RUN_TOOLING_TESTS=false` skip untouched tooling suites in CI. **Stub** for your own tests |
+| `make test` | Scaffold script tests, skill tests, and Vitest app tests (`pnpm run test`). `RUN_TODO_TESTS=false` and `RUN_TOOLING_TESTS=false` skip untouched tooling suites in CI |
 | `make todos` | Prints the derived todo board plus triggered/upcoming commitments from `decisions-ledger.jsonl`; `make todos PLAN=bootstrap` prints only that plan's todos, with their files |
 | `make gates-review` | Generates `/tmp/gate-studio.html` from `project-policy.json`, `decisions-ledger.jsonl`, and `docs/` rule files |
 | `make ci-cancel PR=<n>` | Cancels active GitHub Actions runs on PR `<n>` when `ci.cancelOnReviewFindings` is `true` |

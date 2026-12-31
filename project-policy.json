@@ -41,8 +41,33 @@
     "logVerbosity": "concise",
     "paths": {
       "docs": ["docs/**", "*.md"],
-      "code": ["src/**", "packages/**", "apps/**"],
-      "tooling": ["scripts/**", ".agents/skills/**", ".github/actions/**", "project-policy*.json", "decisions-ledger.jsonl", "Makefile", ".github/workflows/ci.yml"]
+      "code": [
+        "src/**",
+        "packages/**",
+        "apps/**",
+        "migrations/**",
+        "test/**",
+        "e2e/**",
+        "recipes/**",
+        "package.json",
+        "pnpm-lock.yaml",
+        "pnpm-workspace.yaml",
+        "wrangler.jsonc",
+        "vite.config.ts",
+        "tsconfig.json",
+        "biome.json",
+        "knip.json",
+        "vitest.config.ts"
+      ],
+      "tooling": [
+        "scripts/**",
+        ".agents/skills/**",
+        ".github/actions/**",
+        "project-policy*.json",
+        "decisions-ledger.jsonl",
+        "Makefile",
+        ".github/workflows/ci.yml"
+      ]
     },
     "tradeoff": "Running heavy jobs only on ready PRs and cancelling on review findings saves compute while main merges still run every gate."
   }
