@@ -12,6 +12,16 @@
   "triggers": {
     "crons": ["0 7 * * *"]
   },
+  // How much one visitor may ask for in a minute, at one Cloudflare location. `src/worker/visitor-limits.ts` says which
+  // request counts where. The ids are our own choice. The numbers are several times what a person needs, since an office shares one address.
+  "ratelimits": [
+    { "name": "PAGE_LIMIT", "namespace_id": "4101", "simple": { "limit": 120, "period": 60 } },
+    { "name": "LIST_LIMIT", "namespace_id": "4102", "simple": { "limit": 300, "period": 60 } },
+    { "name": "DETAIL_LIMIT", "namespace_id": "4103", "simple": { "limit": 90, "period": 60 } },
+    { "name": "MAP_LIMIT", "namespace_id": "4104", "simple": { "limit": 1500, "period": 60 } },
+    // Data asked for from outside the app's own pages.
+    { "name": "OUTSIDER_LIMIT", "namespace_id": "4105", "simple": { "limit": 20, "period": 60 } }
+  ],
   "r2_buckets": [{ "binding": "MAP", "bucket_name": "nyc-rentals-map" }],
   "d1_databases": [
     {

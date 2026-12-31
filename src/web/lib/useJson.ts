@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { fetchWhenAllowed } from "./fetch-when-allowed";
 
 interface JsonState<Data> {
   /** The last answer. It stays while the next one is on its way, so the page does not go blank. */
@@ -43,7 +44,7 @@ export function useJson<Data>(address: string | null, firstAnswer: FirstAnswer<D
     if (address === null || address === firstAddressRef.current) return undefined;
     firstAddressRef.current = null;
     const request = new AbortController();
-    fetch(address, { signal: request.signal })
+    fetchWhenAllowed(address, request.signal)
       .then(async (response) => {
         if (response.status === 404) {
           setState((last) => ({ ...last, settledAddress: address, hasFailed: true, isMissing: true }));

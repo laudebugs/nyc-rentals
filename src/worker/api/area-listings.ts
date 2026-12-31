@@ -3,6 +3,7 @@ import { appendAddressSearch } from "./address-search";
 import {
   badRequest,
   jsonResponse,
+  parseOffsetParam,
   parseOptionalEnumParam,
   parseOptionalIntParam,
   parseOptionalMonthParam,
@@ -54,7 +55,7 @@ export async function handleAreaListings(request: Request, db: D1Database, omitB
   if (!opens.ok) return badRequest(opens.error, omitBody);
   const limit = parseOptionalIntParam(params, "limit", { min: 1, max: MAX_LIMIT });
   if (!limit.ok) return badRequest(limit.error, omitBody);
-  const offset = parseOptionalIntParam(params, "offset", { min: 0 });
+  const offset = parseOffsetParam(params);
   if (!offset.ok) return badRequest(offset.error, omitBody);
 
   const borough = params.get("borough")?.trim() || null;

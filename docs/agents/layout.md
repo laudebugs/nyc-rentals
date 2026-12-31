@@ -5,7 +5,7 @@
 | Path | What it holds |
 |---|---|
 | `docs/` | Everything written down; see [docs/README.md](../README.md) |
-| `src/` | Cloudflare Worker entrypoint (`src/server.ts`); `/map/*`, `/api/*`, the sitemaps, Access verification, and Cron ingestion (`src/worker/`); the app's pages (`src/web/`); and TanStack Start React 19 routes (`src/routes/`) |
+| `src/` | Cloudflare Worker entrypoint (`src/server.ts`); `/map/*`, `/api/*`, the sitemaps, limits for each visitor (counts in `wrangler.jsonc`), Access verification, and Cron ingestion (`src/worker/`); the app's pages (`src/web/`); and TanStack Start React 19 routes (`src/routes/`) |
 | `src/web/` | The app's pages (`pages/`) and their parts (`components/`), what the address bar holds (`explorer/`, `affordable/`, `managers/`, `saved/`), admin status and formatting helpers (`admin/`), the meaning and sign of every term (`terms/`), what the building panel says and whom an inquiry goes to (`building/`), the saved buildings kept in the browser (`state/`), the browser-only map loader, its hooks, colors and layers (`map/`), what search engines read about each page (`seo/`), and small helpers (`lib/`) |
 | `src/shared/` | TypeScript contracts for API requests and responses (`src/shared/types.ts`) |
 | `src/components/` | Shared components, one per file, with the letter editor in `editor/` and the data table in `table/` |

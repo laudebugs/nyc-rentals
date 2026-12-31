@@ -1,5 +1,6 @@
 import { formatUsd } from "../../lib/money";
 import { signsOf } from "../../lib/subway";
+import { MAX_OFFSET } from "../../shared/list-depth";
 import type { Bbox } from "../../shared/types";
 import { flag, knownValue, text, toQuery, wholeNumber, withoutBlanks } from "../lib/search-values";
 import { TRANSIT_MODES, type TransitOverlayMode } from "../map/transit";
@@ -9,6 +10,10 @@ export const BOROUGHS = ["Manhattan", "Bronx", "Brooklyn", "Queens", "Staten Isl
 export const SUBWAY_LINES = signsOf([..."1234567ACEBDFMGJZLNQRWS", "SIR"]);
 export const BUS_CLASSES = ["local", "sbs", "express"] as const;
 export type BusClass = (typeof BUS_CLASSES)[number];
+
+export const PAGE_SIZE = 50;
+/** The API refuses a page that starts further down. */
+export const MOST_PAGES = MAX_OFFSET / PAGE_SIZE;
 
 /** A value of the address bar and the words for it on the page. */
 type Labels = Readonly<Record<string, string>>;
@@ -140,7 +145,7 @@ export function readExplorerSearch(raw: Record<string, unknown>): ExplorerSearch
     layers: raw.layers === NO_OVERLAYS ? NO_OVERLAYS : knownList(raw.layers, OVERLAYS),
     buses: knownList(raw.buses, BUS_CLASSES),
     at: readMapView(text(raw.at)) ? text(raw.at) : undefined,
-    page: wholeNumber(raw.page, 100_000) || undefined,
+    page: wholeNumber(raw.page, MOST_PAGES) || undefined,
     view: raw.view === "list" ? ("list" as const) : undefined,
     building: /^\d{10}$/.test(text(raw.building) ?? "") ? text(raw.building) : undefined,
   });

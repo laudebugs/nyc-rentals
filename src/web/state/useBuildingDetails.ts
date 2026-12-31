@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { BuildingDetailResponse } from "../../shared/types";
+import { fetchWhenAllowed } from "../lib/fetch-when-allowed";
 
 /** A long list would otherwise ask the API for every building at the same moment. */
 const MOST_AT_ONCE = 4;
@@ -14,7 +15,7 @@ export const isLoaded = (detail: SavedDetail | undefined): detail is BuildingDet
 
 async function readDetail(bbl: string, signal: AbortSignal): Promise<SavedDetail> {
   try {
-    const response = await fetch(`/api/buildings/${bbl}`, { signal });
+    const response = await fetchWhenAllowed(`/api/buildings/${bbl}`, signal);
     if (response.status === 404) return "missing";
     if (!response.ok) throw new Error(`Building ${bbl} answered ${response.status}`);
     return (await response.json()) as BuildingDetailResponse;
