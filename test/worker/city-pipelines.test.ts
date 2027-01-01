@@ -268,6 +268,48 @@ describe("Housing Connect lotteries", () => {
     expect(db.prepare("SELECT borough, zip FROM affordable_pathways").all()).toEqual([{ borough: "Bronx", zip: null }]);
   });
 
+  it("stores the point, dates and shares of a lottery, and an address only when it has one building", async () => {
+    const details = {
+      lottery_start_date: "2026-11-13T00:00:00.000",
+      latitude: "40.88",
+      longitude: "-73.89",
+      lottery_community_board_percent: "20",
+    };
+    const building = (lottery_id: string, house_number: string) => ({
+      lottery_id,
+      house_number,
+      street_name: "Maiden Lane",
+      address_bbl: "1000390012",
+    });
+
+    await runPipeline(
+      "housing-connect-lotteries",
+      createFakeCityFetch({
+        "vy5i-a666": [
+          { ...cityLottery("7717", "2027-01-12"), ...details, community_board: "208" },
+          cityLottery("7762", "2027-01-28"),
+        ],
+        "nibs-na6y": [building("7717", "1"), building("7717", "3"), building("7762", "110")],
+      }),
+    );
+
+    const rows = db
+      .prepare(`SELECT bbl, address_raw, lottery_start_date, community_board, source_latitude, lottery_shares_json
+        FROM affordable_pathways ORDER BY pathway_id`)
+      .all();
+    expect(rows).toMatchObject([
+      {
+        bbl: null,
+        address_raw: null,
+        lottery_start_date: "2026-11-13",
+        community_board: "208",
+        source_latitude: 40.88,
+        lottery_shares_json: expect.stringContaining('"communityBoard":20'),
+      },
+      { bbl: "1000390012", address_raw: "110 MAIDEN LANE" },
+    ]);
+  });
+
   it("gives a lottery with two buildings one importer row, with their units added up", () => {
     const lotteries = importer.mergeLotteryBuildings([
       importedLottery("7749", "2026-12-18"),
@@ -339,6 +381,27 @@ describe("NYCHDC re-rentals", () => {
       { project_name: "Building 2", open_now: 0, waiting_list: 1 },
       { project_name: "Building 3", open_now: 1, waiting_list: 1 },
     ]);
+  });
+
+  it("stores the homes of a notice, and reads a notice again that was stored without them", async () => {
+    const listed = { ...rerental("1"), rent_range: "$1,000", bedrooms_copy: "Studio", age_restriction_copy: "62+" };
+    const withTable = `${VACANCIES} listed in the table below 60% AREA 1 Bedroom $1,800 1 Person $65,418 - $71,280`;
+    const storedFacts = () =>
+      db.prepare("SELECT homes_json, rent_min, bed_sizes, income_max, min_age FROM affordable_pathways").get();
+
+    const firstRun = await runPipeline("nychdc-rerentals", fetchRerentals([listed], { "/1.pdf": VACANCIES }));
+    expect(firstRun.meta?.summary).toContain("Found no list of homes in: Building 1");
+    expect(storedFacts()).toEqual({
+      homes_json: null,
+      rent_min: 1000,
+      bed_sizes: "|0|",
+      income_max: null,
+      min_age: 62,
+    });
+
+    await runPipeline("nychdc-rerentals", fetchRerentals([listed], { "/1.pdf": withTable }));
+    expect(storedFacts()).toMatchObject({ rent_min: 1800, bed_sizes: "|1|", income_max: 71_280, min_age: 62 });
+    expect(JSON.parse(String(storedFacts()?.homes_json))).toMatchObject([{ beds: [1], amiPercent: 60 }]);
   });
 
   it("closes a re-rental that left the list, and opens it when it comes back with the same notice", async () => {

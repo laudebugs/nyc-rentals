@@ -269,6 +269,33 @@ describe("D1 REST API endpoints (/api/*)", () => {
     sqlite.exec("DELETE FROM affordable_pathways WHERE pathway_id = 'hdc_limits'");
   });
 
+  it("puts the building that fits a household first, and drops the one where no single home does", async () => {
+    const home = (beds: number, sizeMin: number, incomeMin: number, incomeMax: number) => ({
+      beds: [beds],
+      amiPercent: 60,
+      rentMin: 1800,
+      rentMax: 1800,
+      households: [{ sizeMin, sizeMax: sizeMin, incomeMin, incomeMax }],
+    });
+    const addBuilding = sqlite.prepare(`INSERT INTO affordable_pathways
+        (pathway_id, pathway_kind, project_name, borough, open_now, homes_json, bed_sizes, retrieved_on)
+      VALUES (?, 'nychdc-rerental', ?, 'Brooklyn', 1, ?, '|1|', '2026-12-31')`);
+    addBuilding.run("hdc_a", "A, limits not read", null);
+    addBuilding.run("hdc_b", "B, fits", JSON.stringify([home(1, 2, 65_418, 81_420)]));
+    // The size passes in one home and the income in the other.
+    addBuilding.run(
+      "hdc_c",
+      "C, no single home",
+      JSON.stringify([home(1, 2, 90_000, 99_000), home(1, 1, 50_000, 71_280)]),
+    );
+
+    const { data } = await fetchJson<AffordableResponse>("/api/affordable?borough=Brooklyn&household=2&income=70000");
+    expect(data.opportunities.map(({ projectName }) => projectName)).toEqual(["B, fits", "A, limits not read"]);
+    expect(data.total).toBe(2);
+    expect((await fetchJson("/api/affordable?household=9")).status).toBe(400);
+    sqlite.exec("DELETE FROM affordable_pathways WHERE pathway_id IN ('hdc_a', 'hdc_b', 'hdc_c')");
+  });
+
   it("finds a building by its city re-rental only while homes or a waiting list are open", async () => {
     sqlite.exec(`INSERT INTO affordable_pathways (pathway_id, bbl, pathway_kind, nychdc_rerental, retrieved_on)
       VALUES ('hdc_building', '3020000010', 'nychdc-rerental', 1, '2026-12-31')`);

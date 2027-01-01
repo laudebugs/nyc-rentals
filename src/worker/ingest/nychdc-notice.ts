@@ -1,3 +1,5 @@
+import type { AffordableHome } from "../../shared/types";
+import { parseNoticeHomes } from "./notice-homes";
 import { fetchBytes, type StandaloneFetch } from "./pipeline-helpers";
 
 export interface NoticeOpening {
@@ -5,6 +7,12 @@ export interface NoticeOpening {
   openNow: boolean;
   /** The notice adds people to a waiting list. Both can be true. */
   waitingList: boolean;
+}
+
+export interface Notice {
+  opening: NoticeOpening;
+  /** Null when the table could not be read. */
+  homes: AffordableHome[] | null;
 }
 
 /**
@@ -23,8 +31,8 @@ function parseNoticeOpening(noticeText: string): NoticeOpening | null {
   return opening.openNow || opening.waitingList ? opening : null;
 }
 
-/** Reads what a re-rental offers in its PDF notice, because NYCHDC's list does not say. Throws when it cannot tell. */
-export async function readNoticeOpening(fetchImpl: StandaloneFetch, pdfUrl: string | null): Promise<NoticeOpening> {
+/** Reads a re-rental's PDF notice, because NYCHDC's list leaves most out. Throws when it cannot tell what is open. */
+export async function readNotice(fetchImpl: StandaloneFetch, pdfUrl: string | null): Promise<Notice> {
   if (!pdfUrl) throw new Error("NYCHDC links no notice");
   const pdf = await fetchBytes(fetchImpl, pdfUrl);
   // The PDF reader is large, and most runs find no new notice.
@@ -35,7 +43,7 @@ export async function readNoticeOpening(fetchImpl: StandaloneFetch, pdfUrl: stri
     const { text } = await extractText(document, { mergePages: true });
     const opening = parseNoticeOpening(text);
     if (!opening) throw new Error(`no vacancy or waiting list in ${pdfUrl}`);
-    return opening;
+    return { opening, homes: parseNoticeHomes(text) };
   } finally {
     // A first run reads every notice, and they would all stay in memory.
     await document.loadingTask.destroy();

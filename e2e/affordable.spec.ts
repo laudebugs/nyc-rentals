@@ -14,11 +14,22 @@ function opportunity(index: number): AffordableOpportunityItem {
     longitude: -73.95,
     openNow: true,
     waitingList: false,
+    lotteryStartDate: null,
     lotteryEndDate: null,
+    communityBoard: null,
+    lotteryShares: {
+      mobility: null,
+      visionHearing: null,
+      communityBoard: null,
+      cityWorkers: null,
+      publicHousing: null,
+      seniors: null,
+    },
     rentMin: 1000 + index,
     rentMax: null,
     incomeMin: 40_000,
     incomeMax: 90_000,
+    homes: [],
     bedSizes: [1],
     minAge: null,
     reservedFor: null,
@@ -44,12 +55,12 @@ function opportunity(index: number): AffordableOpportunityItem {
 }
 const OPPORTUNITIES = Array.from({ length: 20 }, (_, index) => opportunity(index + 1));
 
-async function openPage(page: Page): Promise<URLSearchParams[]> {
+async function openPage(page: Page, opportunities = OPPORTUNITIES): Promise<URLSearchParams[]> {
   const queries: URLSearchParams[] = [];
   await stubMap(page);
   await page.route("**/api/affordable?*", (route) => {
     queries.push(new URL(route.request().url()).searchParams);
-    return route.fulfill({ json: { total: OPPORTUNITIES.length, opportunities: OPPORTUNITIES } });
+    return route.fulfill({ json: { total: opportunities.length, opportunities } });
   });
   await page.goto("/affordable");
   await expect(page.getByRole("link", { name: "Building 1", exact: true })).toBeVisible();
@@ -77,6 +88,31 @@ test("the list scrolls under fixed filters, and an income can be picked after tw
   await expect(income).toHaveValue("$45,000");
   await expect.poll(() => queries.at(-1)?.get("income")).toBe("45000");
   expect(queries.map((query) => query.get("income"))).not.toContain("45");
+});
+
+test("a household size and an income show which homes fit, and the panel holds every limit", async ({ page }) => {
+  const home = (beds: number, incomeMin: number, incomeMax: number) => ({
+    beds: [beds],
+    amiPercent: 60,
+    rentMin: 1500 + beds * 300,
+    rentMax: 1500 + beds * 300,
+    households: [{ sizeMin: 2, sizeMax: 2, incomeMin, incomeMax }],
+  });
+  const withHomes = { ...opportunity(1), homes: [home(0, 30_000, 50_000), home(1, 65_418, 81_420)] };
+  const queries = await openPage(page, [withHomes]);
+
+  await page.getByRole("combobox", { name: "Household size" }).click();
+  await page.getByRole("option", { name: "2 people" }).click();
+  await page.getByRole("combobox", { name: "Household income" }).fill("70000");
+  await expect.poll(() => queries.at(-1)?.toString()).toContain("household=2&income=70000");
+  await expect(page.getByText("Fits your household: 1 bed for $1,800 a month")).toBeVisible();
+
+  // With the keyboard only.
+  await page.getByText("Homes and income limits").focus();
+  await page.keyboard.press("Enter");
+  const kinds = page.locator(".opportunity-homes section");
+  await expect(kinds.first()).toContainText("$65,418 to $81,420");
+  await expect(kinds.last()).toContainText("$30,000 to $50,000");
 });
 
 test("the nearest building comes first once the device tells where it is", async ({ page, context }) => {

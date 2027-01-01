@@ -1,9 +1,12 @@
+import type { AffordableHome } from "../../shared/types";
 import { SPATIAL_BUCKET_SCALE } from "../api/query-helpers";
 import { runBuildingSignals } from "./building-signals";
 import { runHousingAnywhereNyc } from "./housinganywhere";
 import { runHpdBuildingRecord } from "./hpd-building-record";
 import { runHpdOfficialLists } from "./hpd-official-lists";
-import { type NoticeOpening, readNoticeOpening } from "./nychdc-notice";
+import { fetchOnlyBuildings, readCommunityBoard, readLotteryShares } from "./lottery-details";
+import { hasOtherIncomeLimits } from "./notice-homes";
+import { type Notice, type NoticeOpening, readNotice } from "./nychdc-notice";
 import { runAvalonBay, runRelatedRentals, runRockrose, runStonehengeNyc, runUdr } from "./operators";
 import {
   BOROUGH_BY_CODE,
@@ -18,6 +21,7 @@ import {
   stableId,
   toFiniteNumber,
 } from "./pipeline-helpers";
+import { summarizeHomes } from "./rerental-facts";
 import { runTelegramRerentalAlert } from "./telegram";
 import { runTelegramAptForRentNy, runTelegramBrokerIrina } from "./telegram-brokers";
 
@@ -127,6 +131,7 @@ async function fetchRerentals(fetchImpl: StandaloneFetch): Promise<Array<Record<
 
 interface StoredRerental {
   pathway_id: string;
+  homes_json: string | null;
   notice_pdf_url: string | null;
   open_now: number;
   waiting_list: number;
@@ -145,7 +150,7 @@ const runNychdcRerentals: PipelineHandler = async (ctx) => {
 
   const { results: storedRerentals } = await ctx.db
     .prepare(
-      `SELECT pathway_id, notice_pdf_url, open_now, waiting_list FROM affordable_pathways
+      `SELECT pathway_id, homes_json, notice_pdf_url, open_now, waiting_list FROM affordable_pathways
        WHERE pathway_kind = 'nychdc-rerental'`,
     )
     .all<StoredRerental>();
@@ -156,6 +161,8 @@ const runNychdcRerentals: PipelineHandler = async (ctx) => {
   let recordsSkipped = 0;
   const listedPathwayIds = new Set<string>();
   const unreadNotices: string[] = [];
+  const noticesWithoutHomes: string[] = [];
+  const noticesWithOtherLimits: string[] = [];
 
   for (const raw of rerentals) {
     const nid = toNonEmptyString(String(raw.nid ?? ""));
@@ -171,15 +178,30 @@ const runNychdcRerentals: PipelineHandler = async (ctx) => {
     const pdfUrl = resolveSafeUrl(raw.pdf, "https://www.nychdc.com");
     const ctaUrl = resolveSafeUrl(raw.cta, "https://www.nychdc.com");
 
-    let opening: NoticeOpening;
+    const stored = storedById.get(pathwayId);
+    const storedOpening = reusableOpening(stored, pdfUrl);
+    let notice: Notice;
     try {
-      opening = reusableOpening(storedById.get(pathwayId), pdfUrl) ?? (await readNoticeOpening(ctx.fetchImpl, pdfUrl));
+      notice =
+        storedOpening && stored?.homes_json
+          ? { opening: storedOpening, homes: JSON.parse(stored.homes_json) as AffordableHome[] }
+          : await readNotice(ctx.fetchImpl, pdfUrl);
     } catch (error) {
-      // The stored row, if any, stays as it is, so the next run tries this notice again.
-      unreadNotices.push(`${title} (${error instanceof Error ? error.message : String(error)})`);
-      recordsSkipped += 1;
-      continue;
+      if (storedOpening) {
+        // The same notice was read before, without its homes. What is open still holds, and the next run tries again.
+        notice = { opening: storedOpening, homes: null };
+      } else {
+        // The stored row, if any, stays as it is, so the next run tries this notice again.
+        unreadNotices.push(`${title} (${error instanceof Error ? error.message : String(error)})`);
+        recordsSkipped += 1;
+        continue;
+      }
     }
+
+    const { opening, homes } = notice;
+    if (!homes) noticesWithoutHomes.push(title);
+    else if (hasOtherIncomeLimits(homes)) noticesWithOtherLimits.push(title);
+    const facts = summarizeHomes(homes, raw);
 
     recordsUpserted += 1;
     if (ctx.dryRun) continue;
@@ -191,8 +213,9 @@ const runNychdcRerentals: PipelineHandler = async (ctx) => {
         .prepare(
           `INSERT INTO affordable_pathways (
              pathway_id, bbl, pathway_kind, project_name, address_raw, borough, zip,
-             nychdc_rerental, open_now, waiting_list, lottery_url, notice_pdf_url, source_url, retrieved_on
-           ) VALUES (?, NULL, 'nychdc-rerental', ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)
+             nychdc_rerental, open_now, waiting_list, lottery_url, notice_pdf_url, source_url, retrieved_on,
+             homes_json, rent_min, rent_max, income_min, income_max, bed_sizes, min_age, adapted_for
+           ) VALUES (?, NULL, 'nychdc-rerental', ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT(pathway_id) DO UPDATE SET
              address_raw = excluded.address_raw,
              borough = excluded.borough,
@@ -205,7 +228,15 @@ const runNychdcRerentals: PipelineHandler = async (ctx) => {
              open_now = excluded.open_now,
              waiting_list = excluded.waiting_list,
              notice_pdf_url = excluded.notice_pdf_url,
-             retrieved_on = excluded.retrieved_on`,
+             retrieved_on = excluded.retrieved_on,
+             homes_json = excluded.homes_json,
+             rent_min = COALESCE(excluded.rent_min, affordable_pathways.rent_min),
+             rent_max = COALESCE(excluded.rent_max, affordable_pathways.rent_max),
+             income_min = COALESCE(excluded.income_min, affordable_pathways.income_min),
+             income_max = COALESCE(excluded.income_max, affordable_pathways.income_max),
+             bed_sizes = COALESCE(excluded.bed_sizes, affordable_pathways.bed_sizes),
+             min_age = COALESCE(affordable_pathways.min_age, excluded.min_age),
+             adapted_for = COALESCE(affordable_pathways.adapted_for, excluded.adapted_for)`,
         )
         .bind(
           pathwayId,
@@ -219,6 +250,14 @@ const runNychdcRerentals: PipelineHandler = async (ctx) => {
           pdfUrl,
           NYCHDC_RERENTALS_URL,
           retrievedOn,
+          homes && JSON.stringify(homes),
+          facts.rentMin,
+          facts.rentMax,
+          facts.incomeMin,
+          facts.incomeMax,
+          facts.bedSizes,
+          facts.minAge,
+          facts.adaptedFor,
         ),
     );
   }
@@ -245,7 +284,11 @@ const runNychdcRerentals: PipelineHandler = async (ctx) => {
     summary:
       `NYCHDC lists ${listedPathwayIds.size} re-rentals.` +
       (unreadNotices.length > 0
-        ? ` Could not tell what ${unreadNotices.length} offer: ${unreadNotices.join("; ")}`
+        ? ` Could not tell what ${unreadNotices.length} offer: ${unreadNotices.join("; ")}.`
+        : "") +
+      (noticesWithoutHomes.length > 0 ? ` Found no list of homes in: ${noticesWithoutHomes.join("; ")}.` : "") +
+      (noticesWithOtherLimits.length > 0
+        ? ` Update src/shared/income-limits.ts, which disagrees with: ${noticesWithOtherLimits.join("; ")}.`
         : ""),
     sourceTable: "affordable_pathways",
     sourceTitle: "NYCHDC Find Re-Rentals",
@@ -277,6 +320,10 @@ const runHousingConnectLotteries: PipelineHandler = async (ctx) => {
     throw new Error(`Housing Connect returned ${rows.length} open lotteries, so some may be missing`);
   }
   if (rows.length === 0) await assertNoStoredLotteryIsOpen(ctx.db, today);
+  const buildingByLottery = await fetchOnlyBuildings(
+    ctx.fetchImpl,
+    rows.flatMap((row) => toNonEmptyString(row.lottery_id) ?? []),
+  );
   const openPathwayIds: string[] = [];
   const statements: D1PreparedStatement[] = [];
   let recordsUpserted = 0;
@@ -302,7 +349,8 @@ const runHousingConnectLotteries: PipelineHandler = async (ctx) => {
     recordsUpserted += 1;
     if (ctx.dryRun) continue;
 
-    // The city publishes no address or BBL here, so an update leaves the stored ones alone.
+    const building = buildingByLottery.get(lotteryId);
+    // The city can publish the address later than the lottery, so an update keeps what the row already has.
     // A missing unit count stays NULL, because 0 would claim that there are none.
     statements.push(
       ctx.db
@@ -311,8 +359,10 @@ const runHousingConnectLotteries: PipelineHandler = async (ctx) => {
              pathway_id, pathway_kind, project_name, borough, zip,
              eli_units, vli_units, li_units, mi_units, mid_units,
              studio_units, br1_units, br2_units, br3_units, br4plus_units, total_affordable_units,
-             lottery_url, lottery_end_date, open_now, waiting_list, source_url, retrieved_on
-           ) VALUES (?, 'open-lottery', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?)
+             lottery_url, lottery_end_date, open_now, waiting_list, source_url, retrieved_on,
+             bbl, address_raw, lottery_start_date, community_board, lottery_shares_json,
+             source_latitude, source_longitude
+           ) VALUES (?, 'open-lottery', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT(pathway_id) DO UPDATE SET
              project_name = excluded.project_name,
              borough = excluded.borough,
@@ -331,7 +381,14 @@ const runHousingConnectLotteries: PipelineHandler = async (ctx) => {
              lottery_url = excluded.lottery_url,
              lottery_end_date = excluded.lottery_end_date,
              open_now = excluded.open_now,
-             retrieved_on = excluded.retrieved_on`,
+             retrieved_on = excluded.retrieved_on,
+             bbl = COALESCE(affordable_pathways.bbl, excluded.bbl),
+             address_raw = COALESCE(affordable_pathways.address_raw, excluded.address_raw),
+             lottery_start_date = excluded.lottery_start_date,
+             community_board = excluded.community_board,
+             lottery_shares_json = excluded.lottery_shares_json,
+             source_latitude = excluded.source_latitude,
+             source_longitude = excluded.source_longitude`,
         )
         .bind(
           pathwayId,
@@ -353,6 +410,13 @@ const runHousingConnectLotteries: PipelineHandler = async (ctx) => {
           endDate,
           HOUSING_CONNECT_URL,
           today,
+          building?.bbl ?? null,
+          building?.address ?? null,
+          toNonEmptyString(row.lottery_start_date)?.slice(0, 10) ?? null,
+          readCommunityBoard(row.community_board),
+          JSON.stringify(readLotteryShares(row)),
+          toFiniteNumber(row.latitude),
+          toFiniteNumber(row.longitude),
         ),
     );
   }

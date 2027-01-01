@@ -15,7 +15,7 @@ Listing sites show homes that are free today. This app starts from the building 
 
 - **Search the map** by address, ZIP code, manager or train line. Filter by rent, bedrooms, size of the owner, and rent-stabilized or city-financed homes.
 - **Look into a building.** See who manages it, the walk to each train, nearby rents, city violations and heat complaints, and what to check before you apply.
-- **Find affordable homes.** Open lotteries, re-rentals and waiting lists share one page, with filters for income and bedrooms.
+- **Find affordable homes.** Open lotteries, re-rentals and waiting lists share one page, with filters for household size, income and bedrooms. Each re-rental lists its homes with their rents and income limits.
 - **Compare managers** that rent their own homes, with their contacts, income rules, fees and documents.
 - **Save buildings,** plan a move-in month, compare up to four, and write to the manager. Your list stays in your browser. There are no accounts.
 

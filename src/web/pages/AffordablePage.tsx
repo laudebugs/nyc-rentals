@@ -8,11 +8,13 @@ import { formatDay } from "../../lib/days";
 import { formatMiles, milesBetween } from "../../lib/distance";
 import { formatUsd } from "../../lib/money";
 import { formatSpan } from "../../lib/span";
+import type { HouseholdNeed } from "../../shared/affordable-fit";
 import type { AffordableOpportunityItem, AffordableResponse } from "../../shared/types";
-import { type AffordableSearch, affordableApiAddress } from "../affordable/search";
+import { type AffordableSearch, affordableApiAddress, needOf } from "../affordable/search";
 import { AppPage } from "../components/AppPage";
 import { ContactLinks } from "../components/ContactLinks";
-import { AmountFilter, BedsFilter, BoroughFilter } from "../components/filter-fields";
+import { AmountFilter, BedsFilter, BoroughFilter, HouseholdFilter } from "../components/filter-fields";
+import { FitLine, OpportunityDetails } from "../components/OpportunityDetails";
 import { PinKey, type PinMeaning } from "../components/PinKey";
 import { PinMap, type PlacedPin } from "../components/PinMap";
 import { PlaceField } from "../components/PlaceField";
@@ -58,6 +60,10 @@ function incomeWords({ incomeMin, incomeMax }: AffordableOpportunityItem): strin
   return incomeMax === null ? null : `Income up to ${formatUsd(incomeMax)}`;
 }
 
+/** The city gives no rents for a lottery, which does not mean that they follow from the income. */
+const rentlessWords = ({ pathwayKind }: AffordableOpportunityItem): string =>
+  pathwayKind === "open-lottery" ? "Rents are on the lottery’s page" : "Rent not stated";
+
 function StatusTag({ opportunity }: { opportunity: AffordableOpportunityItem }) {
   const { lotteryEndDate, openNow, waitingList } = opportunity;
   if (lotteryEndDate) {
@@ -76,9 +82,10 @@ interface OpportunityRowProps {
   isChosen: boolean;
   /** From the place the person gave, once they gave one. */
   miles: number | null;
+  need: HouseholdNeed;
 }
 
-function OpportunityRow({ opportunity, isChosen, miles }: OpportunityRowProps) {
+function OpportunityRow({ opportunity, isChosen, miles, need }: OpportunityRowProps) {
   const { addressRaw, borough, bedSizes, rentMin, rentMax, minAge, reservedFor, adaptedFor } = opportunity;
   const { applyPhone, applyEmail, lotteryUrl, sourceUrl, pathwayId } = opportunity;
   const page = lotteryUrl ?? sourceUrl;
@@ -103,6 +110,7 @@ function OpportunityRow({ opportunity, isChosen, miles }: OpportunityRowProps) {
         </span>
         {miles !== null && <span className="note">{formatMiles(miles)}</span>}
         {limits.length > 0 && <span className="strong">{limits.join(". ")}</span>}
+        <FitLine opportunity={opportunity} need={need} />
         {(applyPhone || applyEmail) && (
           <ContactLinks leasingPhone={applyPhone} leasingEmail={applyEmail} leasingUrl={null} />
         )}
@@ -110,11 +118,12 @@ function OpportunityRow({ opportunity, isChosen, miles }: OpportunityRowProps) {
       <span>{sizeWords(bedSizes)}</span>
       <span>
         <span className="strong num">
-          {rentMin === null ? "Rent depends on income" : formatSpan(rentMin, rentMax, formatUsd)}
+          {rentMin === null ? rentlessWords(opportunity) : formatSpan(rentMin, rentMax, formatUsd)}
         </span>
-        <span className="note num">{incomeWords(opportunity) ?? "Income limits are on the lottery's page"}</span>
+        <span className="note num">{incomeWords(opportunity)}</span>
       </span>
       <StatusTag opportunity={opportunity} />
+      <OpportunityDetails opportunity={opportunity} need={need} />
     </li>
   );
 }
@@ -158,6 +167,7 @@ function AffordableFilters({
     <section className="affordable-filters" aria-label="Filters">
       <PlaceField label="Near" hereState={hereState} />
       <BoroughFilter hasVisibleLabel value={search.borough} onChange={(borough) => onChange({ borough })} />
+      <HouseholdFilter value={search.household} onChange={(household) => onChange({ household })} />
       <AmountFilter
         label="Household income"
         per="year"
@@ -227,6 +237,7 @@ export function AffordablePage({ firstAnswer, search, onChange, onClear }: Affor
   const hereState = useHere();
   const { here } = hereState;
   const [isMapLarge, setIsMapLarge] = useState(false);
+  const need = needOf(search);
   const rows = useMemo(() => sortByDistance(data?.opportunities ?? [], here), [data, here]);
   const listRef = useRef<HTMLDivElement>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new place puts other buildings first.
@@ -278,12 +289,17 @@ export function AffordablePage({ firstAnswer, search, onChange, onClear }: Affor
                   key={opportunity.pathwayId}
                   opportunity={opportunity}
                   miles={miles}
+                  need={need}
                   isChosen={opportunity.pathwayId === chosenId}
                 />
               ))}
             </ul>
           </ResultState>
           <OtherPrograms />
+          <p className="note">
+            With a household size and an income, buildings that state limits you pass come first. A lottery leaves the
+            list only when your income is above its highest limit. Limits follow the area median income of 2026.
+          </p>
           <p className="note">
             From the{" "}
             <Link href="https://www.nychdc.com/find-re-rentals">NYC Housing Development Corporation’s notices</Link> and

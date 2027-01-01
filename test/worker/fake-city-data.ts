@@ -19,7 +19,8 @@ const PUBLISHED_COLUMNS = {
   "w9ak-ipjd": "job_filing_number job_type filing_date bin bbl",
   "ipu4-2q9a": "borough bin__ job__ job_type block lot permit_type permit_status filing_date issuance_date",
   "vy5i-a666":
-    "lottery_id lottery_name lottery_status development_type lottery_start_date lottery_end_date building_count unit_count unit_distribution_studio unit_distribution_1bed unit_distribution_2bed unit_distribution_3bed unit_distribution_4bed applied_income_ami_ext_low applied_income_ami_very_low applied_income_ami_low applied_income_ami_moderate applied_income_ami_middle applied_income_ami_above borough postcode community_board latitude longitude",
+    "lottery_id lottery_name lottery_status development_type lottery_start_date lottery_end_date building_count unit_count unit_distribution_studio unit_distribution_1bed unit_distribution_2bed unit_distribution_3bed unit_distribution_4bed applied_income_ami_ext_low applied_income_ami_very_low applied_income_ami_low applied_income_ami_moderate applied_income_ami_middle applied_income_ami_above borough postcode community_board latitude longitude lottery_mobility_percent lottery_vision_hearing_percent lottery_community_board_percent lottery_municipal_employee_percent lottery_nycha_percent lottery_62_percent",
+  "nibs-na6y": "lottery_id house_number street_name borough address_bbl address_zipcode",
   "bnx9-e6tj":
     "document_id record_type crfn recorded_borough doc_type document_date document_amt recorded_datetime modified_date good_through_date",
   "8h5j-fqxa":

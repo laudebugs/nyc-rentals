@@ -6,6 +6,7 @@ import { Select } from "../../components/Select";
 import { useApplyAfterPause } from "../../components/useApplyAfterPause";
 import type { Choice } from "../../components/useListbox";
 import { type NumberChoices, suggestNumbers } from "../../lib/number-suggestions";
+import { LARGEST_HOUSEHOLD } from "../../shared/income-limits";
 import { BOROUGHS, formatBeds } from "../explorer/search";
 
 const ANY = "";
@@ -66,6 +67,29 @@ export function BoroughFilter({ hasCounties = false, ...props }: BoroughFilterPr
         label: borough,
         detail: hasCounties ? COUNTY_BY_BOROUGH[borough] : undefined,
       }))}
+    />
+  );
+}
+
+const HOUSEHOLD_CHOICES = Array.from({ length: LARGEST_HOUSEHOLD }, (_, index) => ({
+  value: String(index + 1),
+  label: index === 0 ? "1 person" : `${index + 1} people`,
+}));
+
+interface HouseholdFilterProps {
+  value: number | undefined;
+  onChange: (household: number | undefined) => void;
+}
+
+export function HouseholdFilter({ value, onChange }: HouseholdFilterProps) {
+  return (
+    <OptionalSelect
+      hasVisibleLabel
+      label="Household size"
+      anyText="Any size"
+      choices={HOUSEHOLD_CHOICES}
+      value={value?.toString()}
+      onChange={(household) => onChange(household === undefined ? undefined : Number(household))}
     />
   );
 }

@@ -222,6 +222,35 @@ export interface NearestTransitItem {
   walkMinutes: number;
 }
 
+/** The yearly incomes that a home takes from households of one size, or of a span of sizes. */
+export interface HouseholdLimit {
+  sizeMin: number;
+  sizeMax: number;
+  incomeMin: number;
+  incomeMax: number;
+}
+
+/** One kind of home in a re-rental notice. */
+export interface AffordableHome {
+  /** Bedroom counts, 0 for a studio. A waiting list often states one span for several sizes. */
+  beds: number[];
+  /** The highest income, as a share of the area median. */
+  amiPercent: number | null;
+  rentMin: number;
+  rentMax: number;
+  households: HouseholdLimit[];
+}
+
+/** The share of a lottery's homes, in percent, kept for a group or offered to it first. */
+export interface LotteryShares {
+  mobility: number | null;
+  visionHearing: number | null;
+  communityBoard: number | null;
+  cityWorkers: number | null;
+  publicHousing: number | null;
+  seniors: number | null;
+}
+
 export interface AffordableOpportunityItem {
   pathwayId: string;
   bbl: string | null;
@@ -252,19 +281,25 @@ export interface AffordableOpportunityItem {
   };
   totalAffordableUnits: number | null;
   lotteryUrl: string | null;
+  lotteryStartDate: string | null;
   lotteryEndDate: string | null;
+  /** Such as 208 for board 8 of the Bronx. */
+  communityBoard: string | null;
+  lotteryShares: LotteryShares;
   openNow: boolean;
   waitingList: boolean;
   incomeMin: number | null;
   incomeMax: number | null;
   rentMin: number | null;
   rentMax: number | null;
+  /** Each kind of home with its limits. Empty for a lottery, and when the notice could not be read. */
+  homes: AffordableHome[];
   /** Bedroom counts on offer, 0 for a studio. Empty when the source does not say. */
   bedSizes: number[];
   minAge: number | null;
   /** What some of the homes are adapted for. `reservedFor` holds it when every home is. */
   adaptedFor: string | null;
-  /** From the matched building. Null when no building matched. */
+  /** From the matched building, or else from the city's list of lotteries. */
   latitude: number | null;
   longitude: number | null;
   reservedFor: string | null;
