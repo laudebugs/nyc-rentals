@@ -5,7 +5,7 @@ import { Tag } from "../../components/Tag";
 import { formatDay } from "../../lib/days";
 import { formatUsd } from "../../lib/money";
 import { formatSpan } from "../../lib/span";
-import { type HouseholdNeed, homesThatFit } from "../../shared/affordable-fit";
+import { BAND_CEILINGS, findFit, type HouseholdNeed, homesThatFit } from "../../shared/affordable-fit";
 import { incomeLimit } from "../../shared/income-limits";
 import type { AffordableHome, AffordableOpportunityItem, LotteryShares } from "../../shared/types";
 import { formatBeds } from "../explorer/search";
@@ -17,15 +17,6 @@ const BEDS_IN_COUNTS = [
   ["br2", "2 beds"],
   ["br3", "3 beds"],
   ["br4plus", "4 beds or more"],
-] as const;
-
-/** The highest share of the area median in each band, as in the band's definition. */
-const INCOME_BANDS = [
-  ["eli", 30],
-  ["vli", 50],
-  ["li", 80],
-  ["mi", 120],
-  ["mid", 165],
 ] as const;
 
 const SHARE_LABELS: Record<keyof LotteryShares, string> = {
@@ -56,13 +47,28 @@ function summaryOf(homes: readonly AffordableHome[]): string {
 }
 
 /** What the notice's limits mean for this household. Nothing until the person gave a household size and an income. */
-export function FitLine({ opportunity: { homes }, need }: OpportunityDetailsProps) {
+export function FitLine({ opportunity, need }: OpportunityDetailsProps) {
+  const { homes, openNow, waitingList, minAge, reservedFor, adaptedFor } = opportunity;
   if (homes.length === 0 || need.household === null || need.income === null) return null;
-  const fitting = homesThatFit(homes, need);
-  return fitting.length > 0 ? (
-    <span className="strong">Fits your household: {summaryOf(fitting)}</span>
-  ) : (
-    <span className="note">May fit. The notice gives one income range for several household sizes.</span>
+  const fit = findFit(opportunity, need);
+  // The rows of the last search stay while the next one loads.
+  if (fit === "no") return null;
+  // The notice's text does not show reliably which home is which.
+  const openQuestions = [
+    openNow && waitingList && "is free now",
+    (minAge !== null || reservedFor || adaptedFor) && "is kept for older or disabled people",
+  ].filter(Boolean);
+  return (
+    <>
+      {fit === "fits" ? (
+        <span className="strong">Your size and income fit: {summaryOf(homesThatFit(homes, need))}</span>
+      ) : (
+        <span className="note">May fit. The notice gives one income range for several household sizes.</span>
+      )}
+      {openQuestions.length > 0 && (
+        <span className="note">Check in the notice if that home {openQuestions.join(", and if it ")}.</span>
+      )}
+    </>
   );
 }
 
@@ -75,7 +81,7 @@ function HomeLimits({ home, doesFit }: { home: AffordableHome; doesFit: boolean 
     <section>
       <h3>{homeWords(home)}</h3>
       {home.amiPercent !== null && <p className="note">Up to {home.amiPercent}% of the area median income</p>}
-      {doesFit && <Tag kind="ok">Fits your household</Tag>}
+      {doesFit && <Tag kind="ok">Your size and income fit</Tag>}
       <FactList facts={limits} />
     </section>
   );
@@ -87,7 +93,7 @@ function lotterySections(opportunity: AffordableOpportunityItem, household: numb
     const count = bedroomUnits[key];
     return count ? { label, value: homesWords(count) } : [];
   });
-  const bands: Fact[] = INCOME_BANDS.flatMap(([band, percent]) => {
+  const bands: Fact[] = [...BAND_CEILINGS].reverse().flatMap(([band, percent]) => {
     const count = amiUnits[band];
     if (!count) return [];
     const limit = household === null ? null : incomeLimit(household, percent);

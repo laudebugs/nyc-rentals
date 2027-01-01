@@ -4,7 +4,7 @@ import { runBuildingSignals } from "./building-signals";
 import { runHousingAnywhereNyc } from "./housinganywhere";
 import { runHpdBuildingRecord } from "./hpd-building-record";
 import { runHpdOfficialLists } from "./hpd-official-lists";
-import { fetchOnlyBuildings, readCommunityBoard, readLotteryShares } from "./lottery-details";
+import { fetchLotteryBuildings, type LotteryBuilding, readCommunityBoard, readLotteryShares } from "./lottery-details";
 import { hasOtherIncomeLimits } from "./notice-homes";
 import { type Notice, type NoticeOpening, readNotice } from "./nychdc-notice";
 import { runAvalonBay, runRelatedRentals, runRockrose, runStonehengeNyc, runUdr } from "./operators";
@@ -206,6 +206,7 @@ const runNychdcRerentals: PipelineHandler = async (ctx) => {
     recordsUpserted += 1;
     if (ctx.dryRun) continue;
 
+    // Facts that a person or an earlier run read stay only while the notice is the same one.
     // An update leaves the name and a link to the manager's own site alone, because the importer took them from the
     // notice. A stored link that equals the notice or the source page is only a fallback, so that one is replaced.
     statements.push(
@@ -230,13 +231,20 @@ const runNychdcRerentals: PipelineHandler = async (ctx) => {
              notice_pdf_url = excluded.notice_pdf_url,
              retrieved_on = excluded.retrieved_on,
              homes_json = excluded.homes_json,
-             rent_min = COALESCE(excluded.rent_min, affordable_pathways.rent_min),
-             rent_max = COALESCE(excluded.rent_max, affordable_pathways.rent_max),
-             income_min = COALESCE(excluded.income_min, affordable_pathways.income_min),
-             income_max = COALESCE(excluded.income_max, affordable_pathways.income_max),
-             bed_sizes = COALESCE(excluded.bed_sizes, affordable_pathways.bed_sizes),
-             min_age = COALESCE(affordable_pathways.min_age, excluded.min_age),
-             adapted_for = COALESCE(affordable_pathways.adapted_for, excluded.adapted_for)`,
+             rent_min = CASE WHEN affordable_pathways.notice_pdf_url IS excluded.notice_pdf_url
+               THEN COALESCE(excluded.rent_min, affordable_pathways.rent_min) ELSE excluded.rent_min END,
+             rent_max = CASE WHEN affordable_pathways.notice_pdf_url IS excluded.notice_pdf_url
+               THEN COALESCE(excluded.rent_max, affordable_pathways.rent_max) ELSE excluded.rent_max END,
+             income_min = CASE WHEN affordable_pathways.notice_pdf_url IS excluded.notice_pdf_url
+               THEN COALESCE(excluded.income_min, affordable_pathways.income_min) ELSE excluded.income_min END,
+             income_max = CASE WHEN affordable_pathways.notice_pdf_url IS excluded.notice_pdf_url
+               THEN COALESCE(excluded.income_max, affordable_pathways.income_max) ELSE excluded.income_max END,
+             bed_sizes = CASE WHEN affordable_pathways.notice_pdf_url IS excluded.notice_pdf_url
+               THEN COALESCE(excluded.bed_sizes, affordable_pathways.bed_sizes) ELSE excluded.bed_sizes END,
+             min_age = CASE WHEN affordable_pathways.notice_pdf_url IS excluded.notice_pdf_url
+               THEN COALESCE(affordable_pathways.min_age, excluded.min_age) ELSE excluded.min_age END,
+             adapted_for = CASE WHEN affordable_pathways.notice_pdf_url IS excluded.notice_pdf_url
+               THEN COALESCE(affordable_pathways.adapted_for, excluded.adapted_for) ELSE excluded.adapted_for END`,
         )
         .bind(
           pathwayId,
@@ -320,10 +328,17 @@ const runHousingConnectLotteries: PipelineHandler = async (ctx) => {
     throw new Error(`Housing Connect returned ${rows.length} open lotteries, so some may be missing`);
   }
   if (rows.length === 0) await assertNoStoredLotteryIsOpen(ctx.db, today);
-  const buildingByLottery = await fetchOnlyBuildings(
-    ctx.fetchImpl,
-    rows.flatMap((row) => toNonEmptyString(row.lottery_id) ?? []),
-  );
+  let buildingByLottery = new Map<string, LotteryBuilding>();
+  let addressProblem = "";
+  try {
+    buildingByLottery = await fetchLotteryBuildings(
+      ctx.fetchImpl,
+      rows.flatMap((row) => toNonEmptyString(row.lottery_id) ?? []),
+    );
+  } catch (error) {
+    // The dates and homes matter more than the addresses, which the next run can still add.
+    addressProblem = ` Could not read their addresses: ${error instanceof Error ? error.message : String(error)}`;
+  }
   const openPathwayIds: string[] = [];
   const statements: D1PreparedStatement[] = [];
   let recordsUpserted = 0;
@@ -350,7 +365,7 @@ const runHousingConnectLotteries: PipelineHandler = async (ctx) => {
     if (ctx.dryRun) continue;
 
     const building = buildingByLottery.get(lotteryId);
-    // The city can publish the address later than the lottery, so an update keeps what the row already has.
+    // The city can publish the address later than the lottery, so without one an update keeps what the row already has.
     // A missing unit count stays NULL, because 0 would claim that there are none.
     statements.push(
       ctx.db
@@ -382,8 +397,8 @@ const runHousingConnectLotteries: PipelineHandler = async (ctx) => {
              lottery_end_date = excluded.lottery_end_date,
              open_now = excluded.open_now,
              retrieved_on = excluded.retrieved_on,
-             bbl = COALESCE(affordable_pathways.bbl, excluded.bbl),
-             address_raw = COALESCE(affordable_pathways.address_raw, excluded.address_raw),
+             bbl = CASE WHEN ? THEN excluded.bbl ELSE affordable_pathways.bbl END,
+             address_raw = CASE WHEN ? THEN excluded.address_raw ELSE affordable_pathways.address_raw END,
              lottery_start_date = excluded.lottery_start_date,
              community_board = excluded.community_board,
              lottery_shares_json = excluded.lottery_shares_json,
@@ -417,6 +432,8 @@ const runHousingConnectLotteries: PipelineHandler = async (ctx) => {
           JSON.stringify(readLotteryShares(row)),
           toFiniteNumber(row.latitude),
           toFiniteNumber(row.longitude),
+          building ? 1 : 0,
+          building ? 1 : 0,
         ),
     );
   }
@@ -440,7 +457,7 @@ const runHousingConnectLotteries: PipelineHandler = async (ctx) => {
     recordsUpserted,
     recordsSkipped,
     nextCursor: { lastSyncedOn: today },
-    summary: `${recordsUpserted} NYC Housing Connect lotteries are open.`,
+    summary: `${recordsUpserted} NYC Housing Connect lotteries are open.${addressProblem}`,
     sourceTable: "affordable_pathways",
     sourceTitle: "NYC Housing Connect Lotteries (Socrata vy5i-a666)",
     sourceUrl: HOUSING_CONNECT_URL,

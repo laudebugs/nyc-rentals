@@ -11,16 +11,17 @@ interface LotteryBuildingRow {
   address_bbl?: string;
 }
 
-interface LotteryBuilding {
+/** Both are null for a lottery with several buildings. */
+export interface LotteryBuilding {
   bbl: string | null;
   address: string | null;
 }
 
 /**
- * The building of each lottery that has only one, by lottery ID. A lottery with several has no single address, and a
- * new one can be missing, because the city fills this dataset later than its list of lotteries.
+ * Where each lottery is, by lottery ID. A new one can be missing, because the city fills this dataset later than its
+ * list of lotteries.
  */
-export async function fetchOnlyBuildings(
+export async function fetchLotteryBuildings(
   fetchImpl: StandaloneFetch,
   lotteryIds: readonly string[],
 ): Promise<Map<string, LotteryBuilding>> {
@@ -35,7 +36,8 @@ export async function fetchOnlyBuildings(
   for (const row of rows) rowsByLottery.set(row.lottery_id, [...(rowsByLottery.get(row.lottery_id) ?? []), row]);
   return new Map(
     [...rowsByLottery].flatMap(([lotteryId, [row, ...others]]) => {
-      if (!row || others.length > 0) return [];
+      if (!row) return [];
+      if (others.length > 0) return [[lotteryId, { bbl: null, address: null }]];
       const address = [row.house_number, row.street_name].filter(Boolean).join(" ").toUpperCase();
       const isBbl = row.address_bbl !== undefined && /^[1-5]\d{9}$/.test(row.address_bbl);
       return [[lotteryId, { bbl: isBbl ? (row.address_bbl ?? null) : null, address: address || null }]];

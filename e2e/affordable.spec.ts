@@ -105,7 +105,7 @@ test("a household size and an income show which homes fit, and the panel holds e
   await page.getByRole("option", { name: "2 people" }).click();
   await page.getByRole("combobox", { name: "Household income" }).fill("70000");
   await expect.poll(() => queries.at(-1)?.toString()).toContain("household=2&income=70000");
-  await expect(page.getByText("Fits your household: 1 bed for $1,800 a month")).toBeVisible();
+  await expect(page.getByText("Your size and income fit: 1 bed for $1,800 a month")).toBeVisible();
 
   // With the keyboard only.
   await page.getByText("Homes and income limits").focus();

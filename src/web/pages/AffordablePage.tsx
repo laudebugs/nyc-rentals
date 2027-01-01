@@ -298,7 +298,8 @@ export function AffordablePage({ firstAnswer, search, onChange, onClear }: Affor
           <OtherPrograms />
           <p className="note">
             With a household size and an income, buildings that state limits you pass come first. A lottery leaves the
-            list only when your income is above its highest limit. Limits follow the area median income of 2026.
+            list only when your income is above its highest limit, or its homes are too small or too large for you.
+            Limits follow the area median income of 2026.
           </p>
           <p className="note">
             From the{" "}

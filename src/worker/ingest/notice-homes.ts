@@ -38,6 +38,10 @@ function matchPercent({ sizeMax, incomeMax }: HouseholdLimit, statedPercents: Re
  * Reads the homes in the table of a re-rental notice: sizes, rent, and the income range for each household size.
  * A PDF gives up its cells in an odd order, such as all household sizes of a home and then all their incomes, or two
  * tables line by line. So this goes by what each part is, and not by columns. Null when the parts do not add up.
+ *
+ *     60% AREA MEDIAN INCOME (AMI)
+ *     1 Bedroom $1,800 $101,760 1 Person $65,418 - $71,280 N/A
+ *     2 People $65,418 - $81,420
  */
 export function parseNoticeHomes(noticeText: string): AffordableHome[] | null {
   const tableStart = noticeText.search(TABLE_INTRODUCTION);

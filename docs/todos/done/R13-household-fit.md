@@ -57,7 +57,9 @@ A person gives a household size and an income, and the page of affordable homes 
 |---|---|
 | A table that does not add up | No homes are stored, and the run's summary names the building |
 | A waiting list with one span for 1 to 7 people | It may fit, but never counts as a fit |
-| A lottery | It leaves the list only when the income is above its highest band |
+| A lottery | It leaves the list only when the income is above its highest band, or when no home has the right size |
+| A notice that replaces another | Nothing from the old notice stays, except for whom the home is reserved |
+| The address dataset is down | The lotteries still update, and the summary says so |
 | A row stored before this change | The next run reads its notice again |
 
 ## Acceptance criteria
@@ -101,4 +103,6 @@ Dated 2027-01-01.
 - **Pipelines:** both ran on live data in Node, into a scratch database. They have not run on Cloudflare.
 - **Income limits:** the notices state the 2026 medians for 1 to 7 people. The value for 8 people follows HUD's rounding rule and is not checked against a published chart.
 - **Design:** a closed panel in each row, from existing components, so no options were compared. Checked in Chromium at 1440 px in light and dark, and at 360 px.
+- **Review:** a fresh reviewer read the diff for correctness and readability. Nine of its findings are fixed. The tenth asked to split the loop of the notice reader; it stays whole, with a sample of its input above it, because its steps share their state.
+- **Not covered:** the page cannot tell which home of a building is free, or kept for older or disabled people. It asks the reader to check the notice.
 - **Deploy:** run migration 0013 on the live database before the merge.

@@ -12,11 +12,11 @@ export interface HouseholdNeed {
 
 /**
  * `fits` needs a household size, an income, and a notice that states the limits for exactly that size. `maybe` passes
- * every limit that is known, but the source leaves some out.
+ * every limit that is known, but the source leaves some out. Neither looks at age, disability, or whether a home is free.
  */
 export type HouseholdFit = "fits" | "maybe" | "no";
 
-/** The fewest and most people per home, by bedroom count. All 27 notices of December 2026 follow it; the last is open-ended. */
+/** The fewest and most people per home, by bedroom count: the widest range in the notices of December 2026. The last is open-ended. */
 const PEOPLE_BY_BEDS = [
   [1, 2],
   [1, 3],
@@ -26,7 +26,7 @@ const PEOPLE_BY_BEDS = [
 ] as const;
 
 /** The highest share of the area median in each income band, from the highest band down. */
-const BAND_CEILINGS = [
+export const BAND_CEILINGS = [
   ["mid", 165],
   ["mi", 120],
   ["li", 80],

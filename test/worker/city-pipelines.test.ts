@@ -310,6 +310,27 @@ describe("Housing Connect lotteries", () => {
     ]);
   });
 
+  it("updates the lotteries while their addresses cannot be read, and drops an address once a building is added", async () => {
+    const lotteries = { "vy5i-a666": [cityLottery("7762", "2027-01-28")] };
+    const building = { lottery_id: "7762", house_number: "110", street_name: "Maiden Lane", address_bbl: "1000390012" };
+    const storedAddress = () => db.prepare("SELECT address_raw FROM affordable_pathways").get()?.address_raw;
+    await runPipeline("housing-connect-lotteries", createFakeCityFetch({ ...lotteries, "nibs-na6y": [building] }));
+
+    const cityFetch = createFakeCityFetch(lotteries);
+    const run = await runPipeline("housing-connect-lotteries", async (input, init) =>
+      String(input).includes("nibs-na6y") ? new Response("Down", { status: 503 }) : cityFetch(input, init),
+    );
+    expect(run).toMatchObject({ status: "succeeded", recordsUpserted: 1 });
+    expect(run.meta?.summary).toContain("Could not read their addresses");
+    expect(storedAddress()).toBe("110 MAIDEN LANE");
+
+    await runPipeline(
+      "housing-connect-lotteries",
+      createFakeCityFetch({ ...lotteries, "nibs-na6y": [building, { ...building, house_number: "112" }] }),
+    );
+    expect(storedAddress()).toBeNull();
+  });
+
   it("gives a lottery with two buildings one importer row, with their units added up", () => {
     const lotteries = importer.mergeLotteryBuildings([
       importedLottery("7749", "2026-12-18"),
@@ -402,6 +423,17 @@ describe("NYCHDC re-rentals", () => {
     await runPipeline("nychdc-rerentals", fetchRerentals([listed], { "/1.pdf": withTable }));
     expect(storedFacts()).toMatchObject({ rent_min: 1800, bed_sizes: "|1|", income_max: 71_280, min_age: 62 });
     expect(JSON.parse(String(storedFacts()?.homes_json))).toMatchObject([{ beds: [1], amiPercent: 60 }]);
+
+    // Nothing of the old notice may stay with a new one, or people would be told its limits.
+    const replaced = { ...listed, pdf: "/new.pdf", age_restriction_copy: "" };
+    await runPipeline("nychdc-rerentals", fetchRerentals([replaced], { "/new.pdf": VACANCIES }));
+    expect(storedFacts()).toEqual({
+      homes_json: null,
+      rent_min: 1000,
+      bed_sizes: "|0|",
+      income_max: null,
+      min_age: null,
+    });
   });
 
   it("closes a re-rental that left the list, and opens it when it comes back with the same notice", async () => {
