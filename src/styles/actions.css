@@ -294,6 +294,16 @@
   .ui .field:has(input[role="combobox"]) {
     scroll-margin-top: 12px;
   }
+  /* The head of a sheet stays in place above the fields. */
+  .ui .sheet .field:has(input[role="combobox"]) {
+    scroll-margin-top: 76px;
+  }
+  /* A panel cuts off what hangs out of it, so there the list takes up room and the panel grows. */
+  .ui .float .pop:has(> :not(.float) input[role="combobox"]) > .float {
+    position: static;
+    width: auto;
+    margin-top: 6px;
+  }
   .ui .float .opt {
     min-height: 44px;
     white-space: normal;
