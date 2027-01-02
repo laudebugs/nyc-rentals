@@ -10,7 +10,7 @@
 | Branch | `claude/loving-brown-hdvl6m` |
 | PR title | `feat(affordable): show which homes fit a household` |
 | Size | L |
-| PR | — |
+| PR | #46 |
 
 ## Goal
 
@@ -89,7 +89,7 @@ make test-browser
 ## Definition of done
 
 - [x] Follows the applicable guidelines
-- [ ] `/code-review` run per `AGENTS.md` (pending: there is no pull request yet)
+- [ ] `/code-review` run per `AGENTS.md` (pending)
 - [x] If code changed: `write-readable-code` readability review run; findings fixed or explained
 - [ ] `/writing-review` run on any prose (not run)
 - [x] `make check` and `make test` green
