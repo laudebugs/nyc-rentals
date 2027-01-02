@@ -105,4 +105,4 @@ Dated 2027-01-01.
 - **Design:** a closed panel in each row, from existing components, so no options were compared. Checked in Chromium at 1440 px in light and dark, and at 360 px.
 - **Review:** a fresh reviewer read the diff for correctness and readability. Nine of its findings are fixed. The tenth asked to split the loop of the notice reader; it stays whole, with a sample of its input above it, because its steps share their state.
 - **Not covered:** the page cannot tell which home of a building is free, or kept for older or disabled people. It asks the reader to check the notice.
-- **Deploy:** run migration 0013 on the live database before the merge.
+- **Deploy:** `pnpm run release` applies migration 0013 and then deploys. Before the merge, the owner sets it as the deploy command in Cloudflare, with a token that may edit D1.
