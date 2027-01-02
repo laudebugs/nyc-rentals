@@ -2,6 +2,7 @@ import type { CSSProperties, RefObject } from "react";
 import { CheckMark } from "./CheckMark";
 import { ChoiceWords } from "./ChoiceWords";
 import { Icon } from "./Icon";
+import { useKeepAboveKeyboard } from "./useKeepAboveKeyboard";
 import { useKeepOnScreen } from "./useKeepOnScreen";
 import type { Choice } from "./useListbox";
 
@@ -35,6 +36,7 @@ export function OptionList<Value>({
   minWidth,
 }: OptionListProps<Value>) {
   useKeepOnScreen(ref);
+  useKeepAboveKeyboard(ref);
   const style: CSSProperties = { minWidth, ...(opensUp ? { top: "auto", bottom: "calc(100% + 6px)" } : {}) };
   return (
     <div
