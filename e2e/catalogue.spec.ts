@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { brokenMarkup, faintTexts, openGroup, sidewaysScroll, smallTargets } from "./page-checks";
+import { brokenMarkup, faintTexts, openGroup, sidewaysScroll, smallTargets, zoomingFields } from "./page-checks";
 
 // Keep in step with CATALOGUE_GROUPS in src/catalogue/groups.ts.
 const GROUPS = [
@@ -48,10 +48,11 @@ for (const group of GROUPS) {
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true });
   for (const group of GROUPS) {
-    test(`${group}: fits 360 px, and every control is 44 px`, async ({ page }, testInfo) => {
+    test(`${group}: fits 360 px, every control is 44 px, and no field zooms in`, async ({ page }, testInfo) => {
       await openGroup(page, group);
       expect(await sidewaysScroll(page)).toBe(0);
       expect(await smallTargets(page)).toEqual([]);
+      expect(await zoomingFields(page)).toEqual([]);
       await testInfo.attach(`${group}-phone`, {
         body: await page.screenshot({ fullPage: true }),
         contentType: "image/png",
