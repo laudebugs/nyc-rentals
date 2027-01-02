@@ -91,6 +91,16 @@ export function smallTargets(page: Page): Promise<string[]> {
   });
 }
 
+/** Fields that Safari on an iPhone would zoom in on, because their text is under 16 px. */
+export function zoomingFields(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const typed = 'input:not([type="checkbox"], [type="radio"]), textarea, [contenteditable="true"]';
+    return [...document.querySelectorAll(typed)]
+      .filter((field) => Number.parseFloat(getComputedStyle(field).fontSize) < 16)
+      .map((field) => field.outerHTML.slice(0, 120));
+  });
+}
+
 /** Repeated ids, references to nothing, and controls or pictures without a name. */
 export function brokenMarkup(page: Page): Promise<string[]> {
   return page.evaluate(() => {
