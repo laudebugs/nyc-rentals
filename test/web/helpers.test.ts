@@ -48,6 +48,8 @@ describe("the search of affordable homes", () => {
   it("keeps waiting lists unless the person asks for open buildings", () => {
     const query = (raw: Record<string, unknown>) => affordableQuery(readAffordableSearch(raw)).toString();
     expect(query({ income: 60000, beds: 0 })).toBe("beds=0&income=60000");
+    expect(query({ household: "3", income: 60000 })).toBe("household=3&income=60000");
+    expect([query({ household: 0 }), query({ household: 9 })]).toEqual(["", ""]);
     expect(query({ open: true, anyAge: "true", junk: 1 })).toBe("includeWaitingList=false&anyAge=true");
   });
 });

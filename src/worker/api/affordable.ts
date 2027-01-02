@@ -1,3 +1,5 @@
+import { findFit, type HouseholdNeed } from "../../shared/affordable-fit";
+import { LARGEST_HOUSEHOLD } from "../../shared/income-limits";
 import type { AffordableResponse } from "../../shared/types";
 import {
   badRequest,
@@ -13,18 +15,11 @@ const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 200;
 const AMI_TIER_KEYS = new Set(Object.keys(AMI_COLUMNS));
 
-const BED_COLUMNS: Record<number, string> = {
-  0: "studio_units",
-  1: "br1_units",
-  2: "br2_units",
-  3: "br3_units",
-  4: "br4plus_units",
-};
-
 /**
  * Returns active open lotteries and NYCHDC re-rentals (including those without a matched BBL).
  * Never returns HPD `production` buildings that have no open lottery or re-rental, and excludes
- * lotteries whose closing date has already passed.
+ * lotteries whose closing date has already passed. With a household size and an income, the buildings whose notice
+ * states limits that they pass come first.
  */
 export async function handleAffordable(request: Request, db: D1Database, omitBody = false): Promise<Response> {
   const params = new URL(request.url).searchParams;
@@ -36,6 +31,8 @@ export async function handleAffordable(request: Request, db: D1Database, omitBod
   if (!includeWaitingList.ok) return badRequest(includeWaitingList.error, omitBody);
   const income = parseOptionalIntParam(params, "income", { min: 0 });
   if (!income.ok) return badRequest(income.error, omitBody);
+  const household = parseOptionalIntParam(params, "household", { min: 1, max: LARGEST_HOUSEHOLD });
+  if (!household.ok) return badRequest(household.error, omitBody);
   const anyAge = parseOptionalBoolParam(params, "anyAge");
   if (!anyAge.ok) return badRequest(anyAge.error, omitBody);
   const limit = parseOptionalIntParam(params, "limit", { min: 1, max: MAX_LIMIT });
@@ -66,16 +63,6 @@ export async function handleAffordable(request: Request, db: D1Database, omitBod
   if (amiTier.value) {
     clauses.push(`${AMI_COLUMNS[amiTier.value]} > 0`);
   }
-  if (beds.value !== null) {
-    // A notice names its sizes without counting the homes of each.
-    clauses.push(`(${BED_COLUMNS[beds.value]} > 0 OR bed_sizes LIKE ?)`);
-    binds.push(`%|${beds.value}|%`);
-  }
-  if (income.value !== null) {
-    // A building that does not state its limits may still take this income.
-    clauses.push("COALESCE(income_min, 0) <= ? AND (income_max IS NULL OR income_max >= ?)");
-    binds.push(income.value, income.value);
-  }
   if (adaptedOnly.value === true) {
     clauses.push("(reserved_for IS NOT NULL OR adapted_for IS NOT NULL)");
   }
@@ -89,28 +76,32 @@ export async function handleAffordable(request: Request, db: D1Database, omitBod
   const effectiveLimit = limit.value ?? DEFAULT_LIMIT;
   const effectiveOffset = offset.value ?? 0;
 
-  const [countRow, rows] = await Promise.all([
-    db
-      .prepare(`SELECT COUNT(*) AS total FROM affordable_pathways ${whereSql}`)
-      .bind(...binds)
-      .first<{ total: number }>(),
-    db
-      .prepare(
-        `SELECT p.*, b.latitude, b.longitude
-         FROM (SELECT * FROM affordable_pathways ${whereSql}) p
-         LEFT JOIN buildings b ON b.bbl = p.bbl
-         ORDER BY p.open_now DESC, p.lottery_end_date IS NULL, p.lottery_end_date ASC, p.rent_min ASC, p.project_name ASC
-         LIMIT ? OFFSET ?`,
-      )
-      .bind(...binds, effectiveLimit, effectiveOffset)
-      .all<Record<string, unknown>>(),
-  ]);
+  const rows = await db
+    .prepare(
+      `SELECT p.*, b.latitude, b.longitude
+       FROM (SELECT * FROM affordable_pathways ${whereSql}) p
+       LEFT JOIN buildings b ON b.bbl = p.bbl
+       ORDER BY p.open_now DESC, p.lottery_end_date IS NULL, p.lottery_end_date ASC, p.rent_min ASC, p.project_name ASC`,
+    )
+    .bind(...binds)
+    .all<Record<string, unknown>>();
+
+  // The size, the income and the bedrooms must hold for one and the same home, which SQL could only check by taking the
+  // JSON apart. The city has fewer than 200 buildings open at once, so this reads them all.
+  const need: HouseholdNeed = { beds: beds.value, household: household.value, income: income.value };
+  const passing = (rows.results ?? []).map(mapAffordablePathwayRow).flatMap((opportunity) => {
+    const fit = findFit(opportunity, need);
+    return fit === "no" ? [] : { opportunity, fit };
+  });
+  const sorted = [...passing.filter(({ fit }) => fit === "fits"), ...passing.filter(({ fit }) => fit === "maybe")];
 
   const payload: AffordableResponse = {
-    total: countRow?.total ?? 0,
+    total: sorted.length,
     limit: effectiveLimit,
     offset: effectiveOffset,
-    opportunities: (rows.results ?? []).map(mapAffordablePathwayRow),
+    opportunities: sorted
+      .slice(effectiveOffset, effectiveOffset + effectiveLimit)
+      .map(({ opportunity }) => opportunity),
   };
   return jsonResponse(payload, { omitBody });
 }

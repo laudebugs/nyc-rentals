@@ -106,19 +106,16 @@ Cloudflare builds and deploys the app from GitHub (Workers Builds). Every commit
 |---|---|
 | Repository and branch | `laudebugs/nyc-rentals`, `main` |
 | Build command | `pnpm build` |
-| Deploy command | `npx wrangler deploy` |
+| Deploy command | `pnpm run release` |
+| API token | One with the "Edit Cloudflare Workers" permissions and also D1: Edit. The token that Cloudflare makes by itself lacks D1 |
 | Builds for other branches | Off |
 
 `.node-version` picks Node and `packageManager` in `package.json` picks pnpm.
 
 **Who can open the site:** anyone. The owner chose a public site on 2026-12-31. `wrangler.jsonc` turns the `workers.dev` and preview addresses off, so `nyc-rentals.laudebugs.me` is the only address. To limit who can open it later, add a Cloudflare Access application for that address.
 
-**Database changes:** the token that Cloudflare makes for builds does not list D1. Ask the owner, then run a new migration before you merge the code that needs it:
+**Database changes:** `pnpm run release` applies the new files in `migrations/` to the live database, and then deploys. When a migration fails, nothing deploys and the old code stays live. Merging a migration therefore runs it, so review it as a change to the live data. The script is not named `deploy`, because `pnpm deploy` is a command of pnpm itself.
 
-```sh
-pnpm exec wrangler d1 migrations apply nyc-rentals --remote
-```
-
-The old code still runs until the deploy ends, so a migration may add to the tables but not rename or remove what that code reads.
+The old code still runs until the deploy ends, and stays when the deploy fails, so a migration may add to the tables but not rename or remove what that code reads.
 
 **Map files:** [hosted-map.md](../guides/hosted-map.md) tells how to upload them. A deploy does not touch them.

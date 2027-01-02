@@ -15,6 +15,7 @@
     "test:browser": "playwright test",
     "dead-code": "knip",
     "duplication": "jscpd src test",
+    "release": "wrangler d1 migrations apply nyc-rentals --remote -c wrangler.jsonc && wrangler deploy",
     "dry-run": "vite build && wrangler deploy --dry-run -c dist/server/wrangler.json --outdir dist/dry-run"
   },
   "dependencies": {

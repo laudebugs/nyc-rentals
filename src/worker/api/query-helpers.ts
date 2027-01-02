@@ -1,4 +1,11 @@
-import type { AffordableOpportunityItem, ApplicationPolicyItem, Bbox, LowSeasonWindow } from "../../shared/types";
+import type {
+  AffordableHome,
+  AffordableOpportunityItem,
+  ApplicationPolicyItem,
+  Bbox,
+  LotteryShares,
+  LowSeasonWindow,
+} from "../../shared/types";
 import { parseJsonStringArray } from "./http";
 
 export const SPATIAL_BUCKET_SCALE = 100;
@@ -116,6 +123,15 @@ function readBedSizes(row: Record<string, unknown>): number[] {
   return BED_UNIT_COLUMNS.flatMap((column, beds) => (Number(row[column]) > 0 ? beds : []));
 }
 
+const NO_SHARES: LotteryShares = {
+  mobility: null,
+  visionHearing: null,
+  communityBoard: null,
+  cityWorkers: null,
+  publicHousing: null,
+  seniors: null,
+};
+
 export function mapAffordablePathwayRow(row: Record<string, unknown>): AffordableOpportunityItem {
   return {
     pathwayId: String(row.pathway_id),
@@ -147,18 +163,22 @@ export function mapAffordablePathwayRow(row: Record<string, unknown>): Affordabl
     },
     totalAffordableUnits: nullableNumber(row.total_affordable_units),
     lotteryUrl: nullableString(row.lottery_url),
+    lotteryStartDate: nullableString(row.lottery_start_date),
     lotteryEndDate: nullableString(row.lottery_end_date),
+    communityBoard: nullableString(row.community_board),
+    lotteryShares: row.lottery_shares_json ? (JSON.parse(String(row.lottery_shares_json)) as LotteryShares) : NO_SHARES,
     openNow: Number(row.open_now) === 1,
     waitingList: Number(row.waiting_list) === 1,
     incomeMin: nullableNumber(row.income_min),
     incomeMax: nullableNumber(row.income_max),
     rentMin: nullableNumber(row.rent_min),
     rentMax: nullableNumber(row.rent_max),
+    homes: row.homes_json ? (JSON.parse(String(row.homes_json)) as AffordableHome[]) : [],
     bedSizes: readBedSizes(row),
     minAge: nullableNumber(row.min_age),
     adaptedFor: nullableString(row.adapted_for),
-    latitude: nullableNumber(row.latitude),
-    longitude: nullableNumber(row.longitude),
+    latitude: nullableNumber(row.latitude ?? row.source_latitude),
+    longitude: nullableNumber(row.longitude ?? row.source_longitude),
     reservedFor: nullableString(row.reserved_for),
     applyEmail: nullableString(row.apply_email),
     applyPhone: nullableString(row.apply_phone),
