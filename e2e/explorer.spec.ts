@@ -187,4 +187,26 @@ test.describe("on a phone", () => {
     expect(await smallTargets(page)).toEqual([]);
     expect(await brokenMarkup(page)).toEqual([]);
   });
+
+  test("the head of the filter sheet does not cover the rent field, and the list does not cover the head", async ({
+    page,
+  }) => {
+    await answerFromFixtures(page);
+    await breakMap(page);
+    await page.goto("/");
+    await page.getByRole("button", { name: /^Filters/ }).click();
+    const sheet = page.getByRole("dialog", { name: "Filters" });
+    const rent = sheet.getByRole("combobox", { name: "Rent up to" });
+    await rent.click();
+    await page.setViewportSize({ width: 360, height: 420 });
+    const head = await sheet.locator(".sheet-head").boundingBox();
+    await expect
+      .poll(async () => (await sheet.getByText("Rent up to").boundingBox())?.y)
+      .toBeGreaterThanOrEqual((head?.y ?? 0) + (head?.height ?? 0));
+    await expect(sheet.getByRole("listbox")).toBeVisible();
+
+    await sheet.evaluate((element) => element.scrollBy(0, 100));
+    await sheet.getByRole("button", { name: "Close filters" }).click();
+    await expect(sheet).toBeHidden();
+  });
 });

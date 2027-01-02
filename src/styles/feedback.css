@@ -232,7 +232,8 @@
 .sheet-head {
   position: sticky;
   top: 0;
-  z-index: 1;
+  /* Above an open list, which scrolls with the fields. */
+  z-index: 21;
   background: var(--panel);
   display: flex;
   align-items: center;

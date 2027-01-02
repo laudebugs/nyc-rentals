@@ -128,6 +128,22 @@ test("the nearest building comes first once the device tells where it is", async
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true });
 
+  test("the suggestions stay below the income while the keyboard covers half the screen", async ({ page }) => {
+    await openPage(page);
+    const income = page.getByRole("combobox", { name: "Household income" });
+    await income.click();
+    const list = page.getByRole("listbox", { name: "Household income" });
+    await expect(list).toBeVisible();
+    // A browser test has no on-screen keyboard, but the visible part of the page shrinks in the same way.
+    await page.setViewportSize({ width: 360, height: 380 });
+    await expect(income).toBeInViewport({ ratio: 1 });
+    await expect(list).toBeInViewport({ ratio: 1 });
+    const field = await income.boundingBox();
+    expect((await list.boundingBox())?.y).toBeGreaterThanOrEqual((field?.y ?? 0) + (field?.height ?? 0));
+    await page.getByRole("option", { name: "$60,000" }).click();
+    await expect(income).toHaveValue("$60,000");
+  });
+
   test("a note explains the terms and every term has its place on one page", async ({ page }) => {
     await openPage(page);
     await expect(page.getByRole("button", { name: "Filters", exact: true })).toBeVisible();

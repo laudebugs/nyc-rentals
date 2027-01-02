@@ -94,3 +94,16 @@ test("on a phone, rows are short entries with the same filters", async ({ page }
   await expect(entries.first()).toContainText("Chelsea");
   await expect(entries.filter({ hasNotText: "Chelsea" })).toHaveCount(0);
 });
+
+test("on a phone, the panel for rents grows to show the suggestions whole", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await openGroup(page, "table");
+  await page.getByRole("button", { name: "Filters" }).click();
+  await page.getByRole("button", { name: /^Rent: / }).click();
+  const panel = page.getByRole("dialog", { name: "Rent" });
+  const lowest = panel.getByRole("combobox", { name: "From" });
+  await lowest.click();
+  await expect(panel.getByRole("listbox", { name: "From" })).toBeInViewport({ ratio: 1 });
+  await panel.getByRole("option").first().click();
+  await expect(lowest).not.toHaveValue("");
+});

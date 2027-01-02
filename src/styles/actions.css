@@ -280,7 +280,40 @@
     max-height: 70dvh;
     padding-bottom: max(12px, env(safe-area-inset-bottom));
   }
+  /* The keyboard would push a sheet up over the field that the person types in, so this list stays below its field. */
+  .ui .pop:has(> :not(.float) input[role="combobox"]) > .float {
+    position: absolute;
+    inset: calc(100% + 6px) auto auto 0;
+    width: max-content;
+    min-width: 100%;
+    max-width: calc(100vw - 32px);
+    /* Half an option shows that there are more. */
+    max-height: 248px;
+    padding-bottom: 6px;
+  }
+  .ui .field:has(input[role="combobox"]) {
+    scroll-margin-top: 12px;
+  }
+  /* The head of a sheet stays in place above the fields. */
+  .ui .sheet .field:has(input[role="combobox"]) {
+    scroll-margin-top: 76px;
+  }
+  /* A panel cuts off what hangs out of it, so there the list takes up room and the panel grows. */
+  .ui .float .pop:has(> :not(.float) input[role="combobox"]) > .float {
+    position: static;
+    width: auto;
+    margin-top: 6px;
+  }
   .ui .float .opt {
     min-height: 44px;
+    white-space: normal;
+  }
+  /* A large station has more line signs than fit beside its name. */
+  .ui .float .opt .look,
+  .ui .float .opt .bullets {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
   }
 }
