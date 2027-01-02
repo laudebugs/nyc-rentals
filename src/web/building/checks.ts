@@ -1,5 +1,6 @@
 import type { Check } from "../../components/CheckList";
 import type { Fact } from "../../components/FactList";
+import { formatCapitals } from "../../lib/address";
 import { formatDay } from "../../lib/days";
 import type {
   BuildingDetailResponse,
@@ -7,7 +8,6 @@ import type {
   BuildingRecordSummary,
   BuildingSignals,
 } from "../../shared/types";
-import { formatCapitals } from "../lib/address";
 import { findAgent, isListedByManager } from "./contact";
 
 /** The city's own pages about a building. A BBL is one digit of borough, five of block and four of lot. */

@@ -1,4 +1,6 @@
 import type { Fact } from "../../components/FactList";
+import { formatBeds } from "../../lib/beds";
+import { countOf } from "../../lib/count";
 import { type Day, formatDay, formatMonth, formatMonthNumber } from "../../lib/days";
 import { formatUsd } from "../../lib/money";
 import type {
@@ -8,8 +10,6 @@ import type {
   RentBenchmarkItem,
   RentTrendPoint,
 } from "../../shared/types";
-import { formatBeds } from "../explorer/search";
-import { countOf } from "../lib/count";
 
 const FEWEST_YEARS = 3;
 

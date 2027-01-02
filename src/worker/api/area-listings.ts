@@ -15,6 +15,9 @@ const MAX_LIMIT = 200;
 /** The address as written and as tidied, because a listing may hold either. */
 const AREA_ADDRESS = "(COALESCE(address_raw, '') || ' ' || COALESCE(address_normalised, ''))";
 
+const AREA_COLUMNS = `listing_key, platform_id, listing_url, address_raw, borough, zip, rent, beds, baths, sqft,
+  lister_name, lister_role, apply_url, available_date, available_immediate, move_out_date, fees_as_stated, status`;
+
 function mapAreaListingRow(row: Record<string, unknown>): AreaListingItem {
   return {
     listingKey: String(row.listing_key),
@@ -38,25 +41,22 @@ function mapAreaListingRow(row: Record<string, unknown>): AreaListingItem {
   };
 }
 
-export async function handleAreaListings(request: Request, db: D1Database, omitBody = false): Promise<Response> {
-  const params = new URL(request.url).searchParams;
+type AreaFilter = { ok: true; whereSql: string; binds: unknown[] } | { ok: false; error: string };
+
+function parseAreaFilter(params: URLSearchParams): AreaFilter {
   const minRent = parseOptionalIntParam(params, "minRent", { min: 0 });
-  if (!minRent.ok) return badRequest(minRent.error, omitBody);
+  if (!minRent.ok) return minRent;
   const maxRent = parseOptionalIntParam(params, "maxRent", { min: 0 });
-  if (!maxRent.ok) return badRequest(maxRent.error, omitBody);
+  if (!maxRent.ok) return maxRent;
   if (minRent.value !== null && maxRent.value !== null && minRent.value > maxRent.value) {
-    return badRequest("Invalid rent range: minRent cannot exceed maxRent", omitBody);
+    return { ok: false, error: "Invalid rent range: minRent cannot exceed maxRent" };
   }
   const beds = parseOptionalIntParam(params, "beds", { min: 0, max: 6 });
-  if (!beds.ok) return badRequest(beds.error, omitBody);
+  if (!beds.ok) return beds;
   const moveInMonth = parseOptionalMonthParam(params, "moveInMonth");
-  if (!moveInMonth.ok) return badRequest(moveInMonth.error, omitBody);
+  if (!moveInMonth.ok) return moveInMonth;
   const opens = parseOptionalEnumParam(params, "opens", OPENING_WINDOW_KEYS);
-  if (!opens.ok) return badRequest(opens.error, omitBody);
-  const limit = parseOptionalIntParam(params, "limit", { min: 1, max: MAX_LIMIT });
-  if (!limit.ok) return badRequest(limit.error, omitBody);
-  const offset = parseOffsetParam(params);
-  if (!offset.ok) return badRequest(offset.error, omitBody);
+  if (!opens.ok) return opens;
 
   const borough = params.get("borough")?.trim() || null;
   const neighborhood = params.get("neighborhood")?.trim() || null;
@@ -96,7 +96,18 @@ export async function handleAreaListings(request: Request, db: D1Database, omitB
 
   if (opens.value) clauses.push(openingClause("", opens.value));
 
-  const whereSql = `WHERE ${clauses.join(" AND ")}`;
+  return { ok: true, whereSql: `WHERE ${clauses.join(" AND ")}`, binds };
+}
+
+export async function handleAreaListings(request: Request, db: D1Database, omitBody = false): Promise<Response> {
+  const params = new URL(request.url).searchParams;
+  const filter = parseAreaFilter(params);
+  if (!filter.ok) return badRequest(filter.error, omitBody);
+  const { whereSql, binds } = filter;
+  const limit = parseOptionalIntParam(params, "limit", { min: 1, max: MAX_LIMIT });
+  if (!limit.ok) return badRequest(limit.error, omitBody);
+  const offset = parseOffsetParam(params);
+  if (!offset.ok) return badRequest(offset.error, omitBody);
   const effectiveLimit = limit.value ?? DEFAULT_LIMIT;
   const effectiveOffset = offset.value ?? 0;
 
@@ -107,9 +118,7 @@ export async function handleAreaListings(request: Request, db: D1Database, omitB
       .first<{ total: number }>(),
     db
       .prepare(
-        `SELECT listing_key, platform_id, listing_url, address_raw, borough, zip, rent, beds, baths, sqft,
-                lister_name, lister_role, apply_url, available_date, available_immediate, move_out_date,
-                fees_as_stated, status
+        `SELECT ${AREA_COLUMNS}
          FROM listings
          ${whereSql}
          ORDER BY address_raw IS NULL AND borough IS NULL, available_date IS NULL, available_date ASC, rent ASC
@@ -126,4 +135,19 @@ export async function handleAreaListings(request: Request, db: D1Database, omitB
     listings: (rows.results ?? []).map(mapAreaListingRow),
   };
   return jsonResponse(payload, { omitBody });
+}
+
+/** The homes to rent that no building is known for. The lately found ones come first. */
+export async function findAreaHomes(
+  params: URLSearchParams,
+  db: D1Database,
+  limit: number,
+): Promise<AreaListingItem[]> {
+  const filter = parseAreaFilter(params);
+  if (!filter.ok) return [];
+  const rows = await db
+    .prepare(`SELECT ${AREA_COLUMNS} FROM listings ${filter.whereSql} ORDER BY first_seen DESC, listing_key LIMIT ?`)
+    .bind(...filter.binds, limit)
+    .all<Record<string, unknown>>();
+  return (rows.results ?? []).map(mapAreaListingRow);
 }

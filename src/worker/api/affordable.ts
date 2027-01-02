@@ -1,6 +1,6 @@
 import { findFit, type HouseholdNeed } from "../../shared/affordable-fit";
 import { LARGEST_HOUSEHOLD } from "../../shared/income-limits";
-import type { AffordableResponse } from "../../shared/types";
+import type { AffordableOpportunityItem, AffordableResponse } from "../../shared/types";
 import {
   badRequest,
   jsonResponse,
@@ -21,26 +21,24 @@ const AMI_TIER_KEYS = new Set(Object.keys(AMI_COLUMNS));
  * lotteries whose closing date has already passed. With a household size and an income, the buildings whose notice
  * states limits that they pass come first.
  */
-export async function handleAffordable(request: Request, db: D1Database, omitBody = false): Promise<Response> {
-  const params = new URL(request.url).searchParams;
+export async function findOpportunities(
+  params: URLSearchParams,
+  db: D1Database,
+): Promise<{ ok: true; opportunities: AffordableOpportunityItem[] } | { ok: false; error: string }> {
   const beds = parseOptionalIntParam(params, "beds", { min: 0, max: 4 });
-  if (!beds.ok) return badRequest(beds.error, omitBody);
+  if (!beds.ok) return beds;
   const adaptedOnly = parseOptionalBoolParam(params, "adaptedOnly");
-  if (!adaptedOnly.ok) return badRequest(adaptedOnly.error, omitBody);
+  if (!adaptedOnly.ok) return adaptedOnly;
   const includeWaitingList = parseOptionalBoolParam(params, "includeWaitingList");
-  if (!includeWaitingList.ok) return badRequest(includeWaitingList.error, omitBody);
+  if (!includeWaitingList.ok) return includeWaitingList;
   const income = parseOptionalIntParam(params, "income", { min: 0 });
-  if (!income.ok) return badRequest(income.error, omitBody);
+  if (!income.ok) return income;
   const household = parseOptionalIntParam(params, "household", { min: 1, max: LARGEST_HOUSEHOLD });
-  if (!household.ok) return badRequest(household.error, omitBody);
+  if (!household.ok) return household;
   const anyAge = parseOptionalBoolParam(params, "anyAge");
-  if (!anyAge.ok) return badRequest(anyAge.error, omitBody);
-  const limit = parseOptionalIntParam(params, "limit", { min: 1, max: MAX_LIMIT });
-  if (!limit.ok) return badRequest(limit.error, omitBody);
-  const offset = parseOffsetParam(params);
-  if (!offset.ok) return badRequest(offset.error, omitBody);
+  if (!anyAge.ok) return anyAge;
   const amiTier = parseOptionalEnumParam(params, "amiTier", AMI_TIER_KEYS);
-  if (!amiTier.ok) return badRequest(amiTier.error, omitBody);
+  if (!amiTier.ok) return amiTier;
 
   const borough = params.get("borough")?.trim() || null;
   const ageLimit = params.get("ageLimit")?.trim() || null;
@@ -73,9 +71,6 @@ export async function handleAffordable(request: Request, db: D1Database, omitBod
   }
 
   const whereSql = `WHERE ${clauses.join(" AND ")}`;
-  const effectiveLimit = limit.value ?? DEFAULT_LIMIT;
-  const effectiveOffset = offset.value ?? 0;
-
   const rows = await db
     .prepare(
       `SELECT p.*, b.latitude, b.longitude
@@ -94,14 +89,25 @@ export async function handleAffordable(request: Request, db: D1Database, omitBod
     return fit === "no" ? [] : { opportunity, fit };
   });
   const sorted = [...passing.filter(({ fit }) => fit === "fits"), ...passing.filter(({ fit }) => fit === "maybe")];
+  return { ok: true, opportunities: sorted.map(({ opportunity }) => opportunity) };
+}
+
+export async function handleAffordable(request: Request, db: D1Database, omitBody = false): Promise<Response> {
+  const params = new URL(request.url).searchParams;
+  const limit = parseOptionalIntParam(params, "limit", { min: 1, max: MAX_LIMIT });
+  if (!limit.ok) return badRequest(limit.error, omitBody);
+  const offset = parseOffsetParam(params);
+  if (!offset.ok) return badRequest(offset.error, omitBody);
+  const found = await findOpportunities(params, db);
+  if (!found.ok) return badRequest(found.error, omitBody);
+  const effectiveLimit = limit.value ?? DEFAULT_LIMIT;
+  const effectiveOffset = offset.value ?? 0;
 
   const payload: AffordableResponse = {
-    total: sorted.length,
+    total: found.opportunities.length,
     limit: effectiveLimit,
     offset: effectiveOffset,
-    opportunities: sorted
-      .slice(effectiveOffset, effectiveOffset + effectiveLimit)
-      .map(({ opportunity }) => opportunity),
+    opportunities: found.opportunities.slice(effectiveOffset, effectiveOffset + effectiveLimit),
   };
   return jsonResponse(payload, { omitBody });
 }

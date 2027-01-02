@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
+import type { SavedBuilding } from "../../src/shared/saved-buildings";
 import {
   canCompareMore,
   groupByMonth,
   readShortlist,
-  type SavedBuilding,
   type Shortlist,
   shortlistCsv,
   withBuilding,

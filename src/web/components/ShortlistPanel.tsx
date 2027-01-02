@@ -5,21 +5,14 @@ import { IconButton } from "../../components/IconButton";
 import { Link } from "../../components/Link";
 import { NoteField } from "../../components/NoteField";
 import { Select } from "../../components/Select";
+import { countOf } from "../../lib/count";
 import { type Day, firstOfMonth, formatMonth } from "../../lib/days";
+import { todayInNewYork } from "../../lib/today";
+import { OUTREACH_STEPS, type SavedBuilding } from "../../shared/saved-buildings";
 import { isPublicHousing } from "../building/facts";
 import { describeOpenings, describeTiming } from "../building/planning";
-import { countOf } from "../lib/count";
-import { todayInNewYork } from "../lib/today";
 import { focusInRow, focusNeighbour, rowId } from "../saved/focus";
-import {
-  canCompareMore,
-  groupByMonth,
-  MOST_COMPARED,
-  type MonthGroup,
-  OUTREACH_STEPS,
-  type SavedBuilding,
-  type Shortlist,
-} from "../state/shortlist";
+import { canCompareMore, groupByMonth, MOST_COMPARED, type MonthGroup, type Shortlist } from "../state/shortlist";
 import { type DetailsByBbl, isLoaded, type SavedDetail } from "../state/useBuildingDetails";
 import { changeSaved, removeSaved } from "../state/useShortlist";
 import { MoveInSelect } from "./MoveInSelect";

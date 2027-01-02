@@ -1,0 +1,120 @@
+/* The account, the alerts, and the pages around them. */
+.account > section,
+.privacy > section {
+  max-width: 860px;
+  margin-top: 28px;
+}
+.privacy h2 {
+  font-size: var(--t-section);
+  margin: 0 0 6px;
+}
+.privacy ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.stop-actions {
+  margin-top: 16px;
+}
+.privacy li {
+  margin: 6px 0;
+}
+.account .empty {
+  margin-top: 12px;
+}
+.ui .account-link {
+  display: inline-grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.ui .account-link[aria-current] .avatar {
+  background: var(--ink);
+  color: var(--paper);
+}
+.sign-in,
+.google-sign-in,
+.alert-form {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+}
+.google-sign-in {
+  gap: 6px;
+}
+.ui .btn.google {
+  /* Google asks for its colored mark on white, in either theme. */
+  background: #ffffff;
+  color: #1f1f1f;
+  border-color: #747775;
+  min-height: 48px;
+  padding-inline: 18px;
+}
+.brand-mark {
+  flex: none;
+}
+.plain-list {
+  margin: 0;
+  padding-left: 18px;
+}
+.plain-list li {
+  margin: 6px 0;
+}
+.alert-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.alert-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 4px 12px;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.alert-row .name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.alert-row .note {
+  display: block;
+}
+.alert-form {
+  max-width: 560px;
+  padding-block: 10px;
+}
+.alert-form > .field {
+  width: 100%;
+}
+.alert-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.alert-count {
+  margin: 0;
+  /* Counting and the answer take the same place. */
+  min-height: 1.5em;
+}
+.filter-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
+.filter-foot:empty {
+  display: none;
+}
+@media (max-width: 900px) {
+  /* The smallest phone has no room for the wide gaps, and would squeeze the buttons. */
+  .app-page > .top-nav {
+    gap: 8px;
+  }
+  .ui .alert-row .name {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}

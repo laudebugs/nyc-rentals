@@ -1,5 +1,5 @@
+import { formatCapitals } from "../../lib/address";
 import type { BuildingDetailResponse, BuildingEntityItem, BuildingListingItem } from "../../shared/types";
-import { formatCapitals } from "../lib/address";
 
 const FEWEST_PHONE_DIGITS = 10;
 

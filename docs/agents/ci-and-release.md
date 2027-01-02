@@ -114,7 +114,7 @@ Cloudflare builds and deploys the app from GitHub (Workers Builds). Every commit
 
 **Who can open the site:** anyone. The owner chose a public site on 2026-12-31. `wrangler.jsonc` turns the `workers.dev` and preview addresses off, so `nyc-rentals.laudebugs.me` is the only address. To limit who can open it later, add a Cloudflare Access application for that address.
 
-**Database changes:** `pnpm run release` applies the new files in `migrations/` to the live database, and then deploys. When a migration fails, nothing deploys and the old code stays live. Merging a migration therefore runs it, so review it as a change to the live data. The script is not named `deploy`, because `pnpm deploy` is a command of pnpm itself.
+**Database changes:** `pnpm run release` applies the new files in `migrations/` to the live database, and then deploys. Last, it applies `migrations-accounts/` to the accounts database, which the first deploy creates ([0005](../decisions/0005-renter-accounts.md)). That runs after the new code is live, so those migrations may only add, and when one fails the release fails with the new code already live. When a migration fails, nothing deploys and the old code stays live. Merging a migration therefore runs it, so review it as a change to the live data. The script is not named `deploy`, because `pnpm deploy` is a command of pnpm itself.
 
 The old code still runs until the deploy ends, and stays when the deploy fails, so a migration may add to the tables but not rename or remove what that code reads.
 

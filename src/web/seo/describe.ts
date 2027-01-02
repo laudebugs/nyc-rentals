@@ -1,9 +1,9 @@
+import { formatAddress } from "../../lib/address";
+import { countOf } from "../../lib/count";
 import { formatUsd } from "../../lib/money";
+import { todayInNewYork } from "../../lib/today";
 import type { BuildingDetailResponse, ManagerDetailResponse } from "../../shared/types";
 import { programsOf } from "../building/facts";
-import { formatAddress } from "../lib/address";
-import { countOf } from "../lib/count";
-import { todayInNewYork } from "../lib/today";
 
 export function buildingTitle({ building }: BuildingDetailResponse): string {
   return `${formatAddress(building.address)}, ${building.borough}`;

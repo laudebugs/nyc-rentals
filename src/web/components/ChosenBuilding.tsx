@@ -1,8 +1,8 @@
 import { Button } from "../../components/Button";
 import { IconButton } from "../../components/IconButton";
+import { formatAddress } from "../../lib/address";
 import type { BuildingSearchItem } from "../../shared/types";
 import { rentWords } from "../explorer/rents";
-import { formatAddress } from "../lib/address";
 
 interface ChosenBuildingProps {
   building: BuildingSearchItem;

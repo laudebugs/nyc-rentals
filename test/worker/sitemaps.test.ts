@@ -26,9 +26,9 @@ describe("the sitemaps", () => {
 
   it("list the main pages and the managers", async () => {
     const { paths } = await readSitemap("/sitemaps/pages.xml");
-    expect(paths.slice(0, 4)).toEqual(["/", "/affordable", "/managers", "/terms"]);
-    expect(paths.slice(4).every((path) => path?.startsWith("/managers/"))).toBe(true);
-    expect(paths.length).toBeGreaterThan(4);
+    expect(paths.slice(0, 5)).toEqual(["/", "/affordable", "/managers", "/terms", "/privacy"]);
+    expect(paths.slice(5).every((path) => path?.startsWith("/managers/"))).toBe(true);
+    expect(paths.length).toBeGreaterThan(5);
   });
 
   it("list the buildings of one borough", async () => {

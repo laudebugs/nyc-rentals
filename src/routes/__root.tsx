@@ -6,11 +6,15 @@ import { ThemeProvider } from "../components/ThemeProvider";
 import { DEFAULT_THEME, readTheme, THEME_COOKIE } from "../lib/theme";
 import { SITE_NAME, SITE_URL } from "../shared/site";
 import appCss from "../styles/app.css?url";
+import { readAnalyticsToken } from "../worker/page-api";
 
 /** What a link to any page of the site shows in a chat or a post. */
 const SHARE_IMAGE = `${SITE_URL}/share.png`;
 
-const loadTheme = createServerFn({ method: "GET" }).handler(() => readTheme(getCookie(THEME_COOKIE)));
+const loadDocument = createServerFn({ method: "GET" }).handler(() => ({
+  theme: readTheme(getCookie(THEME_COOKIE)),
+  analyticsToken: readAnalyticsToken(),
+}));
 
 export const Route = createRootRoute({
   head: () => ({
@@ -34,7 +38,7 @@ export const Route = createRootRoute({
       { rel: "manifest", href: "/manifest.webmanifest" },
     ],
   }),
-  loader: () => loadTheme(),
+  loader: () => loadDocument(),
   // The browser owns the theme after the first paint, so moving between pages never asks for it again.
   staleTime: Number.POSITIVE_INFINITY,
   shellComponent: Document,
@@ -43,7 +47,7 @@ export const Route = createRootRoute({
 
 function Document({ children }: { children: ReactNode }) {
   // An error page is drawn without loader data.
-  const theme = Route.useLoaderData() ?? DEFAULT_THEME;
+  const { theme, analyticsToken } = Route.useLoaderData() ?? { theme: DEFAULT_THEME, analyticsToken: null };
   return (
     <ThemeProvider initialTheme={theme}>
       <head>
@@ -52,6 +56,13 @@ function Document({ children }: { children: ReactNode }) {
       <body className="ui">
         {children}
         <Scripts />
+        {analyticsToken && (
+          <script
+            defer
+            src="https://static.cloudflareinsights.com/beacon.min.js"
+            data-cf-beacon={JSON.stringify({ token: analyticsToken })}
+          />
+        )}
       </body>
     </ThemeProvider>
   );

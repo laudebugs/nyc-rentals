@@ -5,6 +5,9 @@ import { ButtonGroup } from "../../components/ButtonGroup";
 import { FactStrip } from "../../components/FactStrip";
 import { Tabs } from "../../components/Tabs";
 import type { BuildingClusterItem, BuildingSearchResponse, Suggestion } from "../../shared/types";
+import { nameOfSearch } from "../account/alert-names";
+import { searchPlaces } from "../account/alert-places";
+import { AlertOffer } from "../components/AlertOffer";
 import { AppPage } from "../components/AppPage";
 import { AreaListings } from "../components/AreaListings";
 import { BuildingDrawer } from "../components/BuildingDrawer";
@@ -16,6 +19,7 @@ import { ManagerMatches } from "../components/ManagerMatches";
 import type { MapFrame } from "../components/PinMap";
 import {
   buildingsQuery,
+  chosenFilters,
   type ExplorerSearch,
   type MapView,
   PAGE_SIZE,
@@ -157,6 +161,14 @@ export function ExplorerPage({ search, onChange, onClear }: ExplorerPageProps) {
         onPickSuggestion={followSuggestion}
         clearCount={clearCount}
         voucherFiscalYear={summary?.voucherFiscalYear ?? null}
+        alertOffer={
+          <AlertOffer
+            kind="search"
+            name={nameOfSearch(search)}
+            filters={chosenFilters(search).map(({ label }) => label)}
+            places={searchPlaces(search, frame?.bounds ?? null)}
+          />
+        }
       />
       <ManagerMatches words={search.q} />
       <FactStrip

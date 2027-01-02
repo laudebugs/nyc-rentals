@@ -4,13 +4,18 @@ import { Chips } from "../../components/Chips";
 import { Link } from "../../components/Link";
 import { PageHead } from "../../components/PageHead";
 import { Tag } from "../../components/Tag";
+import { formatAddress } from "../../lib/address";
+import { formatBeds } from "../../lib/beds";
 import { formatDay } from "../../lib/days";
 import { formatMiles, milesBetween } from "../../lib/distance";
 import { formatUsd } from "../../lib/money";
 import { formatSpan } from "../../lib/span";
 import type { HouseholdNeed } from "../../shared/affordable-fit";
 import type { AffordableOpportunityItem, AffordableResponse } from "../../shared/types";
+import { affordableFilters, nameOfAffordable } from "../account/alert-names";
+import { affordablePlaces } from "../account/alert-places";
 import { type AffordableSearch, affordableApiAddress, needOf } from "../affordable/search";
+import { AlertOffer } from "../components/AlertOffer";
 import { AppPage } from "../components/AppPage";
 import { ContactLinks } from "../components/ContactLinks";
 import { AmountFilter, BedsFilter, BoroughFilter, HouseholdFilter } from "../components/filter-fields";
@@ -19,8 +24,7 @@ import { PinKey, type PinMeaning } from "../components/PinKey";
 import { PinMap, type PlacedPin } from "../components/PinMap";
 import { PlaceField } from "../components/PlaceField";
 import { ResultState } from "../components/ResultState";
-import { formatBeds, type MapView } from "../explorer/search";
-import { formatAddress } from "../lib/address";
+import type { MapView } from "../explorer/search";
 import { useClearableFilters } from "../lib/useClearableFilters";
 import { type HereState, useHere } from "../lib/useHere";
 import { type FirstAnswer, useJson } from "../lib/useJson";
@@ -267,6 +271,14 @@ export function AffordablePage({ firstAnswer, search, onChange, onClear }: Affor
           total === undefined ? "Affordable buildings" : `${total} affordable ${total === 1 ? "building" : "buildings"}`
         }
         summary="These homes go to people whose income is within a set range. Applying to any of them is free."
+        actions={
+          <AlertOffer
+            kind="affordable"
+            name={nameOfAffordable(search)}
+            filters={affordableFilters(search)}
+            places={affordablePlaces(search)}
+          />
+        }
       />
       <p className="sr" role="status">
         {data && !isLoading ? `${data.total} buildings` : ""}

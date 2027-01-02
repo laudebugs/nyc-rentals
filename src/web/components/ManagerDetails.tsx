@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
 import { FactList } from "../../components/FactList";
 import { Link } from "../../components/Link";
+import { formatAddress } from "../../lib/address";
 import type { ApplicationPolicyItem, ManagerDetailResponse } from "../../shared/types";
 import type { MapView } from "../explorer/search";
-import { formatAddress } from "../lib/address";
 import { TermNote } from "../terms/TermNote";
 import { RENTING_TERMS } from "../terms/terms";
 import { ContactLinks } from "./ContactLinks";

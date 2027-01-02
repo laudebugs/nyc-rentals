@@ -1,3 +1,4 @@
+import { formatBeds } from "../../lib/beds";
 import { formatUsd } from "../../lib/money";
 import { signsOf } from "../../lib/subway";
 import { MAX_OFFSET } from "../../shared/list-depth";
@@ -294,9 +295,4 @@ export function chosenFilters(search: ExplorerSearch): ChosenFilter[] {
   add(rangeWords(search.minFloors, search.maxFloors, amount("floors")), "minFloors", "maxFloors");
   add(rangeWords(search.minUnits, search.maxUnits, amount("homes")), "minUnits", "maxUnits");
   return found;
-}
-
-export function formatBeds(beds: number): string {
-  if (beds === 0) return "Studio";
-  return beds === 1 ? "1 bed" : `${beds} beds`;
 }

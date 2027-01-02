@@ -15,7 +15,7 @@
     "test:browser": "playwright test",
     "dead-code": "knip",
     "duplication": "jscpd src test",
-    "release": "wrangler d1 migrations apply nyc-rentals --remote -c wrangler.jsonc && wrangler deploy",
+    "release": "wrangler d1 migrations apply nyc-rentals --remote -c wrangler.jsonc && wrangler deploy && wrangler d1 migrations apply nyc-rentals-accounts --remote -c wrangler.jsonc",
     "dry-run": "vite build && wrangler deploy --dry-run -c dist/server/wrangler.json --outdir dist/dry-run"
   },
   "dependencies": {
@@ -30,6 +30,7 @@
     "@tiptap/pm": "3.35.3",
     "@tiptap/react": "3.35.3",
     "@tiptap/starter-kit": "3.35.3",
+    "better-auth": "1.7.32",
     "maplibre-gl": "6.23.1",
     "pmtiles": "4.5.0",
     "react": "19.1.10",

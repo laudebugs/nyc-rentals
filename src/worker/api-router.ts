@@ -1,3 +1,5 @@
+import type { AccountsEnv } from "./accounts/env";
+import { handleAccountRoute } from "./accounts/route";
 import type { AdminAccessEnv } from "./admin/access";
 import { handleAdminRoute } from "./api/admin";
 import { handleAffordable } from "./api/affordable";
@@ -9,7 +11,7 @@ import { handleSearchBuildings } from "./api/search-buildings";
 import { handleSuggest } from "./api/suggest";
 import { handleMeta, handleTransit } from "./api/transit";
 
-export interface ApiEnv extends AdminAccessEnv {
+export interface ApiEnv extends AdminAccessEnv, AccountsEnv {
   DB: D1Database;
 }
 
@@ -20,6 +22,8 @@ function decodePathParam(raw: string): string | null {
     return null;
   }
 }
+
+const ACCOUNT_PATH = /^\/api\/(account(\/.*)?|auth\/.+|email\/stop)$/;
 
 /**
  * Handles `/api/*` routes before TanStack Start so unknown API paths never fall through to HTML.
@@ -38,6 +42,8 @@ export function handleApiRoute(request: Request, env: ApiEnv): Response | Promis
   if (pathname === "/api/admin" || pathname.startsWith("/api/admin/")) {
     return handleAdminRoute(request, env);
   }
+
+  if (ACCOUNT_PATH.test(pathname)) return handleAccountRoute(request, env);
 
   if (pathname === "/api/health") {
     if (!isRead) return methodNotAllowed(pathname, isHead);

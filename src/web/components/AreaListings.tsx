@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { Link } from "../../components/Link";
+import { formatAddress } from "../../lib/address";
+import { formatBeds } from "../../lib/beds";
 import { formatDay, formatShortDay } from "../../lib/days";
 import { formatUsd } from "../../lib/money";
+import { todayInNewYork } from "../../lib/today";
 import type { AreaListingItem, AreaListingsResponse } from "../../shared/types";
-import { areaListingsQuery, type ExplorerSearch, formatBeds, PAGE_SIZE } from "../explorer/search";
-import { formatAddress } from "../lib/address";
-import { todayInNewYork } from "../lib/today";
+import { areaListingsQuery, type ExplorerSearch, PAGE_SIZE } from "../explorer/search";
 import { useJson } from "../lib/useJson";
 import { ListPager, ResultState } from "./ResultState";
 

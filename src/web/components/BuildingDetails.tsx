@@ -6,7 +6,10 @@ import { FactStrip } from "../../components/FactStrip";
 import { Link } from "../../components/Link";
 import { SectionHead } from "../../components/SectionHead";
 import { StopList } from "../../components/StopList";
+import { formatAddress, formatCapitals } from "../../lib/address";
+import { countOf } from "../../lib/count";
 import { signsOf } from "../../lib/subway";
+import { todayInNewYork } from "../../lib/today";
 import type { BuildingDetailResponse, NearestTransitItem } from "../../shared/types";
 import { checksBeforeApplying, cityPages, recordFacts, signalFacts } from "../building/checks";
 import {
@@ -19,9 +22,6 @@ import {
   TIER_WORDS,
 } from "../building/facts";
 import { otherStreets } from "../building/inquiry";
-import { formatAddress, formatCapitals } from "../lib/address";
-import { countOf } from "../lib/count";
-import { todayInNewYork } from "../lib/today";
 import { TermNote } from "../terms/TermNote";
 import { TermTag } from "../terms/TermTag";
 import { OWNERSHIP_TERMS, RENTING_TERMS } from "../terms/terms";

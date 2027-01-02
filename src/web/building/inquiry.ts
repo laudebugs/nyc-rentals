@@ -1,7 +1,7 @@
+import { formatBeds } from "../../lib/beds";
 import { type Day, firstOfMonth, formatMonth } from "../../lib/days";
 import { formatUsd } from "../../lib/money";
 import type { BuildingListingItem } from "../../shared/types";
-import { formatBeds } from "../explorer/search";
 
 const MONTHS_AHEAD = 12;
 

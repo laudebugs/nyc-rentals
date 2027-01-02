@@ -14,3 +14,4 @@ One file per hard-to-reverse decision. Agents must not assume a decision that is
 | [0002](0002-all-cloudflare-tanstack-start-stack.md) | Run NYC Rentals on Cloudflare Workers with TanStack Start, D1, and R2 | Accepted (owner, 2026-12-31) | [nyc-rentals-app](../plans/nyc-rentals-app.md) |
 | [0003](0003-data-scope-and-privacy.md) | Scope D1 to 3+ unit NYC apartment buildings and omit PII | Accepted (owner, 2026-12-31) | [nyc-rentals-app](../plans/nyc-rentals-app.md) |
 | [0004](0004-cloudflare-cron-and-access-admin.md) | Run incremental ingestion on Cloudflare Cron Triggers behind Cloudflare Access | Accepted (owner, 2026-12-31) | [nyc-rentals-app](../plans/nyc-rentals-app.md) |
+| [0005](0005-renter-accounts.md) | Keep renter accounts in their own D1 database, with Better Auth and Google sign-in | Accepted (owner, 2027-01-02) | [renter-accounts](../plans/renter-accounts.md) |

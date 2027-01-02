@@ -1,6 +1,6 @@
+import { countOf } from "../../lib/count";
 import { type Day, firstOfMonth, formatMonth, formatMonthNumber } from "../../lib/days";
 import type { BuildingDetailResponse, BuildingListingItem, RentTrendPoint } from "../../shared/types";
-import { countOf } from "../lib/count";
 import { describeSeason } from "./rents";
 
 /** The day a home opens, or its tenant leaves, when that is still ahead. */

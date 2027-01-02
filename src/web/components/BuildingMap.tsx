@@ -1,10 +1,10 @@
 import { type ReactNode, useMemo } from "react";
 import { Chips } from "../../components/Chips";
 import type { IconName } from "../../components/Icon";
+import { formatAddress } from "../../lib/address";
 import type { BuildingClusterItem, BuildingSearchItem, BuildingSearchResponse } from "../../shared/types";
 import { rentsToShow } from "../explorer/rents";
 import { BUS_CLASSES, type BusClass, type MapView } from "../explorer/search";
-import { formatAddress } from "../lib/address";
 import type { HereState } from "../lib/useHere";
 import type { TransitOverlayMode } from "../map/transit";
 import { PinKey, type PinMeaning } from "./PinKey";

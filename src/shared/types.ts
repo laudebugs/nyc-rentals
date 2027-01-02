@@ -1,3 +1,4 @@
+import type { AccountTotals } from "./account-types";
 export interface Bbox {
   west: number;
   south: number;
@@ -516,6 +517,8 @@ export interface IngestionRunItem {
 }
 
 export interface AdminOverviewResponse {
+  /** Null on a server without accounts. */
+  accounts: AccountTotals | null;
   operator: {
     email: string;
     authMode: "cloudflare-access" | "local-dev";

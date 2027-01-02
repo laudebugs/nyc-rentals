@@ -350,6 +350,22 @@ function AdminDashboard({
         ]}
       />
 
+      {data.accounts && (
+        <section className="admin-section" aria-label="Accounts">
+          <SectionHead title="Accounts">
+            <span className="note">Emails of the last 7 days</span>
+          </SectionHead>
+          <FactStrip
+            facts={[
+              { label: "People", value: data.accounts.people.toLocaleString("en-US") },
+              { label: "Alerts on", value: data.accounts.alertsOn.toLocaleString("en-US") },
+              { label: "Emails sent", value: data.accounts.emailsSentLastWeek.toLocaleString("en-US") },
+              { label: "People who stopped them", value: data.accounts.emailsStoppedLastWeek.toLocaleString("en-US") },
+            ]}
+          />
+        </section>
+      )}
+
       <section className="admin-section" aria-label="Scheduled pipelines">
         <SectionHead title="Scheduled pipelines">
           <span className="note">Daily Cron trigger at 07:00 UTC</span>

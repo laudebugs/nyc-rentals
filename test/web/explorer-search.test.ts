@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { formatAddress } from "../../src/lib/address";
 import {
   areaListingsQuery,
   buildingsQuery,
@@ -12,7 +13,6 @@ import {
   writeMapView,
   writeOverlays,
 } from "../../src/web/explorer/search";
-import { formatAddress } from "../../src/web/lib/address";
 
 const DOWNTOWN = { west: -74.02, south: 40.7, east: -73.97, north: 40.73 };
 

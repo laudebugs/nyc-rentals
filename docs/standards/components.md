@@ -12,7 +12,7 @@ These rules come from building one web app's component library in December 2026.
 | The look of each component | The Components page of the design canvas that the [plan](../plans/component-library.md) links | Changed only with the owner's pick, recorded in their words |
 | Colour roles, type and spacing | `src/styles/tokens.css` | Components read tokens; they never hard-code a colour |
 | The components | `src/components/` | One file per component the board names |
-| Icons and licensed brand marks | `src/components/Icon.tsx` and `src/components/icon-paths.ts`; no brand marks yet | Icons are drawn once, in the set; brand marks are kept apart and used only as their licence allows |
+| Icons and licensed brand marks | `src/components/Icon.tsx` and `src/components/icon-paths.ts`; brand marks in `src/components/brand-marks/` | Icons are drawn once, in the set; brand marks are kept apart and used only as their licence allows |
 | The logo | `src/components/Logo.tsx`; `public/icon.svg` is its browser-tab version | After a change, edit `public/icon.svg` by hand, then run `node scripts/draw-icons.mjs` to redraw the home-screen icons |
 | The catalogue page | `src/routes/components.tsx`, with its samples in `src/catalogue/` | Draws every component in every state from fixture data |
 | The duplicate-style check | Not built yet; every component rule lives in `src/styles/` | Fails on a new copy of a component's look; existing copies sit in a baseline that only shrinks |

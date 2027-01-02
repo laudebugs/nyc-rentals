@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { BottomSheet } from "../../components/BottomSheet";
 import { Button } from "../../components/Button";
 import { Chips } from "../../components/Chips";
@@ -6,13 +6,13 @@ import { FilterTokens } from "../../components/FilterTokens";
 import { SearchField } from "../../components/SearchField";
 import { SubwayLines } from "../../components/SubwayLines";
 import { useApplyAfterPause } from "../../components/useApplyAfterPause";
+import { formatBeds } from "../../lib/beds";
 import { FLOORS, HOMES } from "../../lib/number-suggestions";
 import { signsOf } from "../../lib/subway";
 import type { Suggestion } from "../../shared/types";
 import {
   chosenFilters,
   type ExplorerSearch,
-  formatBeds,
   MANAGER_SIZES,
   OPENINGS,
   readList,
@@ -64,6 +64,8 @@ const OWNER_CHOICES = Object.entries(SIZE_TERMS).map(([value, { label, icon }]) 
 type YesNoKey = (typeof YES_NO)[number]["value"];
 
 interface FilterBarProps {
+  /** The button that turns the search into an alert. */
+  alertOffer: ReactNode;
   search: ExplorerSearch;
   onChange: (change: ExplorerSearch) => void;
   onClear: () => void;
@@ -234,6 +236,7 @@ export function FilterBar({
   onPickSuggestion,
   clearCount,
   voucherFiscalYear,
+  alertOffer,
 }: FilterBarProps) {
   const [isMoreOpen, setIsMoreOpen] = useState(false);
   const [isSheetOpen, setIsSheetOpen] = useState(false);
@@ -271,20 +274,23 @@ export function FilterBar({
           </div>
         )}
       </BottomSheet>
-      {filters.length > 0 && (
-        <FilterTokens
-          tokens={filters.map(({ id, label, without }) => ({
-            id,
-            label,
-            look: lookOfToken(id, search.line),
-            onRemove: () => onChange(without),
-          }))}
-        >
-          <Button kind="text" onClick={onClear}>
-            Clear all
-          </Button>
-        </FilterTokens>
-      )}
+      <div className="filter-foot">
+        {filters.length > 0 && (
+          <FilterTokens
+            tokens={filters.map(({ id, label, without }) => ({
+              id,
+              label,
+              look: lookOfToken(id, search.line),
+              onRemove: () => onChange(without),
+            }))}
+          >
+            <Button kind="text" onClick={onClear}>
+              Clear all
+            </Button>
+          </FilterTokens>
+        )}
+        {alertOffer}
+      </div>
       {search.voucher && voucherFiscalYear !== null && (
         <p className="note">
           Shows rents within the federal limit for the ZIP code, fiscal year {voucherFiscalYear}, for{" "}

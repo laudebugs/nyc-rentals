@@ -1,8 +1,8 @@
 import { Tag } from "../../components/Tag";
+import { formatAddress } from "../../lib/address";
+import { countOf } from "../../lib/count";
 import type { BuildingSearchItem } from "../../shared/types";
 import { rentsToShow, rentWords } from "../explorer/rents";
-import { formatAddress } from "../lib/address";
-import { countOf } from "../lib/count";
 import { TermTag } from "../terms/TermTag";
 import { PROGRAM_TERMS } from "../terms/terms";
 import { ListPager, ResultState, type ResultStateProps } from "./ResultState";

@@ -74,7 +74,9 @@ export function TermsPage() {
           <SubwayLines lines={SUBWAY_LINES} /> Each train line keeps the color and shape the MTA gives it.
         </p>
       </section>
-      <p className="note">This page explains words. It is not legal advice.</p>
+      <p className="note">
+        This page explains words. It is not legal advice. <Link href="/privacy">Privacy policy</Link>
+      </p>
     </AppPage>
   );
 }

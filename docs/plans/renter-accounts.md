@@ -1,12 +1,12 @@
 # Give renters accounts, email alerts and a list that follows them, and count visits
 
-- **Status:** Draft
+- **Status:** In progress. `N1` is built and waits for the owner's steps; `N6` is the live check
 - **Date:** 2027-01-02
 - **Baseline:** `main` at `bf396d1`, inspected 2027-01-02
 - **Asked for by:** owner
 - **Builds on:** [nyc-rentals-app.md](nyc-rentals-app.md) (D8 kept accounts out of v1; this plan brings them in), [0003](../decisions/0003-data-scope-and-privacy.md), [0004](../decisions/0004-cloudflare-cron-and-access-admin.md), and the plan for paid API access in pull request 44
 - **Design:** five clickable screens in the owner's private canvas, [NYC Rentals account page](https://claude.ai/artifact/8uSpPu9CQHTGUd7HbCeaAQ)
-- **Todos:** proposed as `N1` to `N6` in section 5, not yet written
+- **Todos:** `N1` and `N6`
 
 ## 1. Goal
 
@@ -62,35 +62,39 @@ The names, homes and counts in the screens are samples.
 
 | ID | Work | Needs | Size |
 |---|---|---|---|
-| `N1` | Web Analytics and the daily totals on `/admin`; a privacy policy page | None | S |
-| `N2` | Accounts database, Better Auth, Google sign-in, sign out, devices, download, delete; the ADR | `N1`, owner's steps 1 to 3 | M |
-| `N3` | Saved buildings in the account: merge, sync, work without a connection | `N2` | M |
-| `N4` | Alerts: make one from a search, the account page, "See all" | `N2` | M |
-| `N5` | The morning email, the stop link, limits and bounces | `N4`, owner's step 4 | M |
-| `N6` | Live check: two devices, a real email, stop, delete | `N3`, `N5` | S |
+| `N1` | Privacy policy, visit counts, accounts, the synced list, alerts and the morning email | None: each part stays off until its secrets exist | L |
+| `N6` | Live check: two devices, a real email, stop, delete | `N1`, the owner's steps | S |
 
-`N3` and `N4` can run at the same time. `pnpm run release` must also migrate the accounts database from `N2` on.
+The plan first split `N1` into five todos. The owner asked for all of it at once on 2027-01-02, so one branch holds it.
+
+### What changed while building
+
+- **The send job has its own Cron Trigger**, every 10 minutes from 11:00 to 11:50 UTC, instead of following the pipelines. The runs share the work and retry what failed.
+- **The first deploy creates the accounts database**, so the owner does not have to.
+- **The alert form shows how many homes match now**, and not how often the search matched lately, because we hold no history of matches.
+- **An alert can follow up to 500 homes, and a person can have 10 alerts.**
 
 Tests must cover: a merge with the same building on both sides, one person who asks for another person's alert, a repeated send job, a source that failed that day, and a stop link that was changed by hand.
 
 ## 6. Risks and open questions
 
-- **Alerts are only as good as the daily sources.** HousingAnywhere, several large landlords, lotteries and re-rentals refresh daily. Much of the other data was loaded by hand, and nothing new appears there. The alert form should show how often a search matched lately, so nobody waits for an email that cannot come.
+- **Alerts are only as good as the daily sources.** HousingAnywhere, several large landlords, lotteries and re-rentals refresh daily. Much of the other data was loaded by hand, and nothing new appears there. The alert form shows how many homes match now.
 - **Emails can land in spam.** A new sending domain has no history. Start with a few people, and watch bounces.
 - **Sign-in makes cached pages risky.** A page that shows an account must never be stored for the next visitor. `N2` needs a test for that.
 - **We become responsible for personal data.** The policy should have a lawyer's eye before many people sign up.
 
 ### Steps only the owner can take
 
-1. In Google Cloud, create the consent screen and a web client for `nyc-rentals.laudebugs.me`.
-2. In Cloudflare, create the `nyc-rentals-accounts` database, and store Google's client secret and Better Auth's secret on the Worker.
-3. Approve the privacy policy.
-4. In Cloudflare Email Service, add the sending domain, and confirm the paid Workers plan.
-5. In Cloudflare, turn on Web Analytics for the site.
+Add every value as a **secret** of the Worker (Cloudflare > Workers > `nyc-rentals` > Settings > Variables and Secrets). A deploy replaces plain variables set there, and keeps secrets.
+
+1. Read and approve the privacy policy at `/privacy`.
+2. In Google Cloud, create the consent screen and a web client with the redirect address `https://nyc-rentals.laudebugs.me/api/auth/callback/google`. Store `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, and a random `BETTER_AUTH_SECRET`. Accounts open once all three exist.
+3. In Cloudflare Email Sending, add the sending domain, and confirm the paid Workers plan. Store `ALERTS_EMAIL_FROM`. Emails start the next morning.
+4. In Cloudflare Web Analytics, add the site with the JS snippet, and store its token as `WEB_ANALYTICS_TOKEN`.
 
 ### Questions for the owner
 
 1. Are emails enough, or do you also want notifications on the phone itself? On an iPhone those work only after the person adds the site to the Home Screen, so they are left for later.
 2. Which address should the emails come from? We suggest `alerts@nyc-rentals.laudebugs.me`.
 
-**Next step:** `N1`, which needs only step 5 from the owner.
+**Next step:** the owner's steps, then `N6`.

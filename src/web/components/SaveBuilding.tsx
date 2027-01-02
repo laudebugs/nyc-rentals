@@ -1,7 +1,7 @@
 import { Button } from "../../components/Button";
 import { IconButton } from "../../components/IconButton";
 import { Link } from "../../components/Link";
-import type { BuildingToSave } from "../state/shortlist";
+import type { BuildingToSave } from "../../shared/saved-buildings";
 import { removeSaved, saveBuilding, useShortlist } from "../state/useShortlist";
 import { MoveInSelect } from "./MoveInSelect";
 

@@ -24,6 +24,8 @@ import {
   AMI_COLUMNS,
   appendBboxClauses,
   BUS_CLASSES,
+  nullableNumber,
+  nullableString,
   OPENING_WINDOW_KEYS,
   openingClause,
   TRANSIT_MODES,
@@ -270,8 +272,19 @@ function appendTransitClauses(filters: BuildingQueryFilters, clauses: string[], 
  * so the building's own rents decide.
  */
 function matchingHomesQuery(filters: BuildingQueryFilters): { sql: string; binds: unknown[] } | null {
+  if (filters.beds === null && !filters.moveInMonth && !filters.opens) return null;
+  const { clauses, binds } = homeClauses(filters);
+  return {
+    sql: `SELECT home.bbl AS bbl, l.rent AS rent
+      FROM listings l JOIN buildings home ON home.bbl = COALESCE(l.billing_bbl, l.bbl)
+      WHERE ${clauses.join(" AND ")}`,
+    binds,
+  };
+}
+
+/** What an active listing `l` in the building `home` must pass. */
+function homeClauses(filters: BuildingQueryFilters): { clauses: string[]; binds: unknown[] } {
   const { beds, moveInMonth, opens, minRent, maxRent } = filters;
-  if (beds === null && !moveInMonth && !opens) return null;
   const clauses = ["l.status = 'active'", "l.geo_valid = 1"];
   const binds: unknown[] = [];
   if (beds !== null) {
@@ -292,12 +305,7 @@ function matchingHomesQuery(filters: BuildingQueryFilters): { sql: string; binds
     binds.push(maxRent);
   }
   if (filters.underVoucherLimit) clauses.push(`l.rent <= ${voucherLimitSql("home", beds)}`);
-  return {
-    sql: `SELECT home.bbl AS bbl, l.rent AS rent
-      FROM listings l JOIN buildings home ON home.bbl = COALESCE(l.billing_bbl, l.bbl)
-      WHERE ${clauses.join(" AND ")}`,
-    binds,
-  };
+  return { clauses, binds };
 }
 
 /** The federal rent limit for a building's ZIP code. */
@@ -597,4 +605,92 @@ export async function handleSearchBuildings(request: Request, db: D1Database, om
     buildings: found.map((row) => mapBuildingRow(row, homesByBbl.get(row.bbl) ?? null)),
   };
   return jsonResponse(payload, { omitBody });
+}
+
+/** A home to rent in a building that the city knows. */
+export interface ListedHome {
+  listingKey: string;
+  bbl: string;
+  address: string | null;
+  borough: string;
+  unit: string | null;
+  beds: number | null;
+  rent: number | null;
+  availableDate: string | null;
+  isAvailableNow: boolean;
+  /** The day it came on the market. */
+  firstSeen: string;
+}
+
+const LISTED_HOME_COLUMNS = `l.listing_key, home.bbl, home.address, home.borough, l.unit, l.beds, l.rent,
+  l.available_date, l.available_immediate, l.first_seen`;
+
+function mapListedHomeRow(row: Record<string, unknown>): ListedHome {
+  return {
+    listingKey: String(row.listing_key),
+    bbl: String(row.bbl),
+    address: nullableString(row.address),
+    borough: String(row.borough),
+    unit: nullableString(row.unit),
+    beds: nullableNumber(row.beds),
+    rent: nullableNumber(row.rent),
+    availableDate: nullableString(row.available_date),
+    isAvailableNow: row.available_immediate === 1,
+    firstSeen: String(row.first_seen),
+  };
+}
+
+/** The homes, and not the buildings, that pass the filters of `/api/buildings`. Every home must pass the rent itself. */
+export async function findListedHomes(
+  params: URLSearchParams,
+  db: D1Database,
+  limit: number,
+): Promise<{ ok: true; homes: ListedHome[] } | { ok: false; error: string }> {
+  const parsed = parseSearchFilters(params);
+  if (!parsed.ok) return parsed;
+  const { filters } = parsed;
+  const home = homeClauses(filters);
+  const building = buildWhereClause(
+    // The home answers these by itself. The building's own rents and counts may be older than its listings.
+    {
+      ...filters,
+      beds: null,
+      moveInMonth: null,
+      opens: null,
+      minRent: null,
+      maxRent: null,
+      underVoucherLimit: null,
+      hasListings: null,
+    },
+    filters.directLeasing ? await findDirectLeasingAgentIds(db) : [],
+  );
+  const rows = await db
+    .prepare(
+      `SELECT ${LISTED_HOME_COLUMNS}
+       FROM listings l JOIN buildings home ON home.bbl = COALESCE(l.billing_bbl, l.bbl)
+       WHERE ${home.clauses.join(" AND ")} AND home.bbl IN (SELECT b.bbl FROM buildings b ${building.whereSql})
+       ORDER BY l.first_seen DESC, l.listing_key
+       LIMIT ?`,
+    )
+    .bind(...home.binds, ...building.binds, limit)
+    .all<Record<string, unknown>>();
+  return { ok: true, homes: (rows.results ?? []).map(mapListedHomeRow) };
+}
+
+export async function findHomesInBuildings(
+  bbls: readonly string[],
+  db: D1Database,
+  limit: number,
+): Promise<ListedHome[]> {
+  const rows = await db
+    .prepare(
+      `SELECT ${LISTED_HOME_COLUMNS}
+       FROM listings l JOIN buildings home ON home.bbl = COALESCE(l.billing_bbl, l.bbl)
+       WHERE l.status = 'active' AND l.geo_valid = 1 AND home.bbl IN (SELECT value FROM json_each(?))
+       ORDER BY l.first_seen DESC, l.listing_key
+       LIMIT ?`,
+    )
+    .bind(JSON.stringify(bbls), limit)
+    .all<Record<string, unknown>>();
+  return (rows.results ?? []).map(mapListedHomeRow);
 }

@@ -1,10 +1,13 @@
 import type { ReactNode } from "react";
+import { Avatar } from "../../components/Avatar";
 import { BottomBar } from "../../components/BottomBar";
 import { IconButton } from "../../components/IconButton";
+import { Link } from "../../components/Link";
 import { SkipLink } from "../../components/SkipLink";
 import { useTheme } from "../../components/ThemeProvider";
 import { type NavPage, TopNav } from "../../components/TopNav";
 import { LOOKS, type Look } from "../../lib/theme";
+import { useAccount } from "../account/account-store";
 import { HeldBackToast } from "./HeldBackToast";
 import { ShortlistToast } from "./ShortlistToast";
 
@@ -31,6 +34,25 @@ function ThemeButton() {
   );
 }
 
+/** Nothing until we know, and nothing on a server without accounts. */
+function AccountLink({ isCurrent }: { isCurrent: boolean }) {
+  const account = useAccount();
+  const current = isCurrent ? "page" : undefined;
+  if (account.state === "signed-in") {
+    return (
+      <Link href="/account" className="account-link" aria-label="Your account" aria-current={current}>
+        <Avatar name={account.account.name} />
+      </Link>
+    );
+  }
+  if (account.state !== "signed-out") return null;
+  return (
+    <Link href="/account" className="btn quiet" aria-current={current}>
+      Sign in
+    </Link>
+  );
+}
+
 interface AppPageProps {
   /** The main page this one belongs to. */
   currentHref: string;
@@ -46,6 +68,7 @@ export function AppPage({ currentHref, className = "", toast, children }: AppPag
     <div className="app-page">
       <SkipLink href="#main">Skip to the page</SkipLink>
       <TopNav label="Main pages" pages={PAGES} currentHref={currentHref}>
+        <AccountLink isCurrent={currentHref === "/account"} />
         <ThemeButton />
       </TopNav>
       <main id="main" tabIndex={-1} className={className}>

@@ -1,7 +1,7 @@
 import { SITE_URL } from "../shared/site";
 import { slugifyManagerName } from "./api/query-helpers";
 
-const PAGES = ["/", "/affordable", "/managers", "/terms"];
+const PAGES = ["/", "/affordable", "/managers", "/terms", "/privacy"];
 const BOROUGHS_BY_SLUG: Readonly<Record<string, string>> = {
   manhattan: "Manhattan",
   bronx: "Bronx",

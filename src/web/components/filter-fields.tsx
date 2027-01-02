@@ -5,9 +5,10 @@ import { ParsedField } from "../../components/ParsedField";
 import { Select } from "../../components/Select";
 import { useApplyAfterPause } from "../../components/useApplyAfterPause";
 import type { Choice } from "../../components/useListbox";
+import { formatBeds } from "../../lib/beds";
 import { type NumberChoices, suggestNumbers } from "../../lib/number-suggestions";
 import { LARGEST_HOUSEHOLD } from "../../shared/income-limits";
-import { BOROUGHS, formatBeds } from "../explorer/search";
+import { BOROUGHS } from "../explorer/search";
 
 const ANY = "";
 const BED_CHOICES = [0, 1, 2, 3].map((beds) => ({

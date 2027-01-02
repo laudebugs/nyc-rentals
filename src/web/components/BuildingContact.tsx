@@ -2,6 +2,7 @@ import type { Ref } from "react";
 import { Button } from "../../components/Button";
 import { Link } from "../../components/Link";
 import { Notice } from "../../components/Notice";
+import { formatAddress, formatCapitals } from "../../lib/address";
 import type { BuildingDetailResponse, BuildingEntityItem } from "../../shared/types";
 import {
   canAskManager,
@@ -12,7 +13,6 @@ import {
   type Recipient,
 } from "../building/contact";
 import { HOUSING_AUTHORITY_PAGE, isPublicHousing } from "../building/facts";
-import { formatAddress, formatCapitals } from "../lib/address";
 import { ContactLinks } from "./ContactLinks";
 import { InquiryComposer } from "./InquiryComposer";
 

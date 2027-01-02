@@ -2,13 +2,13 @@ import { ExpansionPanel } from "../../components/ExpansionPanel";
 import { type Fact, FactList } from "../../components/FactList";
 import { Link } from "../../components/Link";
 import { Tag } from "../../components/Tag";
+import { formatBeds } from "../../lib/beds";
 import { formatDay } from "../../lib/days";
 import { formatUsd } from "../../lib/money";
 import { formatSpan } from "../../lib/span";
 import { BAND_CEILINGS, findFit, type HouseholdNeed, homesThatFit } from "../../shared/affordable-fit";
 import { incomeLimit } from "../../shared/income-limits";
 import type { AffordableHome, AffordableOpportunityItem, LotteryShares } from "../../shared/types";
-import { formatBeds } from "../explorer/search";
 import { INCOME_BAND_TERMS } from "../terms/terms";
 
 const BEDS_IN_COUNTS = [

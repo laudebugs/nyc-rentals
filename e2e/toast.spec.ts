@@ -33,6 +33,7 @@ const OVERVIEW: AdminOverviewResponse = {
   pipelines: PIPELINES,
   recentRuns: [],
   sources: [],
+  accounts: null,
 };
 
 async function runFirstPipeline(page: Page, run: Partial<IngestionRunItem>) {

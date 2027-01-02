@@ -1,9 +1,14 @@
+import { todayInNewYork } from "../../lib/today";
+import type { AccountTotals } from "../../shared/account-types";
 import type { AdminOverviewResponse, MetaResponse } from "../../shared/types";
+import type { AccountsEnv } from "../accounts/env";
+import { readTotals } from "../accounts/totals";
 import { type AdminAccessEnv, verifyAdminAccess } from "../admin/access";
+import { isCrossSiteMutation } from "../cross-site";
 import { mapPipelineRow, mapRunRow, parseJsonObject, runPipelineById } from "../ingest/runner";
 import { badRequest, jsonResponse, notFound, parseOptionalEnumParam, parseOptionalIntParam } from "./http";
 
-export interface AdminRouteEnv extends AdminAccessEnv {
+export interface AdminRouteEnv extends AdminAccessEnv, Pick<AccountsEnv, "ACCOUNTS_DB"> {
   DB?: D1Database;
 }
 
@@ -18,23 +23,19 @@ function adminMethodNotAllowed(allow: string, omitBody: boolean): Response {
   );
 }
 
-function isCrossSiteMutation(request: Request): boolean {
-  const secFetchSite = request.headers.get("sec-fetch-site")?.toLowerCase();
-  if (secFetchSite && secFetchSite !== "same-origin" && secFetchSite !== "same-site" && secFetchSite !== "none") {
-    return true;
-  }
-  const origin = request.headers.get("origin");
-  if (!origin) return false;
-  try {
-    return new URL(origin).origin !== new URL(request.url).origin;
-  } catch {
-    return true;
-  }
+/** Null without accounts. A fault there must not hide the state of the pipelines. */
+async function readAccountTotals(accounts: D1Database | undefined): Promise<AccountTotals | null> {
+  if (!accounts) return null;
+  return readTotals(accounts, todayInNewYork()).catch((error: unknown) => {
+    console.error("Could not count the accounts", error);
+    return null;
+  });
 }
 
 async function handleOverview(
   db: D1Database,
   operator: { email: string; authMode: "cloudflare-access" | "local-dev" },
+  accounts: AccountTotals | null,
   omitBody: boolean,
 ): Promise<Response> {
   const [pipelinesRes, runsRes, sourcesRes] = await Promise.all([
@@ -69,6 +70,7 @@ async function handleOverview(
     pipelines,
     recentRuns,
     sources,
+    accounts,
   };
 
   return jsonResponse(payload, { omitBody, cacheControl: "no-store" });
@@ -179,7 +181,12 @@ export async function handleAdminRoute(
     if (!isRead) {
       return adminMethodNotAllowed("GET, HEAD", omitBody);
     }
-    return handleOverview(env.DB, { email: auth.email, authMode: auth.authMode }, omitBody);
+    return handleOverview(
+      env.DB,
+      { email: auth.email, authMode: auth.authMode },
+      await readAccountTotals(env.ACCOUNTS_DB),
+      omitBody,
+    );
   }
 
   if (path === "/api/admin/pipelines") {

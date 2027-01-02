@@ -18,6 +18,8 @@ const MOST_ROWS = 500;
 const LIST_PATHS = new Set(["/api/buildings", "/api/affordable", "/api/listings/area", "/api/transit"]);
 /** The time each counter covers in `wrangler.jsonc`. */
 const WAIT_SECONDS = 60;
+/** Mail services press "Unsubscribe" from their own servers, many people to one address. */
+const STOP_EMAILS_PATH = "/api/email/stop";
 const DETAIL_PATH = /^\/(api\/)?(buildings|managers)\/./;
 
 /**
@@ -53,6 +55,7 @@ function weightOf({ pathname, searchParams }: URL, rowsPerCount: number): number
 function counterFor(request: Request, url: URL): { counter: keyof LimitEnv; weight: number } {
   const { pathname } = url;
   if (pathname.startsWith("/map/")) return { counter: "MAP_LIMIT", weight: 1 };
+  if (pathname === STOP_EMAILS_PATH) return { counter: "PAGE_LIMIT", weight: 1 };
   const isData = pathname.startsWith("/api/");
   if (isData && !comesFromOurPages(request, url)) {
     return { counter: "OUTSIDER_LIMIT", weight: weightOf(url, ROWS_PER_OUTSIDER_COUNT) };

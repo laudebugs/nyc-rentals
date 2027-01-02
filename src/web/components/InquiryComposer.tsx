@@ -5,13 +5,13 @@ import { Link } from "../../components/Link";
 import { NoteField } from "../../components/NoteField";
 import { Select } from "../../components/Select";
 import { TextField } from "../../components/TextField";
+import { formatBeds } from "../../lib/beds";
 import { formatMonth } from "../../lib/days";
+import { todayInNewYork } from "../../lib/today";
 import type { BuildingListingItem } from "../../shared/types";
 import type { Recipient } from "../building/contact";
 import { describeHome, mailtoHref, moveInMonths, smsHref, writeMessage, writeSubject } from "../building/inquiry";
-import { formatBeds } from "../explorer/search";
 import { phoneHref } from "../lib/phone";
-import { todayInNewYork } from "../lib/today";
 
 const ANY_HOME = "any";
 const ANY_SIZE = -1;

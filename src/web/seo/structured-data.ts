@@ -1,6 +1,6 @@
+import { formatAddress } from "../../lib/address";
 import { SITE_NAME, SITE_URL } from "../../shared/site";
 import type { BuildingDetailResponse, ManagerDetailResponse } from "../../shared/types";
-import { formatAddress } from "../lib/address";
 import { TERM_GROUPS, termAnchor } from "../terms/terms";
 
 /** One thing described in the words of schema.org, which search engines read. */

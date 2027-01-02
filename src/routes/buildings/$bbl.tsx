@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { formatAddress } from "../../lib/address";
 import type { BuildingDetailResponse } from "../../shared/types";
-import { formatAddress } from "../../web/lib/address";
 import { buildingApiAddress } from "../../web/lib/api-addresses";
 import { readPageData } from "../../web/lib/read-page-data";
 import { BuildingPage } from "../../web/pages/BuildingPage";

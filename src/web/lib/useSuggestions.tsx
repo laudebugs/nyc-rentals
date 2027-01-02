@@ -1,10 +1,10 @@
 import type { IconName } from "../../components/Icon";
 import { SubwayLines } from "../../components/SubwayLines";
 import type { Choice } from "../../components/useListbox";
+import { formatAddress } from "../../lib/address";
+import { countOf } from "../../lib/count";
 import { signsOf } from "../../lib/subway";
 import type { Suggestion, SuggestResponse } from "../../shared/types";
-import { formatAddress } from "./address";
-import { countOf } from "./count";
 import { useJson } from "./useJson";
 import { useSettled } from "./useSettled";
 
